@@ -76,7 +76,7 @@ export function createLocalBackend(): Backend {
     }
   };
   channel?.addEventListener('message', notify);
-  window.addEventListener('storage', (e) => e.key === STORAGE_KEY && notify());
+  if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === STORAGE_KEY && notify());
 
   const write = (mutate: (t: Tree) => Tree) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(mutate(read())));

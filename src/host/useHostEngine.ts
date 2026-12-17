@@ -7,7 +7,7 @@ import { getFamilleQuestion, getQuizQuestion } from '../data';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
 import {
-  averageScore, eligibleActiveIds, playersOf, roomPath,
+  averageScore, eligibleActiveIds, freeVoters, playersOf, roomPath,
 } from '../lib/room';
 import type {
   Difficulty, GameMode, HistoryEntry, JokerId, Player, PlayerResult, PublicQuestion, RevealData, RoomState, Settings,
@@ -16,6 +16,9 @@ import type {
 import { buildOptions, buildPlaylist } from '../utils/playlist';
 import { applyScores, computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
 import { shuffle } from '../utils/shuffle';
+import { STRESS_COMMENTS, STRESS_FREE_TEXTS, STRESS_NAMES, STRESS_SCORES, isStressTest } from '../dev/stressTest';
+
+const STRESS = isStressTest();
 
 /** Firebase refuse `undefined` : on le retire récursivement. */
 function clean<T>(value: T): T {
@@ -68,22 +71,17 @@ function botVote(botId: string, room: RoomState): Submission {
   return {
     targetId: pick(targets),
     guessId: q.kind === 'vote_double' ? pick(all) : null,
-    comment: Math.random() < 0.3 ? pick(BOT_COMMENTS) : null,
+    comment: STRESS ? pick(STRESS_COMMENTS) : Math.random() < 0.3 ? pick(BOT_COMMENTS) : null,
     jokerUsed: botJoker(room.players![botId], room),
     submittedAt: 0,
   };
 }
 
 function botFreeText(botId: string, room: RoomState): Submission {
-  return { freeText: pick(BOT_FREE_TEXTS), jokerUsed: botJoker(room.players![botId], room), submittedAt: 0 };
+  return { freeText: pick(STRESS ? STRESS_FREE_TEXTS : BOT_FREE_TEXTS), jokerUsed: botJoker(room.players![botId], room), submittedAt: 0 };
 }
 
-/** Joueurs pouvant voter pour au moins une réponse libre qui n'est pas la leur. */
-export function freeVoters(room: RoomState): string[] {
-  const authors = room.freeAuthors ?? {};
-  const answers = room.currentQuestion?.freeAnswers ?? [];
-  return eligibleActiveIds(room).filter((id) => answers.some((a) => authors[a.id] !== id));
-}
+export { freeVoters };
 
 /* ------------------------------------------------------------------ */
 /* Moteur Hôte                                                         */
@@ -426,7 +424,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       setOverride,
 
-      addBots(count: number) {
+      /** `stress` : prénoms de 14 lettres et scores extrêmes (stress-test). */
+      addBots(count: number, stress = false) {
         const r = get();
         const players = playersOf(r);
         const inLobby = r.meta.phase === 'LOBBY' || r.meta.phase === 'MODE_MENU';
@@ -439,12 +438,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         for (let i = 0; i < n; i++) {
           const avatar = AVATARS.find((a) => !usedAvatars.has(a.id))!.id;
           const color = PLAYER_COLORS.find((c) => !usedColors.has(c)) ?? PLAYER_COLORS[0];
-          const name = BOT_NAMES.find((b) => !usedNames.has(b)) ?? `Bot ${i}`;
+          const name = (stress ? STRESS_NAMES : BOT_NAMES).find((b) => !usedNames.has(b)) ?? `Bot ${i}`;
           usedAvatars.add(avatar);
           usedColors.add(color);
           usedNames.add(name);
           const bot: Player = {
-            name, avatar, color, generation: pick(GENERATIONS).id, duoId: 'Solo', score: startScore,
+            name, avatar, color, generation: pick(GENERATIONS).id, duoId: 'Solo',
+            score: stress ? STRESS_SCORES[(players.length + i) % STRESS_SCORES.length] : startScore,
             active: true, isBot: true, joinedAtQuestion: r.meta.questionIndex, joinedAt: Date.now() + i,
             jokers: { double: true, shield: true, poker: true },
           };

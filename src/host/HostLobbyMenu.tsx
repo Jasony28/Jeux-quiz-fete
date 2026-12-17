@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { ArrowLeft, ArrowRight, Bot, FlaskConical, Pause, Play, Smartphone, Trash2, Users } from 'lucide-react';
 import {
   GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, TIMER_OPTIONS,
 } from '../config/gameConfig';
@@ -7,6 +8,8 @@ import { DATA } from '../data';
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings } from '../types';
 import { Avatar } from '../components/ui';
+import { MODE_ICON } from '../components/icons';
+import { isStressTest } from '../dev/stressTest';
 import type { HostActions } from './useHostEngine';
 
 export const joinUrl = (code: string) => `${location.origin}/play?room=${code}`;
@@ -16,25 +19,24 @@ const genLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.label ?? 
 /* Cartes joueurs (avec gestion individuelle)                          */
 /* ------------------------------------------------------------------ */
 
-export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions: HostActions }) {
+export function PlayerCard({ id, p, actions, index }: { id: string; p: Player; actions: HostActions; index: number }) {
   return (
-    <div className={`card flex items-center gap-3 p-3 animate-pop ${p.active ? '' : 'opacity-50'}`}>
-      <Avatar player={p} size={52} />
+    <div className={`surface group animate-enter relative flex min-h-0 min-w-0 items-center gap-[0.7vw] px-[0.8vw] py-[0.8vh] ${p.active ? '' : 'opacity-45'}`} style={{ animationDelay: `${index * 40}ms` }}>
+      <Avatar player={p} size="clamp(34px, 6vh, 60px)" />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-lg font-bold" style={{ color: p.color }}>
-          {p.name}
-        </div>
-        <div className="truncate text-xs opacity-70">
-          {p.isBot && <span className="mr-1 rounded bg-white/15 px-1 font-bold">BOT</span>}
-          {genLabel(p.generation)}{p.duoId && p.duoId !== 'Solo' ? ` · ${p.duoId}` : ''}
+        <div className="truncate text-tv-base font-bold" style={{ color: p.color }}>{p.name}</div>
+        <div className="flex min-w-0 items-center gap-1.5 text-tv-xs text-creme/60">
+          {p.isBot && <span className="flex shrink-0 items-center gap-0.5 rounded bg-white/10 px-1 font-bold text-creme/80"><Bot className="size-[1em]" />BOT</span>}
+          <span className="truncate">{genLabel(p.generation)}{p.duoId && p.duoId !== 'Solo' ? ` · ${p.duoId}` : ''}</span>
         </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.togglePlayerActive(id)}>
-          {p.active ? 'Mettre en pause' : 'Activer'}
+      {/* Actions hôte : visibles au survol / focus pour laisser toute la place au prénom */}
+      <div className="absolute inset-y-0 right-0 flex items-center gap-1 rounded-r-2xl bg-gradient-to-l from-surface from-60% to-transparent pr-[0.6vw] pl-8 opacity-0 transition duration-200 group-focus-within:opacity-100 group-hover:opacity-100">
+        <button className="icon-btn size-8" onClick={() => actions.togglePlayerActive(id)} title={p.active ? 'Mettre en pause' : 'Réactiver'} aria-label={p.active ? 'Mettre en pause' : 'Réactiver'}>
+          {p.active ? <Pause className="size-4" /> : <Play className="size-4" />}
         </button>
-        <button className="btn-ghost px-2 py-1 text-xs text-canneberge" onClick={() => actions.removePlayer(id)}>
-          Retirer
+        <button className="icon-btn size-8 text-canneberge hover:bg-canneberge/20" onClick={() => actions.removePlayer(id)} title="Retirer" aria-label="Retirer">
+          <Trash2 className="size-4" />
         </button>
       </div>
     </div>
@@ -48,45 +50,62 @@ export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions:
 export function HostLobby({ code, room, actions }: { code: string; room: RoomState; actions: HostActions }) {
   const players = sortedPlayers(room);
   const full = players.length >= MAX_PLAYERS;
+  const stress = isStressTest();
+  const rows = players.length > 9 ? 4 : players.length > 6 ? 3 : Math.max(2, Math.ceil(players.length / 3));
   return (
-    <div className="grid h-full grid-cols-[minmax(340px,28rem)_1fr] gap-8 p-8">
-      <div className="card flex flex-col items-center gap-5 p-8 text-center">
-        <h1 className="font-display text-4xl font-bold text-or">La Grande Soirée de Noël</h1>
-        <div className="rounded-3xl bg-creme p-4">
-          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" />
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,clamp(20rem,30vw,34rem))_minmax(0,1fr)] gap-[2.5vw]">
+      {/* QR code */}
+      <div className="card flex min-h-0 flex-col items-center justify-center gap-[2vh] px-[2vw] py-[3vh] text-center">
+        <div className="text-tv-sm font-bold tracking-[0.18em] text-or uppercase">Rejoignez la partie</div>
+        <div className="rounded-2xl bg-white p-[1.6vh] shadow-[0_20px_50px_-20px_rgba(0,0,0,.8)]">
+          <QRCodeSVG value={joinUrl(code)} marginSize={2} bgColor="#ffffff" fgColor="#0b1d17" level="M" style={{ width: 'min(36vh, 22vw)', height: 'min(36vh, 22vw)', display: 'block' }} />
         </div>
-        <div>
-          <div className="text-lg opacity-80">Scannez ou allez sur</div>
-          <div className="font-mono text-lg text-or">{location.host}/play</div>
-          <div className="mt-2 text-lg opacity-80">Code de la salle</div>
-          <div className="font-mono text-7xl font-black tracking-[0.3em] text-creme">{code}</div>
+        <div className="flex items-center gap-2 text-tv-sm text-creme/70">
+          <Smartphone className="size-[1.2em]" />
+          <span>Scannez ou allez sur <b className="text-creme">{location.host}/play</b></span>
+        </div>
+        <div className="w-full border-t border-surface-line pt-[2vh]">
+          <div className="text-tv-sm text-creme/70">Code de la salle</div>
+          <div className="pl-[0.25em] font-display text-tv-hero leading-none font-extrabold tracking-[0.25em] text-or">{code}</div>
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-col gap-5">
-        <div className="flex items-end justify-between">
-          <h2 className="font-display text-4xl font-bold">
-            Joueurs <span className="text-or">{players.length}/{MAX_PLAYERS}</span>
+      {/* Joueurs */}
+      <div className="flex min-h-0 flex-col gap-[1.8vh]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-3 font-display text-tv-2xl font-extrabold">
+            Joueurs <span className="text-or tabular">{players.length}/{MAX_PLAYERS}</span>
+            {full && <span className="chip bg-canneberge/20 text-tv-sm text-[#ff9a9a] ring-1 ring-canneberge/50">Salle complète</span>}
           </h2>
-          <div className="flex gap-2">
-            <button className="btn-ghost px-4 py-2" disabled={full} onClick={() => actions.addBots(1)}>+1 bot</button>
-            <button className="btn-ghost px-4 py-2" disabled={full} onClick={() => actions.addBots(4)}>+4 bots</button>
+          <div className="flex gap-2 text-tv-xs">
+            <button className="btn-ghost h-10 px-3" disabled={full} onClick={() => actions.addBots(1)}><Bot className="size-4" />+1 bot</button>
+            <button className="btn-ghost h-10 px-3" disabled={full} onClick={() => actions.addBots(4)}><Bot className="size-4" />+4 bots</button>
+            {stress && (
+              <button className="btn-ghost h-10 px-3 text-or ring-or/40" disabled={full} onClick={() => actions.addBots(12, true)}>
+                <FlaskConical className="size-4" />Stress-test 12 bots
+              </button>
+            )}
           </div>
         </div>
-        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto xl:grid-cols-3">
-          {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} />)}
-          {!players.length && (
-            <div className="col-span-full py-16 text-center text-2xl opacity-60">
-              En attente des joueurs… 📱 Scannez le QR code !
+        {players.length ? (
+          <div className="grid min-h-0 flex-1 grid-cols-3 gap-[1.2vh_0.9vw]" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, clamp(56px, 11vh, 110px)))` }}>
+            {players.map(([id, p], i) => <PlayerCard key={id} id={id} p={p} actions={actions} index={i} />)}
+          </div>
+        ) : (
+          <div className="grid min-h-0 flex-1 place-items-center rounded-3xl border-2 border-dashed border-surface-line">
+            <div className="flex flex-col items-center gap-[1.5vh] text-center text-creme/70">
+              <Users className="size-[8vh] text-or/70" strokeWidth={1.5} />
+              <div className="font-display text-tv-xl font-bold text-creme">En attente des joueurs…</div>
+              <div className="text-tv-base">Scannez le QR code avec votre téléphone pour rejoindre (2 à 12 joueurs).</div>
             </div>
-          )}
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-sm opacity-70">
-            {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : 'Tout le monde est là ?'}
           </div>
-          <button className="btn-or px-10 py-4 text-2xl" disabled={players.length < 1} onClick={actions.openMenu}>
-            Choisir un jeu → <span className="kbd ml-2 bg-sapin/20">Espace</span>
+        )}
+        <div className="flex shrink-0 items-center justify-between gap-4">
+          <div className="text-tv-sm text-creme/65">
+            {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : full ? 'Tout le monde est là !' : 'Tout le monde est là ?'}
+          </div>
+          <button className="btn-or px-[2vw] py-[1.4vh] text-tv-lg" disabled={players.length < 1} onClick={actions.openMenu}>
+            Choisir un jeu <ArrowRight className="size-[1.1em]" /> <span className="kbd bg-encre/15">Espace</span>
           </button>
         </div>
       </div>
@@ -100,9 +119,10 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2">
-      <span>{label}</span>
-      <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex min-h-[2.6rem] cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-1.5">
+      <span className="min-w-0 truncate">{label}</span>
+      <input type="checkbox" className="peer sr-only" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      <span className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition peer-checked:bg-or after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-creme after:transition peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-or" />
     </label>
   );
 }
@@ -111,13 +131,13 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
   label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <div className="rounded-xl bg-white/5 px-3 py-2">
-      <div className="mb-1.5 text-sm opacity-80">{label}</div>
+    <div className="rounded-xl bg-white/5 px-3 py-1.5">
+      <div className="mb-1 text-[0.85em] text-creme/65">{label}</div>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => (
           <button
             key={String(o.value)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${o.value === value ? 'bg-or text-sapin' : 'bg-white/10'}`}
+            className={`rounded-lg px-2.5 py-1 font-semibold transition ${o.value === value ? 'bg-or text-encre' : 'bg-white/10 hover:bg-white/15'}`}
             onClick={() => onChange(o.value)}
           >
             {o.label}
@@ -142,31 +162,35 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
   const launch = () => setError(actions.startMode(mode, !keepScores));
 
   return (
-    <div className="flex h-full flex-col gap-6 p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-5xl font-bold text-or">Choisissez un jeu</h1>
-        <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
+    <div className="flex min-h-0 flex-1 flex-col gap-[2vh]">
+      <div className="flex shrink-0 items-center justify-between">
+        <h1 className="font-display text-tv-2xl font-extrabold">Choisissez un jeu</h1>
+        <button className="btn-ghost h-10 px-4 text-tv-xs" onClick={actions.backToLobby}><ArrowLeft className="size-4" />Lobby · QR code</button>
       </div>
-      <div className="grid grid-cols-4 gap-5">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            onClick={() => setMode(m.id)}
-            className={`card p-6 text-left transition ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
-          >
-            <div className="text-6xl">{m.emoji}</div>
-            <div className="mt-3 font-display text-2xl font-bold">{m.label}</div>
-            <div className="mt-1 text-sm opacity-80">{m.desc}</div>
-            <div className="mt-2 text-xs opacity-60">{poolSize(m.id)} questions disponibles</div>
-          </button>
-        ))}
+      <div className="grid shrink-0 grid-cols-4 gap-[1.2vw]">
+        {MODES.map((m) => {
+          const Icon = MODE_ICON[m.id];
+          const on = mode === m.id;
+          return (
+            <button
+              key={m.id}
+              onClick={() => setMode(m.id)}
+              className={`flex min-w-0 flex-col items-start gap-[0.8vh] rounded-3xl px-[1.3vw] py-[2vh] text-left transition duration-200 ${on ? 'card-creme ring-4 ring-or' : 'card opacity-80 hover:opacity-100'}`}
+            >
+              <div className={`grid place-items-center rounded-2xl p-2.5 ${on ? 'bg-encre text-or' : 'bg-or/15 text-or'}`}><Icon className="size-[4.4vh]" /></div>
+              <div className="font-display text-tv-lg leading-tight font-bold">{m.label}</div>
+              <div className={`text-tv-xs leading-snug ${on ? 'text-encre/75' : 'text-creme/70'}`}>{m.desc}</div>
+              <div className={`text-tv-xs font-semibold ${on ? 'text-encre/55' : 'text-creme/45'}`}>{poolSize(m.id)} questions disponibles</div>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="card grid flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6">
+      <div className="card grid min-h-0 flex-1 auto-rows-min grid-cols-3 content-start gap-[1vh_0.8vw] overflow-y-auto p-[1.4vw] text-tv-xs">
         <Choice
           label="Chrono par question"
           value={s.timerSeconds}
-          options={TIMER_OPTIONS.map((t) => ({ value: t, label: `${t}s` }))}
+          options={TIMER_OPTIONS.map((t) => ({ value: t, label: `${t} s` }))}
           onChange={(v) => set({ timerSeconds: v })}
         />
         {mode === 'generations' ? (
@@ -192,15 +216,15 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         />
         {mode === 'famille' && (
           <>
-            <div className="rounded-xl bg-white/5 px-3 py-2">
-              <div className="mb-1.5 text-sm opacity-80">Intensités (cumulables)</div>
+            <div className="rounded-xl bg-white/5 px-3 py-1.5">
+              <div className="mb-1 text-[0.85em] text-creme/65">Intensités (cumulables)</div>
               <div className="flex gap-1.5">
                 {INTENSITIES.map((i) => {
                   const on = s.intensities.includes(i.id);
                   return (
                     <button
                       key={i.id}
-                      className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? 'bg-or text-sapin' : 'bg-white/10'}`}
+                      className={`rounded-lg px-2.5 py-1 font-semibold ${on ? 'bg-or text-encre' : 'bg-white/10'}`}
                       onClick={() => set({ intensities: on ? s.intensities.filter((x) => x !== i.id) : [...s.intensities, i.id] })}
                     >
                       {i.label}
@@ -220,14 +244,14 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           <Toggle label="Tolérance sur l'année (Cash)" value={s.allowYearTolerance} onChange={(v) => set({ allowYearTolerance: v })} />
         )}
         <Toggle label="Suspense total (classement caché)" value={s.hideLeaderboardBeforeFinal} onChange={(v) => set({ hideLeaderboardBeforeFinal: v })} />
-        <Toggle label="Neige ❄" value={s.snow} onChange={(v) => set({ snow: v })} />
+        <Toggle label="Neige" value={s.snow} onChange={(v) => set({ snow: v })} />
         <Toggle label="Garder les scores cumulés" value={keepScores} onChange={setKeepScores} />
       </div>
 
-      <div className="flex items-center justify-end gap-4">
-        {error && <div className="text-canneberge">{error}</div>}
-        <button className="btn-or px-12 py-5 text-3xl" onClick={launch}>
-          Lancer {MODES.find((m) => m.id === mode)?.label} →
+      <div className="flex shrink-0 items-center justify-end gap-4">
+        {error && <div className="text-tv-sm font-semibold text-canneberge">{error}</div>}
+        <button className="btn-or px-[2.4vw] py-[1.6vh] text-tv-xl" onClick={launch}>
+          Lancer {MODES.find((m) => m.id === mode)?.label} <ArrowRight className="size-[1em]" />
         </button>
       </div>
     </div>

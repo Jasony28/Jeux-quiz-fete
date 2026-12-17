@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Pause, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import type { PublicQuestion } from '../types';
 
 /**
@@ -12,19 +13,25 @@ export function HostAudio({ question, active, muted, onPlayingChange }: {
   onPlayingChange: (playing: boolean) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
   const url = question?.audioUrl ?? null;
   const start = question?.clipStartSec ?? 0;
   const end = question?.clipEndSec ?? null;
 
+  const setState = (p: boolean) => {
+    setPlaying(p);
+    onPlayingChange(p);
+  };
   const replay = () => {
     const a = audio.current;
     if (!a) return;
     a.currentTime = start;
-    a.play().then(() => onPlayingChange(true)).catch(() => onPlayingChange(false));
+    a.play().then(() => setState(true)).catch(() => setState(false));
   };
   const pause = () => {
     audio.current?.pause();
-    onPlayingChange(false);
+    setState(false);
   };
 
   useEffect(() => {
@@ -34,17 +41,30 @@ export function HostAudio({ question, active, muted, onPlayingChange }: {
 
   if (!url) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex w-full max-w-[34rem] items-center gap-3 rounded-full bg-encre/90 py-1.5 pr-4 pl-1.5 text-tv-xs text-creme">
       <audio
         ref={audio}
         src={url}
         muted={muted}
         preload="auto"
-        onTimeUpdate={(e) => end !== null && e.currentTarget.currentTime >= end && pause()}
-        onEnded={() => onPlayingChange(false)}
+        onTimeUpdate={(e) => {
+          const a = e.currentTarget;
+          const stop = end ?? a.duration;
+          if (stop && Number.isFinite(stop)) setProgress(Math.min(1, Math.max(0, (a.currentTime - start) / (stop - start))));
+          if (end !== null && a.currentTime >= end) pause();
+        }}
+        onEnded={() => setState(false)}
       />
-      <button className="btn-ghost px-3 py-2 text-sm" onClick={replay}>▶ Relancer l'extrait</button>
-      <button className="btn-ghost px-3 py-2 text-sm" onClick={pause}>⏸ Pause audio</button>
+      <button className="btn-or h-9 shrink-0 rounded-full px-3" onClick={replay}>
+        <RotateCcw className="size-4" /> Relancer
+      </button>
+      <button className="btn-ghost h-9 shrink-0 rounded-full px-3" onClick={pause} disabled={!playing}>
+        <Pause className="size-4" /> Pause
+      </button>
+      <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/15">
+        <div className="h-full rounded-full bg-or transition-[width] duration-200 ease-linear" style={{ width: `${progress * 100}%` }} />
+      </div>
+      {muted ? <VolumeX className="size-4 shrink-0 text-canneberge" /> : <Volume2 className={`size-4 shrink-0 ${playing ? 'text-or' : 'opacity-50'}`} />}
     </div>
   );
 }

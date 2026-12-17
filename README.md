@@ -163,6 +163,47 @@ Les extraits MP3 se placent dans `public/audio/` et ne sont joués que sur le PC
 | Coup de Poker réussi / raté | ×2 / −75 | ×2 / −150 |
 | Abstention | 0 (badge Endormi) | 0 |
 
+## Design system & cadrage
+
+- Tokens centralisés dans `src/index.css` (`@theme`) : vert sapin nuit `#0e241d`, crème `#fdf7ea`, or `#e6b85c`,
+  canneberge `#d94e4e`, vert succès `#3ca374`, bleu glacier `#2e86ab`. Difficultés : **Cash = or**, **Carré = bleu**, **Duo = vert**.
+- Polices auto-hébergées (fonctionnent sans Internet) : **Outfit** (titres / questions) et **Plus Jakarta Sans** (interface).
+  Tous les chronos, compteurs et scores sont en chiffres tabulaires.
+- **TV `/host`** : `h-screen w-screen overflow-hidden`, marge de sécurité HDMI `4vw / 3vh`, 3 zones fixes
+  (barre haute : mode + Q x/y · chrono · icônes ; centre `flex-1 min-h-0` ; bandeau joueurs 1 rangée ≤ 6, 2 × 6 au-delà).
+  Les blocs à contenu variable sont enveloppés dans `<AutoFit>` qui réduit légèrement le contenu au lieu de faire défiler.
+- **Mobile `/play`** : `h-[100dvh]`, zones de sécurité iOS/Android, seule la zone centrale défile, bouton principal
+  toujours ancré en bas, boutons ≥ 52 px, champs ≥ 16 px (pas de zoom Safari). Raccourci TV `N` : neige on/off.
+- `prefers-reduced-motion` : animations réduites, neige et confettis masqués.
+
+## Stress-test « pires cas » (à désactiver le soir J)
+
+12 bots aux prénoms de **14 lettres** (`Jean-Alexandre`, `Marie-Caroline`…), question de ~170 caractères, 4 choix longs,
+paroles longues, 12 justifications de 40 caractères, 12 réponses libres de 60 caractères, scores `12 450 pts` / `0 pt` / `−150 pts`.
+
+- **Aperçu instantané** (aucune écriture en base, sélecteur de phase flottant en bas à gauche) :
+  `/host?stressTest=1&view=lobby&players=12` — vues : `lobby`, `lobby-empty`, `menu`, `intro`, `intro-music`,
+  `question-quiz`, `question-music`, `question-vote`, `question-free-write`, `question-free-vote`, `suspense`,
+  `reveal-quiz`, `reveal-vote`, `reveal-double`, `reveal-free`, `leaderboard`, `final`, `pause`.
+- **Manette** : `/play?stressTest=1&view=vote&players=12` — vues : `join`, `code`, `full`, `reconnect`, `waiting`,
+  `intro`, `difficulty`, `cash`, `carre`, `duo`, `music`, `vote`, `vote-double`, `vote-comment`, `free-write`,
+  `free-vote`, `submitted`, `suspense`, `reveal-quiz`, `reveal-vote`, `leaderboard`, `pause`.
+- **Partie réelle stressée** : `/host?stressTest=1` → bouton **Stress-test 12 bots** dans le Lobby ; les questions
+  sont remplacées par les questions « pires cas » et les bots écrivent des textes de longueur maximale.
+- **Le soir J** : n'utilisez pas `?stressTest=1`, ou désactivez-le définitivement avec
+  `STRESS_TEST_ALLOWED = false` dans `src/config/gameConfig.ts`.
+
+## Tester sur un vrai téléphone
+
+- **Aperçus stress-test (sans Firebase)** : `npm run dev`, puis sur le téléphone (même Wi-Fi) ouvrez l'adresse
+  *Network* affichée par Vite, ex. `http://192.168.1.20:5173/play?stressTest=1&view=vote&players=12`.
+- **Android en USB** : activez *Options pour les développeurs > Débogage USB*, branchez le téléphone, puis
+  `adb reverse tcp:5173 tcp:5173` et ouvrez `http://localhost:5173/...` dans Chrome sur le téléphone.
+  Sur le PC, `chrome://inspect` permet d'inspecter la page du téléphone.
+- **iPhone** : Réglages > Safari > Avancé > *Inspecteur web*, puis Safari sur Mac > menu Développement.
+- **Partie complète PC + téléphones** : le mode local ne partage l'état qu'entre onglets d'un même navigateur ;
+  pour jouer avec de vrais téléphones, configurez Firebase (`.env`).
+
 ## Feuille de route
 
 - **Phase 3** : bruitages Web Audio API, import des vrais fichiers JSON complets, test grandeur nature Wi-Fi / 4G.

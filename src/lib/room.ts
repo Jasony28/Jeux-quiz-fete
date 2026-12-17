@@ -99,6 +99,13 @@ export function eligibleActiveIds(room: RoomState | null): string[] {
     .map(([id]) => id);
 }
 
+/** Joueurs pouvant voter pour au moins une réponse libre qui n'est pas la leur. */
+export function freeVoters(room: RoomState): string[] {
+  const authors = room.freeAuthors ?? {};
+  const answers = room.currentQuestion?.freeAnswers ?? [];
+  return eligibleActiveIds(room).filter((id) => answers.some((a) => authors[a.id] !== id));
+}
+
 export function averageScore(room: RoomState | null): number {
   const list = playersOf(room).map(([, p]) => p.score);
   return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length / 10) * 10 : 0;

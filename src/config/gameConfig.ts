@@ -1,4 +1,10 @@
 export const MAX_PLAYERS = 12;
+
+/**
+ * Stress-test « pires cas » (?stressTest=1 : 12 bots aux prénoms de 14 lettres, questions très longues…).
+ * Mettre à `false` le soir J pour le désactiver complètement.
+ */
+export const STRESS_TEST_ALLOWED = true;
 export const DEFAULT_TIMER_SECONDS = 60;
 export const TIMER_OPTIONS = [30, 45, 60, 90] as const;
 

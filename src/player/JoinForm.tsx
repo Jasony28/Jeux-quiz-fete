@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ArrowRight, Check, TreePine } from 'lucide-react';
 import {
   AVATARS, DUO_PRESETS, GENERATIONS, MAX_PLAYERS, NAME_MAX_LENGTH, PLAYER_COLORS,
 } from '../config/gameConfig';
@@ -9,14 +10,19 @@ import {
 import type { AvatarId, GenerationId, Player, RoomState } from '../types';
 
 /** Inscription (ou modification du profil dans le Lobby). */
-export function JoinForm({ code, room, existingId, onDone }: {
+export function JoinForm({ code, room, existingId, onDone, notice, readOnly = false, initialName = '' }: {
   code: string;
   room: RoomState;
   existingId?: string;
   onDone: (playerId: string) => void;
+  /** Bandeau affiché sous le titre (ex. « Tu as été retiré de la partie »). */
+  notice?: ReactNode;
+  /** Aperçu stress-test : aucune écriture en base. */
+  readOnly?: boolean;
+  initialName?: string;
 }) {
   const existing = existingId ? room.players?.[existingId] : undefined;
-  const [name, setName] = useState(existing?.name ?? '');
+  const [name, setName] = useState(existing?.name ?? initialName);
   const [avatar, setAvatar] = useState<AvatarId>(existing?.avatar ?? firstFreeAvatar(room));
   const [color, setColor] = useState(existing?.color ?? firstFreeColor(room));
   const [generation, setGeneration] = useState<GenerationId | null>(existing?.generation ?? null);
@@ -32,7 +38,7 @@ export function JoinForm({ code, room, existingId, onDone }: {
   const valid = name.trim().length > 0 && generation && !taken.has(avatar);
 
   const submit = async () => {
-    if (!valid || sending) return;
+    if (!valid || sending || readOnly) return;
     setSending(true);
     setError(null);
     try {
@@ -74,102 +80,116 @@ export function JoinForm({ code, room, existingId, onDone }: {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-5 p-5 pb-28">
-      <h1 className="text-center font-display text-3xl font-bold text-or">
-        {existingId ? 'Modifier mon profil' : 'Rejoindre la partie'}
-      </h1>
-
-      <section>
-        <label className="mb-1 block font-semibold">1. Prénom / pseudo</label>
-        <input
-          className="w-full rounded-2xl bg-creme px-4 py-3.5 text-xl font-bold text-sapin outline-none ring-or focus:ring-4"
-          maxLength={NAME_MAX_LENGTH}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Ex. Mamie Jo"
-          autoComplete="off"
-        />
-        <div className="mt-1 text-right text-xs opacity-60">{name.length}/{NAME_MAX_LENGTH}</div>
-      </section>
-
-      <section>
-        <div className="mb-2 font-semibold">2. Avatar de Noël</div>
-        <div className="grid grid-cols-4 gap-2">
-          {AVATARS.map((a) => {
-            const isTaken = taken.has(a.id);
-            return (
-              <button
-                key={a.id}
-                disabled={isTaken}
-                onClick={() => setAvatar(a.id)}
-                className={`relative flex min-h-[64px] flex-col items-center justify-center rounded-2xl text-4xl transition ${avatar === a.id ? 'bg-or/30 ring-4 ring-or' : 'bg-white/10'} disabled:opacity-30`}
-                aria-label={a.label}
-              >
-                {a.emoji}
-                {isTaken && <span className="absolute bottom-0.5 text-[10px] font-bold">déjà pris</span>}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {PLAYER_COLORS.map((c) => (
-            <button
-              key={c}
-              onClick={() => setColor(c)}
-              disabled={takenColors.has(c)}
-              className={`h-9 w-9 rounded-full disabled:opacity-20 ${color === c ? 'ring-4 ring-creme' : ''}`}
-              style={{ background: c }}
-              aria-label={`Couleur ${c}`}
+    <div className="mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-hidden px-4 pt-[max(12px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))]">
+      <header className="flex shrink-0 items-center justify-center gap-2 py-2">
+        <TreePine className="size-6 text-or" />
+        <h1 className="font-display text-2xl font-extrabold">{existingId ? 'Modifier mon profil' : 'Rejoindre la partie'}</h1>
+      </header>
+      {notice}
+      <div className="scroll-fade -mx-4 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4">
+        <div className="flex flex-col gap-5 py-3">
+          <section>
+            <label htmlFor="name" className="mb-1.5 block text-sm font-bold tracking-wide text-or uppercase">1 · Prénom / pseudo</label>
+            <input
+              id="name"
+              className="w-full rounded-2xl bg-creme px-4 py-3.5 text-[20px] font-bold text-encre outline-none ring-or placeholder:text-encre/40 focus:ring-4"
+              maxLength={NAME_MAX_LENGTH}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ex. Mamie Jo"
+              autoComplete="off"
+              enterKeyHint="done"
             />
-          ))}
+            <div className="mt-1 text-right text-xs text-creme/50 tabular">{name.length}/{NAME_MAX_LENGTH}</div>
+          </section>
+
+          <section>
+            <div className="mb-2 text-sm font-bold tracking-wide text-or uppercase">2 · Avatar de Noël</div>
+            <div className="grid grid-cols-4 gap-2">
+              {AVATARS.map((a) => {
+                const isTaken = taken.has(a.id);
+                const on = avatar === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    disabled={isTaken}
+                    onClick={() => setAvatar(a.id)}
+                    aria-pressed={on}
+                    className={`relative flex min-h-[64px] flex-col items-center justify-center rounded-2xl text-[34px] transition duration-200 active:scale-[0.97] ${on ? 'bg-or/20 ring-2 ring-or' : 'bg-surface ring-1 ring-surface-line'} disabled:opacity-30`}
+                    aria-label={a.label}
+                  >
+                    {a.emoji}
+                    {isTaken && <span className="absolute bottom-0.5 text-[10px] font-bold text-creme/80">déjà pris</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3 grid grid-cols-6 gap-2">
+              {PLAYER_COLORS.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setColor(c)}
+                  disabled={takenColors.has(c)}
+                  aria-pressed={color === c}
+                  className={`grid h-11 place-items-center rounded-full transition active:scale-[0.95] disabled:opacity-20 ${color === c ? 'ring-[3px] ring-creme ring-offset-2 ring-offset-sapin' : ''}`}
+                  style={{ background: c }}
+                  aria-label={`Couleur ${c}`}
+                >
+                  {color === c && <Check className="size-5 text-encre" strokeWidth={3} />}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <div className="mb-2 text-sm font-bold tracking-wide text-or uppercase">3 · Ta génération</div>
+            <div className="grid grid-cols-2 gap-2">
+              {GENERATIONS.map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => setGeneration(g.id)}
+                  aria-pressed={generation === g.id}
+                  className={`min-h-[56px] rounded-2xl px-3 py-2 text-left transition active:scale-[0.97] ${generation === g.id ? 'bg-or text-encre' : 'bg-surface ring-1 ring-surface-line'}`}
+                >
+                  <div className="font-bold">{g.label}</div>
+                  <div className="text-xs opacity-70">{g.hint}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <div className="mb-2 text-sm font-bold tracking-wide text-or uppercase">4 · Duo / Couple <span className="font-normal normal-case text-creme/50">(optionnel)</span></div>
+            <div className="flex flex-wrap gap-2">
+              {[...DUO_PRESETS, '__custom'].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDuoId(d)}
+                  aria-pressed={duoId === d}
+                  className={`min-h-[44px] rounded-xl px-3.5 font-semibold transition active:scale-[0.97] ${duoId === d ? 'bg-or text-encre' : 'bg-surface ring-1 ring-surface-line'}`}
+                >
+                  {d === '__custom' ? 'Autre…' : d}
+                </button>
+              ))}
+            </div>
+            {duoId === '__custom' && (
+              <input
+                className="mt-2 w-full rounded-xl bg-creme px-3 py-2.5 text-[16px] text-encre outline-none ring-or focus:ring-4"
+                maxLength={20}
+                value={customDuo}
+                onChange={(e) => setCustomDuo(e.target.value)}
+                placeholder="Nom du duo"
+              />
+            )}
+          </section>
+
+          {error && <div className="rounded-xl bg-canneberge/25 p-3 text-center font-bold ring-1 ring-canneberge/50">{error}</div>}
         </div>
-      </section>
+      </div>
 
-      <section>
-        <div className="mb-2 font-semibold">3. Ta génération</div>
-        <div className="grid grid-cols-2 gap-2">
-          {GENERATIONS.map((g) => (
-            <button
-              key={g.id}
-              onClick={() => setGeneration(g.id)}
-              className={`min-h-[52px] rounded-2xl px-3 py-2 text-left ${generation === g.id ? 'bg-or text-sapin' : 'bg-white/10'}`}
-            >
-              <div className="font-bold">{g.label}</div>
-              <div className="text-xs opacity-70">{g.hint}</div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-2 font-semibold">4. Duo / Couple <span className="opacity-60">(optionnel)</span></div>
-        <div className="flex flex-wrap gap-2">
-          {[...DUO_PRESETS, '__custom'].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDuoId(d)}
-              className={`min-h-[44px] rounded-xl px-3 ${duoId === d ? 'bg-or text-sapin' : 'bg-white/10'}`}
-            >
-              {d === '__custom' ? 'Autre…' : d}
-            </button>
-          ))}
-        </div>
-        {duoId === '__custom' && (
-          <input
-            className="mt-2 w-full rounded-xl bg-creme px-3 py-2 text-sapin"
-            maxLength={20}
-            value={customDuo}
-            onChange={(e) => setCustomDuo(e.target.value)}
-            placeholder="Nom du duo"
-          />
-        )}
-      </section>
-
-      {error && <div className="rounded-xl bg-canneberge/30 p-3 text-center font-bold">{error}</div>}
-
-      <div className="fixed inset-x-0 bottom-0 bg-sapin/95 p-4 backdrop-blur">
-        <button className="btn-or mx-auto block min-h-[56px] w-full max-w-md text-xl" disabled={!valid || sending} onClick={submit}>
-          {existingId ? 'Enregistrer' : 'C’est parti ! 🎄'}
+      <div className="shrink-0 pt-3">
+        <button className="btn-or min-h-[56px] w-full text-xl" disabled={!valid || sending} onClick={submit}>
+          {existingId ? 'Enregistrer' : <>C’est parti ! <ArrowRight className="size-5" /></>}
         </button>
       </div>
     </div>

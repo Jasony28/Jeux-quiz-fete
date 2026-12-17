@@ -3,12 +3,16 @@ import cultureG from './culture_g.json';
 import generations from './generations.json';
 import musique from './musique.json';
 import noelFamille from './noel_famille.json';
+import { STRESS_FAMILLE, STRESS_MUSIC, STRESS_QUIZ, isStressTest } from '../dev/stressTest';
 
+const stress = isStressTest();
+
+/** En stress-test, les pools sont remplacés par des questions « pires cas » (très longues). */
 export const DATA = {
-  culture_g: cultureG as QuizQuestion[],
+  culture_g: stress ? STRESS_QUIZ : (cultureG as QuizQuestion[]),
   generations: generations as QuizQuestion[],
-  musique: musique as QuizQuestion[],
-  famille: noelFamille as FamilleQuestion[],
+  musique: stress ? STRESS_MUSIC : (musique as QuizQuestion[]),
+  famille: stress ? STRESS_FAMILLE : (noelFamille as FamilleQuestion[]),
 };
 
 const byId = new Map<string, QuizQuestion | FamilleQuestion>();
