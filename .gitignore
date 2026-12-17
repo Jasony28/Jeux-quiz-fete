@@ -25,3 +25,9 @@ dist-ssr
 
 # Firebase secrets
 .env
+
+# Firebase CLI
+.firebaserc
+.firebase/
+*-debug.log
+.env.backup

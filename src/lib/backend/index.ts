@@ -20,4 +20,4 @@ const forceLocal =
   (typeof location !== 'undefined' && new URLSearchParams(location.search).get('backend') === 'local');
 
 export const backend: Backend =
-  !forceLocal && firebaseConfig.databaseURL ? createFirebaseBackend(firebaseConfig) : createLocalBackend();
+  !forceLocal && firebaseConfig.databaseURL ? createFirebaseBackend(firebaseConfig, env.VITE_FIREBASE_EMULATOR) : createLocalBackend();

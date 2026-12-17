@@ -1,10 +1,15 @@
 import { initializeApp } from 'firebase/app';
-import { getDatabase, ref, onValue, get, set, update, remove } from 'firebase/database';
+import { connectDatabaseEmulator, getDatabase, ref, onValue, get, set, update, remove } from 'firebase/database';
 import type { Backend } from './types';
 
-export function createFirebaseBackend(config: Record<string, string>): Backend {
+export function createFirebaseBackend(config: Record<string, string>, emulator?: string): Backend {
   const app = initializeApp(config);
   const db = getDatabase(app);
+  // Développement / tests : VITE_FIREBASE_EMULATOR=127.0.0.1:9000
+  if (emulator) {
+    const [host, port] = emulator.split(':');
+    connectDatabaseEmulator(db, host, Number(port));
+  }
   return {
     kind: 'firebase',
     subscribe(path, cb) {

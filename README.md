@@ -11,6 +11,8 @@ Aucune application à installer et aucun compte à créer.
 > **Phase 2 (Noël en famille complet)** : les 4 types de manches (`vote_classic`, `vote_double`, `free_text`, `dossier`),
 > justifications en bulles, 3 jokers, réactions emoji en direct sur la TV et trophées de fin.
 
+> 👉 **Pour mettre le jeu en ligne pas à pas, suivez [GUIDE.md](GUIDE.md).**
+
 ## Démarrage rapide
 
 ```bash
@@ -19,6 +21,8 @@ cp .env.example .env    # puis remplir la config Firebase (facultatif pour teste
 npm run dev             # http://localhost:5173
 npm test                # tests des utilitaires de calcul
 npm run build           # build statique dans dist/
+npm run configure       # assistant : colle la config Firebase et écrit .env
+npm run deploy          # build + mise en ligne Firebase Hosting + règles
 ```
 
 **Sans Firebase** (`.env` vide), l'appli tourne en **mode local** : l'état est partagé entre les onglets d'un
@@ -34,12 +38,16 @@ navigation privée ou les bots.
 3. Publiez les règles de `database.rules.json` (console > Realtime Database > Règles, ou
    `firebase deploy --only database`).
 
+Pour développer sans projet Firebase, l'émulateur officiel fonctionne aussi :
+`VITE_FIREBASE_EMULATOR=127.0.0.1:9000` (avec `firebase emulators:start --only database`).
+
 > Les règles sont volontairement ouvertes sur `rooms/{CODE}` (jeu familial, pas de compte) mais valident le
 > format du code de salle, des joueurs et des réponses. Les salles ne contiennent aucune donnée sensible.
 
 ## Déploiement
 
-Hébergement statique : **Vercel** (`vercel.json`), **Netlify** (`public/_redirects`) ou **GitHub Pages**
+Recommandé : **Firebase Hosting** (`npm run deploy`, voir [GUIDE.md](GUIDE.md)) — le site et les règles de la
+base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel** (`vercel.json`), **Netlify** (`public/_redirects`) ou **GitHub Pages**
 (`dist/404.html` est généré au build pour les routes `/host` et `/play`). Pensez à définir les variables
 `VITE_FIREBASE_*` dans l'interface de l'hébergeur.
 

@@ -25,15 +25,52 @@ function resolveHostRoom(): Promise<string> {
   return pendingRoom;
 }
 
+/** Échoue au bout de `ms` (une base Firebase introuvable ne répond jamais). */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+}
+
+export function explainBackendError(e: unknown): { title: string; hint: string } {
+  const msg = String((e as Error)?.message ?? e);
+  if (/permission/i.test(msg))
+    return {
+      title: 'Firebase refuse l’accès (permission denied)',
+      hint: 'Les règles de la Realtime Database ne sont pas publiées. Collez le contenu de database.rules.json dans Realtime Database > Règles, puis « Publier ».',
+    };
+  if (msg === 'timeout')
+    return {
+      title: 'Firebase ne répond pas',
+      hint: 'Vérifiez VITE_FIREBASE_DATABASE_URL dans .env (URL affichée en haut de Realtime Database > Données) et que la Realtime Database est bien créée. Relancez ensuite « npm run dev » ou redéployez.',
+    };
+  return { title: 'Erreur de connexion', hint: msg };
+}
+
 export default function Host() {
   const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   useWakeLock();
 
   // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
   useEffect(() => {
-    resolveHostRoom().then(setCode);
+    withTimeout(resolveHostRoom(), 10000).then(setCode).catch((e) => {
+      pendingRoom = null;
+      setError(e);
+    });
   }, []);
 
+  if (error) {
+    const { title, hint } = explainBackendError(error);
+    return (
+      <div className="grid h-full place-items-center p-8">
+        <div className="card max-w-2xl p-8 text-center">
+          <div className="text-6xl">⚠️</div>
+          <h1 className="mt-3 font-display text-3xl font-bold text-canneberge">{title}</h1>
+          <p className="mt-4 text-lg opacity-90">{hint}</p>
+          <button className="btn-or mt-6 px-6 py-3" onClick={() => location.reload()}>Réessayer</button>
+        </div>
+      </div>
+    );
+  }
   if (!code) return <div className="grid h-full place-items-center text-3xl">Création de la salle…</div>;
   return <HostRoom code={code} onNewRoom={async () => {
     const c = await createRoom(serverNow());
