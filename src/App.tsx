@@ -5,7 +5,7 @@ import Play from './pages/Play';
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/host" element={<Host />} />

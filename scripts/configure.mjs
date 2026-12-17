@@ -62,8 +62,10 @@ async function finish() {
   ].join('\n');
   if (existsSync('.env') && readFileSync('.env', 'utf8') !== env) writeFileSync('.env.backup', readFileSync('.env'));
   writeFileSync('.env', env);
+  // Prioritaire sur .env.production (config du site GitHub Pages) lors de « npm run deploy ».
+  writeFileSync('.env.production.local', env);
   writeFileSync('.firebaserc', JSON.stringify({ projects: { default: cfg.projectId } }, null, 2) + '\n');
-  console.log(`\n✅ .env et .firebaserc écrits pour le projet « ${cfg.projectId} ».`);
+  console.log(`\n✅ .env, .env.production.local et .firebaserc écrits pour le projet « ${cfg.projectId} ».`);
   console.log('   Étapes suivantes :  npm run dev   (test sur ce PC)   puis   npm run deploy   (mise en ligne)\n');
   rl.close();
 }

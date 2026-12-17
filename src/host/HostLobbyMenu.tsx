@@ -9,7 +9,8 @@ import type { GameMode, Player, RoomState, Settings } from '../types';
 import { Avatar } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
-export const joinUrl = (code: string) => `${location.origin}/play?room=${code}`;
+export const playUrl = () => `${location.host}${import.meta.env.BASE_URL}play`;
+export const joinUrl = (code: string) => `${location.protocol}//${playUrl()}?room=${code}`;
 const genLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.label ?? '';
 
 /* ------------------------------------------------------------------ */
@@ -57,7 +58,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
         </div>
         <div>
           <div className="text-lg opacity-80">Scannez ou allez sur</div>
-          <div className="font-mono text-lg text-or">{location.host}/play</div>
+          <div className="font-mono text-lg text-or">{playUrl()}</div>
           <div className="mt-2 text-lg opacity-80">Code de la salle</div>
           <div className="font-mono text-7xl font-black tracking-[0.3em] text-creme">{code}</div>
         </div>

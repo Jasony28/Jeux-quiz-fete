@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MAX_PLAYERS } from '../config/gameConfig';
 import { useRoom, useWakeLock } from '../lib/hooks';
 import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode } from '../lib/room';
@@ -66,7 +66,7 @@ function PlayRoom({ code }: { code: string }) {
         <div>
           <div className="text-6xl">🤷</div>
           <div className="mt-3 text-2xl font-bold">Salle « {code} » introuvable</div>
-          <a className="btn-or mt-6 inline-block px-6 py-3" href="/play">Changer de code</a>
+          <Link className="btn-or mt-6 inline-block px-6 py-3" to="/play">Changer de code</Link>
         </div>
       </div>
     );

@@ -119,8 +119,14 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
   const inGame = !['LOBBY', 'MODE_MENU'].includes(phase);
   const mode = MODES.find((m) => m.id === room.meta.activeMode);
 
+  const localOnline = backend.kind === 'local' && !['localhost', '127.0.0.1'].includes(location.hostname);
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
+      {localOnline && (
+        <div className="relative z-30 bg-canneberge px-4 py-2 text-center font-bold">
+          ⚠️ Firebase n’est pas configuré sur ce site : les téléphones ne pourront pas rejoindre la partie (mode démo, un seul navigateur).
+        </div>
+      )}
       <Snow enabled={room.settings.snow} />
       <main className="relative z-10 min-h-0 flex-1">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
