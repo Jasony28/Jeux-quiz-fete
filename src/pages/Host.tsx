@@ -11,6 +11,8 @@ import {
 } from '../host/HostGameScreens';
 import { HostAudio } from '../host/HostAudio';
 import { ReactionsOverlay } from '../host/Reactions';
+import { useHostSounds, useSoundState } from '../host/useHostSounds';
+import { soundManager } from '../utils/soundManager';
 
 let pendingRoom: Promise<string> | null = null;
 /** Une seule résolution même si l'effet est rejoué (React StrictMode). */
@@ -27,7 +29,11 @@ function resolveHostRoom(): Promise<string> {
 
 /** Échoue au bout de `ms` (une base Firebase introuvable ne répond jamais). */
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 export function explainBackendError(e: unknown): { title: string; hint: string } {
@@ -52,10 +58,16 @@ export default function Host() {
 
   // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
   useEffect(() => {
-    withTimeout(resolveHostRoom(), 10000).then(setCode).catch((e) => {
-      pendingRoom = null;
-      setError(e);
-    });
+    let alive = true;
+    withTimeout(resolveHostRoom(), 10000)
+      .then((c) => alive && setCode(c))
+      .catch((e) => {
+        pendingRoom = null;
+        if (alive) setError(e);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   if (error) {
@@ -83,7 +95,8 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
   const room = useRoom(code);
   const actions = useHostEngine(code, room);
   const now = useServerNow(200);
-  const [muted, setMuted] = useState(false);
+  const sound = useSoundState();
+  useHostSounds(room, now);
 
   // Raccourcis clavier : Espace, P, R, M, F.
   useEffect(() => {
@@ -97,7 +110,7 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
         actions.next();
       } else if (k === 'p') actions.togglePause();
       else if (k === 'r') actions.revealNow();
-      else if (k === 'm') setMuted((m) => !m);
+      else if (k === 'm') soundManager.toggleMute();
       else if (k === 'f') {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else document.documentElement.requestFullscreen().catch(() => {});
@@ -145,14 +158,12 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
         {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
         <span className="opacity-50">· {backendLabel()}</span>
         <div className="ml-auto flex items-center gap-2">
-          {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && (
-            <HostAudio
-              question={room.currentQuestion}
-              active={!room.meta.paused}
-              muted={muted}
-              onPlayingChange={actions.setAudioPlaying}
-            />
-          )}
+          <HostAudio
+            question={phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL' ? room.currentQuestion : null}
+            phase={phase}
+            paused={room.meta.paused}
+            onPlayingChange={actions.setAudioPlaying}
+          />
           {inGame && (
             <>
               <button className="btn-ghost px-3 py-1.5" onClick={actions.togglePause}>
@@ -167,7 +178,30 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
               <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>
             </>
           )}
-          <button className="btn-ghost px-3 py-1.5" onClick={() => setMuted((m) => !m)}>{muted ? '🔇' : '🔊'} <span className="kbd">M</span></button>
+          {!sound.unlocked && (
+            <button className="btn-or animate-pulse px-3 py-1.5" onClick={() => void soundManager.unlock()}>🔈 Activer le son</button>
+          )}
+          <button
+            className="btn-ghost px-3 py-1.5"
+            title={sound.muted ? 'Remettre le son (bruitages + extraits)' : 'Couper le son (bruitages + extraits)'}
+            onClick={() => soundManager.toggleMute()}
+          >
+            {sound.muted ? '🔇' : '🔊'} <span className="kbd">M</span>
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            aria-label="Volume global"
+            title={`Volume : ${Math.round(sound.volume * 100)} %`}
+            className="w-20 accent-[#e6b85c] xl:w-28"
+            value={Math.round(sound.volume * 100)}
+            onChange={(e) => {
+              soundManager.setVolume(Number(e.target.value) / 100);
+              if (sound.muted && Number(e.target.value) > 0) soundManager.setMuted(false);
+            }}
+          />
           <button className="btn-ghost px-3 py-1.5" onClick={() => document.documentElement.requestFullscreen().catch(() => {})}>⛶ <span className="kbd">F</span></button>
           {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={onNewRoom}>Nouvelle salle</button>}
         </div>

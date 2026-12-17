@@ -42,6 +42,8 @@ export interface QuizQuestion {
   /** Réponse numérique : pas de tolérance Levenshtein. Déduit automatiquement si la réponse est un nombre. */
   numeric?: boolean;
   hint?: string;
+  /** Sujet commun (ex. même chanson) : deux questions du même groupe ne tombent jamais dans la même partie. */
+  group?: string;
   /* Quiz Générations */
   generation?: GenerationId;
   /* Quiz Musique */

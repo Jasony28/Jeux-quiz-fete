@@ -7,6 +7,7 @@ import { DATA } from '../data';
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode } from '../types';
 import { Avatar } from '../components/ui';
+import { playedCount, resetHistory } from '../utils/questionHistory';
 import type { HostActions } from './useHostEngine';
 
 export const playUrl = () => `${location.host}${import.meta.env.BASE_URL}play`;
@@ -131,14 +132,16 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 
 const poolSize = (mode: GameMode) =>
   mode === 'famille' ? DATA.famille.length : DATA[mode].length;
+const poolIds = (mode: GameMode) => (mode === 'famille' ? DATA.famille : DATA[mode]).map((q) => q.id);
 
 export function HostMenu({ room, actions }: { room: RoomState; actions: HostActions }) {
   const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
   const [keepScores, setKeepScores] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [, setHistoryVersion] = useState(0);
   const s = room.settings;
   const set = (patch: Partial<Settings>) => actions.updateSettings(patch);
-  const countOptions = [5, 10, 15, 20].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
+  const countOptions = [5, 10, 15, 20, 30].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
 
   const launch = () => setError(actions.startMode(mode, !keepScores));
 
@@ -158,7 +161,9 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             <div className="text-6xl">{m.emoji}</div>
             <div className="mt-3 font-display text-2xl font-bold">{m.label}</div>
             <div className="mt-1 text-sm opacity-80">{m.desc}</div>
-            <div className="mt-2 text-xs opacity-60">{poolSize(m.id)} questions disponibles</div>
+            <div className="mt-2 text-xs opacity-60">
+              {poolSize(m.id)} questions · {poolSize(m.id) - playedCount(m.id, poolIds(m.id))} jamais jouées
+            </div>
           </button>
         ))}
       </div>
@@ -239,7 +244,18 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         <Toggle label="Garder les scores cumulés" value={keepScores} onChange={setKeepScores} />
       </div>
 
-      <div className="flex items-center justify-end gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-4">
+        <button
+          className="btn-ghost mr-auto px-4 py-2 text-sm"
+          title="Les questions déjà jouées ne reviennent qu'une fois toutes les autres posées"
+          onClick={() => {
+            if (!confirm('Réinitialiser l’historique des questions déjà jouées (tous les jeux) ?')) return;
+            resetHistory(MODES.map((m) => m.id));
+            setHistoryVersion((v) => v + 1);
+          }}
+        >
+          ↺ Réinitialiser l'historique des questions
+        </button>
         {error && <div className="text-canneberge">{error}</div>}
         <button className="btn-or px-12 py-5 text-3xl" onClick={launch}>
           Lancer {MODES.find((m) => m.id === mode)?.label} →
