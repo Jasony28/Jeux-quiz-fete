@@ -1,5 +1,5 @@
 import { BASE_POINTS, CONTRE_GENERATION_BONUS, VOTE_POINTS } from '../config/gameConfig';
-import type { GameMode, Player, PlayerResult, QuizQuestion, Submission } from '../types';
+import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, Submission, VoteKind } from '../types';
 import { fuzzyMatch, isNumericAnswer, normalize } from './fuzzyMatch';
 import { computeRanks, speedBonus } from './speedBonus';
 
@@ -21,6 +21,13 @@ const emptyResult = (): PlayerResult => ({
   chambrage: false,
   asleep: false,
   inMajority: false,
+  guessId: null,
+  guessCorrect: false,
+  comment: null,
+  jokerUsed: null,
+  jokerDelta: 0,
+  votesReceived: 0,
+  freeText: null,
 });
 
 /* ------------------------------------------------------------------ */
@@ -108,16 +115,35 @@ export function computeQuizResults(input: QuizScoringInput): Record<string, Play
 }
 
 /* ------------------------------------------------------------------ */
-/* Noël en famille : vote classique                                    */
+/* Noël en famille                                                     */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Effet des jokers sur les points d'une manche (après calcul de base) :
+ * - Coup de Poker : manche gagnante → points ×2 ; manche à 0 → −75 (×2 en finale).
+ * - Bouclier de Noël : manche à 0 → +50 (×2 en finale).
+ * - Double Vote : agit sur le décompte des votes (voir `voteWeight`).
+ */
+export function applyJoker(r: PlayerResult, joker: JokerId | null | undefined, multiplier: number) {
+  if (!joker || r.asleep) return;
+  r.jokerUsed = joker;
+  if (joker === 'poker') r.jokerDelta = r.points > 0 ? r.points : -VOTE_POINTS.pokerFail * multiplier;
+  else if (joker === 'shield' && r.points <= 0) r.jokerDelta = VOTE_POINTS.shield * multiplier;
+  r.points += r.jokerDelta;
+}
+
+export const voteWeight = (sub: Submission | undefined, jokersEnabled: boolean) =>
+  jokersEnabled && sub?.jokerUsed === 'double' ? 2 : 1;
+
 export interface VoteScoringInput {
+  kind?: VoteKind;
   submissions: Record<string, Submission>;
   eligibleIds: string[];
   /** Joueurs pouvant recevoir des votes. */
   targetIds: string[];
   multiplier: number;
   speedBonusEnabled: boolean;
+  jokersEnabled?: boolean;
 }
 
 export function voteSpeedBonus(rankIndex: number, count: number): number {
@@ -126,16 +152,18 @@ export function voteSpeedBonus(rankIndex: number, count: number): number {
   return Math.round(v / 10) * 10;
 }
 
+/** vote_classic, dossier et vote_double (choix personnel + pronostic). */
 export function computeVoteResults(input: VoteScoringInput): {
   results: Record<string, PlayerResult>;
   voteCounts: Record<string, number>;
   majorityIds: string[];
 } {
-  const { submissions, eligibleIds, targetIds, multiplier, speedBonusEnabled } = input;
+  const { submissions, eligibleIds, targetIds, multiplier, speedBonusEnabled, jokersEnabled = false } = input;
   const voteCounts: Record<string, number> = {};
   for (const pid of eligibleIds) {
-    const t = submissions[pid]?.targetId;
-    if (t && targetIds.includes(t)) voteCounts[t] = (voteCounts[t] ?? 0) + 1;
+    const sub = submissions[pid];
+    const t = sub?.targetId;
+    if (t && targetIds.includes(t)) voteCounts[t] = (voteCounts[t] ?? 0) + voteWeight(sub, jokersEnabled);
   }
   const max = Math.max(0, ...Object.values(voteCounts));
   const majorityIds = max > 0 ? Object.keys(voteCounts).filter((id) => voteCounts[id] === max) : [];
@@ -146,25 +174,82 @@ export function computeVoteResults(input: VoteScoringInput): {
     const sub = submissions[pid];
     const r = emptyResult();
     results[pid] = r;
+    r.votesReceived = voteCounts[pid] ?? 0;
     if (!sub?.targetId || !targetIds.includes(sub.targetId)) {
       r.asleep = true;
       continue;
     }
     r.targetId = sub.targetId;
     r.submittedAt = sub.submittedAt;
+    r.comment = sub.comment ?? null;
     r.inMajority = majorityIds.includes(sub.targetId);
+    if (sub.guessId) {
+      r.guessId = sub.guessId;
+      r.guessCorrect = majorityIds.includes(sub.guessId);
+    }
     r.correct = r.exact = r.autoCorrect = r.inMajority;
     if (r.inMajority) {
       r.base = VOTE_POINTS.majority * multiplier;
       majorityVoters.push({ id: pid, submittedAt: sub.submittedAt });
     }
+    if (r.guessCorrect) r.base += VOTE_POINTS.guess * multiplier;
   }
   const ranks = computeRanks(majorityVoters);
   for (const [pid, rank] of ranks) {
     results[pid].rank = rank;
     if (speedBonusEnabled) results[pid].speedBonus = voteSpeedBonus(rank, majorityVoters.length) * multiplier;
   }
-  for (const r of Object.values(results)) r.points = r.base + r.speedBonus;
+  for (const [pid, r] of Object.entries(results)) {
+    r.points = r.base + r.speedBonus;
+    if (jokersEnabled) applyJoker(r, submissions[pid]?.jokerUsed, multiplier);
+  }
+  return { results, voteCounts, majorityIds };
+}
+
+export interface FreeTextScoringInput {
+  submissions: Record<string, Submission>;
+  eligibleIds: string[];
+  /** votant → id de réponse */
+  votes: Record<string, string>;
+  /** id de réponse → auteur */
+  authors: Record<string, string>;
+  multiplier: number;
+  jokersEnabled?: boolean;
+}
+
+/** Réponse libre : +60 pts par vote reçu (+120 en finale), auto-vote ignoré. */
+export function computeFreeTextResults(input: FreeTextScoringInput): {
+  results: Record<string, PlayerResult>;
+  voteCounts: Record<string, number>;
+  majorityIds: string[];
+} {
+  const { submissions, eligibleIds, votes, authors, multiplier, jokersEnabled = false } = input;
+  const voteCounts: Record<string, number> = {};
+  for (const [voter, aid] of Object.entries(votes)) {
+    const author = authors[aid];
+    if (!author || author === voter || !eligibleIds.includes(voter)) continue;
+    voteCounts[author] = (voteCounts[author] ?? 0) + voteWeight(submissions[voter], jokersEnabled);
+  }
+  const max = Math.max(0, ...Object.values(voteCounts));
+  const majorityIds = max > 0 ? Object.keys(voteCounts).filter((id) => voteCounts[id] === max) : [];
+  const results: Record<string, PlayerResult> = {};
+  for (const pid of eligibleIds) {
+    const sub = submissions[pid];
+    const r = emptyResult();
+    results[pid] = r;
+    r.targetId = votes[pid] ? authors[votes[pid]] ?? null : null;
+    if (!sub?.freeText) {
+      r.asleep = true;
+      continue;
+    }
+    r.freeText = sub.freeText;
+    r.submittedAt = sub.submittedAt;
+    r.votesReceived = voteCounts[pid] ?? 0;
+    r.base = r.votesReceived * VOTE_POINTS.freeTextVote * multiplier;
+    r.correct = r.exact = r.inMajority = majorityIds.includes(pid);
+    r.points = r.base;
+    if (jokersEnabled) applyJoker(r, sub.jokerUsed, multiplier);
+  }
   return { results, voteCounts, majorityIds };
 }
 

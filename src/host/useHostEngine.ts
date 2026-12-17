@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   AVATARS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
-  MUSIC_TYPES, PLAYER_COLORS, SUSPENSE_MS,
+  MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS,
 } from '../config/gameConfig';
 import { getFamilleQuestion, getQuizQuestion } from '../data';
 import { backend } from '../lib/backend';
@@ -10,11 +10,12 @@ import {
   averageScore, eligibleActiveIds, playersOf, roomPath,
 } from '../lib/room';
 import type {
-  Difficulty, GameMode, HistoryEntry, Player, PlayerResult, PublicQuestion, RevealData, RoomState, Settings,
+  Difficulty, GameMode, HistoryEntry, JokerId, Player, PlayerResult, PublicQuestion, RevealData, RoomState, Settings,
   Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
-import { applyScores, computeQuizResults, computeVoteResults } from '../utils/scoring';
+import { applyScores, computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
+import { shuffle } from '../utils/shuffle';
 
 /** Firebase refuse `undefined` : on le retire récursivement. */
 function clean<T>(value: T): T {
@@ -47,9 +48,41 @@ function botQuizAnswer(q: PublicQuestion): Submission {
   return { difficulty, answerValue, submittedAt: 0 };
 }
 
+const BOT_COMMENTS = ['Évident !', 'Désolé…', 'Je dis ça, je dis rien', 'Preuves à l’appui', 'Tout le monde le sait', 'Souvenir de 2019 😂'];
+const BOT_FREE_TEXTS = [
+  'Une paire de chaussettes en laine', 'Un abonnement à la salle de sport', 'Un pull qui gratte', 'Un bon d’achat de 5 €',
+  'Il dort pendant 11 mois', 'Une calculatrice', 'Rudolphine', 'Parce que c’est la tradition', 'Un livre de recettes de régime',
+  'Le grand débat du siècle', 'Faire du sport', 'Arrêter le chocolat',
+];
+
+function botJoker(bot: Player, room: RoomState): JokerId | null {
+  if (!room.settings.jokersEnabled || Math.random() > 0.15) return null;
+  const available = (['double', 'shield', 'poker'] as JokerId[]).filter((j) => bot.jokers?.[j]);
+  return available.length ? pick(available) : null;
+}
+
 function botVote(botId: string, room: RoomState): Submission {
-  const targets = eligibleActiveIds(room).filter((id) => room.settings.allowSelfVote || id !== botId);
-  return { targetId: pick(targets), submittedAt: 0 };
+  const q = room.currentQuestion!;
+  const all = eligibleActiveIds(room);
+  const targets = all.filter((id) => room.settings.allowSelfVote || id !== botId);
+  return {
+    targetId: pick(targets),
+    guessId: q.kind === 'vote_double' ? pick(all) : null,
+    comment: Math.random() < 0.3 ? pick(BOT_COMMENTS) : null,
+    jokerUsed: botJoker(room.players![botId], room),
+    submittedAt: 0,
+  };
+}
+
+function botFreeText(botId: string, room: RoomState): Submission {
+  return { freeText: pick(BOT_FREE_TEXTS), jokerUsed: botJoker(room.players![botId], room), submittedAt: 0 };
+}
+
+/** Joueurs pouvant voter pour au moins une réponse libre qui n'est pas la leur. */
+export function freeVoters(room: RoomState): string[] {
+  const authors = room.freeAuthors ?? {};
+  const answers = room.currentQuestion?.freeAnswers ?? [];
+  return eligibleActiveIds(room).filter((id) => answers.some((a) => authors[a.id] !== id));
 }
 
 /* ------------------------------------------------------------------ */
@@ -59,7 +92,8 @@ function botVote(botId: string, room: RoomState): Submission {
 export function useHostEngine(code: string, room: RoomState | null | undefined) {
   const roomRef = useLatest(room);
   const done = useRef(new Set<string>());
-  const bots = useRef<{ key: number | null; plan: Record<string, number> }>({ key: null, plan: {} });
+  const bots = useRef<{ key: string | null; start: number; plan: Record<string, number> }>({ key: null, start: 0, plan: {} });
+  const lastCleanup = useRef(0);
   const path = roomPath(code);
 
   const update = useCallback((patch: Record<string, unknown>) => backend.update(path, clean(patch)), [path]);
@@ -88,7 +122,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (mode === 'famille') {
         const fq = getFamilleQuestion(id)!;
         question = {
-          id, mode, kind: 'vote_classic', prompt: fq.prompt, eligible,
+          id, mode, kind: fq.type, prompt: fq.prompt, eligible,
           isFinale: r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1,
         };
       } else {
@@ -115,8 +149,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         'meta/paused': false,
         'meta/remainingMsOnPause': null,
         'meta/audioPlaying': !!question.audioUrl,
+        'meta/step': question.kind === 'free_text' ? 'write' : null,
         currentQuestion: question,
         currentSubmissions: null,
+        currentVotes: null,
+        freeAuthors: null,
         hostOverrides: null,
         reveal: null,
       });
@@ -129,16 +166,49 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     update({ 'meta/phase': 'LOCKED_SUSPENSE', 'meta/phaseEndsAt': now + SUSPENSE_MS, 'meta/audioPlaying': false });
   }, [update]);
 
+  /** free_text : fin de l'écriture, publication anonyme des réponses puis vote. */
+  const startFreeVote = useCallback(() => {
+    const r = roomRef.current;
+    if (!r?.currentQuestion) return;
+    const subs = r.currentSubmissions ?? {};
+    const writers = shuffle(eligibleActiveIds(r).filter((id) => subs[id]?.freeText));
+    if (writers.length < 2) return lockQuestion();
+    const authors: Record<string, string> = {};
+    const answers = writers.map((pid, i) => {
+      const aid = `a${i + 1}`;
+      authors[aid] = pid;
+      return { id: aid, text: subs[pid].freeText! };
+    });
+    const now = serverNow();
+    update({
+      'meta/step': 'vote',
+      'meta/phaseEndsAt': now + r.settings.timerSeconds * 1000,
+      'currentQuestion/freeAnswers': answers,
+      freeAuthors: authors,
+      currentVotes: null,
+    });
+  }, [roomRef, update, lockQuestion]);
+
   const computeResults = (r: RoomState, overrides: Record<string, boolean>) => {
     const q = r.currentQuestion!;
     const eligibleIds = eligibleActiveIds(r);
     const submissions = r.currentSubmissions ?? {};
     const multiplier = q.isFinale ? 2 : 1;
-    if (q.kind === 'vote_classic') {
+    const jokersEnabled = r.settings.jokersEnabled;
+    if (q.kind === 'free_text') {
+      return {
+        multiplier,
+        ...computeFreeTextResults({
+          submissions, eligibleIds, votes: r.currentVotes ?? {}, authors: r.freeAuthors ?? {}, multiplier, jokersEnabled,
+        }),
+      };
+    }
+    if (q.kind !== 'quiz') {
       return {
         multiplier,
         ...computeVoteResults({
-          submissions, eligibleIds, targetIds: eligibleIds, multiplier, speedBonusEnabled: r.settings.voteSpeedBonus,
+          kind: q.kind, submissions, eligibleIds, targetIds: eligibleIds, multiplier,
+          speedBonusEnabled: r.settings.voteSpeedBonus, jokersEnabled,
         }),
       };
     }
@@ -173,19 +243,34 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       voteCounts?: Record<string, number>; majorityIds?: string[];
     };
     const answer = q.kind === 'quiz' ? getQuizQuestion(q.id)!.answer : '';
-    const reveal: RevealData = { questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier };
+    const reveal: RevealData = {
+      questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier,
+      freeVotes: q.kind === 'free_text' ? r.currentVotes ?? {} : undefined,
+      freeAuthors: q.kind === 'free_text' ? r.freeAuthors ?? {} : undefined,
+    };
+    const entries = Object.entries(results);
+    const subs = r.currentSubmissions ?? {};
+    const isVote = q.kind === 'vote_classic' || q.kind === 'vote_double' || q.kind === 'dossier';
     const history: HistoryEntry = {
       questionId: q.id,
       mode: q.mode,
       kind: q.kind,
-      points: Object.fromEntries(Object.entries(results).map(([id, res]) => [id, res.points])),
-      targets: q.kind === 'vote_classic'
-        ? Object.fromEntries(Object.entries(results).filter(([, res]) => res.targetId).map(([id, res]) => [id, res.targetId!]))
-        : undefined,
+      points: Object.fromEntries(entries.map(([id, res]) => [id, res.points])),
+      targets: isVote ? Object.fromEntries(entries.filter(([, res]) => res.targetId).map(([id, res]) => [id, res.targetId!])) : undefined,
+      guesses: q.kind === 'vote_double' ? Object.fromEntries(entries.filter(([, res]) => res.guessId).map(([id, res]) => [id, res.guessId!])) : undefined,
       majorityIds,
+      comments: Object.fromEntries(entries.filter(([, res]) => res.comment).map(([id]) => [id, true as const])),
+      responseMs: Object.fromEntries(
+        entries.filter(([id]) => subs[id]?.submittedAt && r.meta.questionStartedAt)
+          .map(([id]) => [id, Math.max(0, subs[id].submittedAt - r.meta.questionStartedAt!)]),
+      ),
+      votesReceived: q.kind === 'quiz' ? undefined : Object.fromEntries(entries.map(([id, res]) => [id, res.votesReceived])),
     };
+    const jokerPatch: Record<string, unknown> = {};
+    for (const [id, res] of entries) if (res.jokerUsed && r.players?.[id]) jokerPatch[`players/${id}/jokers/${res.jokerUsed}`] = false;
     update({
       ...scorePatch(scoresBefore, results, r),
+      ...jokerPatch,
       reveal,
       [`history/q${r.meta.questionIndex}`]: history,
       'meta/phase': 'REVEAL',
@@ -274,8 +359,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
           'meta/paused': false,
           'meta/remainingMsOnPause': null,
+          'meta/step': null,
           currentQuestion: null,
           currentSubmissions: null,
+          currentVotes: null,
+          freeAuthors: null,
           hostOverrides: null,
           reveal: null,
           history: null,
@@ -313,7 +401,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       /** Touche R : clôt la question / révèle immédiatement. */
       revealNow() {
         const r = get();
-        if (r.meta.phase === 'QUESTION') once(`lock-${r.meta.questionStartedAt}`, lockQuestion);
+        if (r.meta.phase === 'QUESTION' && r.meta.step === 'write') once(`vote-${r.meta.questionStartedAt}`, startFreeVote);
+        else if (r.meta.phase === 'QUESTION') once(`lock-${r.meta.questionStartedAt}`, lockQuestion);
         else if (r.meta.phase === 'LOCKED_SUSPENSE') once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
       },
 
@@ -379,8 +468,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/paused': false,
           'meta/phaseEndsAt': null,
           'meta/audioPlaying': false,
+          'meta/step': null,
           currentQuestion: null,
           currentSubmissions: null,
+          currentVotes: null,
+          freeAuthors: null,
           hostOverrides: null,
           reveal: null,
         };
@@ -390,7 +482,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       setAudioPlaying: (playing: boolean) => update({ 'meta/audioPlaying': playing }),
     };
-  }, [update, startQuestion, lockQuestion, revealQuestion, goToQuestion, setOverride]);
+  }, [update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
 
   /* ---- Boucle d'horloge (auto-transitions + bots) ----------------- */
 
@@ -408,24 +500,62 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (m.phase === 'QUESTION' && r.currentQuestion && m.questionStartedAt) {
         const q = r.currentQuestion;
         const subs = r.currentSubmissions ?? {};
-        // Bots : délais de réponse variés, planifiés au début de la question.
-        if (bots.current.key !== m.questionStartedAt) {
+        const votes = r.currentVotes ?? {};
+        const step = q.kind === 'free_text' ? m.step ?? 'write' : null;
+        const stepKey = `${m.questionStartedAt}-${step}`;
+        // Bots : délais de réponse variés, planifiés au début de chaque étape.
+        if (bots.current.key !== stepKey) {
           const maxDelay = Math.min(r.settings.timerSeconds * 700, 14000);
           const plan: Record<string, number> = {};
           for (const [pid, p] of playersOf(r)) if (p.isBot) plan[pid] = 1200 + Math.random() * (maxDelay - 1200);
-          bots.current = { key: m.questionStartedAt, plan };
+          bots.current = { key: stepKey, start: now, plan };
         }
         for (const [pid, delay] of Object.entries(bots.current.plan)) {
           const bot = r.players?.[pid];
-          if (!bot?.active || !q.eligible[pid] || subs[pid] || now < m.questionStartedAt + delay) continue;
-          once(`bot-${m.questionStartedAt}-${pid}`, () => {
-            const sub = q.kind === 'quiz' ? botQuizAnswer(q) : botVote(pid, r);
+          if (!bot?.active || !q.eligible[pid] || now < bots.current.start + delay) continue;
+          if (step === 'vote') {
+            if (votes[pid]) continue;
+            const authors = r.freeAuthors ?? {};
+            const options = (q.freeAnswers ?? []).filter((a) => authors[a.id] !== pid);
+            if (options.length)
+              once(`botvote-${stepKey}-${pid}`, () => backend.set(`${path}/currentVotes/${pid}`, pick(options).id));
+            continue;
+          }
+          if (subs[pid]) continue;
+          once(`bot-${stepKey}-${pid}`, () => {
+            const sub = q.kind === 'quiz' ? botQuizAnswer(q) : q.kind === 'free_text' ? botFreeText(pid, r) : botVote(pid, r);
             backend.set(`${path}/currentSubmissions/${pid}`, clean({ ...sub, submittedAt: now }));
           });
         }
-        const ids = eligibleActiveIds(r);
-        const allIn = ids.length > 0 && ids.every((id) => subs[id]);
-        if (allIn || (m.phaseEndsAt && now >= m.phaseEndsAt)) once(`lock-${m.questionStartedAt}`, lockQuestion);
+        const timeUp = !!m.phaseEndsAt && now >= m.phaseEndsAt;
+        if (step === 'write') {
+          const ids = eligibleActiveIds(r);
+          if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`vote-${m.questionStartedAt}`, startFreeVote);
+        } else if (step === 'vote') {
+          const voters = freeVoters(r);
+          if ((voters.length > 0 && voters.every((id) => votes[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
+        } else {
+          const ids = eligibleActiveIds(r);
+          if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
+        }
+      }
+
+      // Bots : quelques réactions emoji pendant la révélation.
+      if (m.phase === 'REVEAL') {
+        for (const [pid, p] of playersOf(r)) {
+          if (!p.isBot) continue;
+          once(`react-${m.questionStartedAt}-${pid}`, () => {
+            if (Math.random() < 0.35)
+              setTimeout(() => backend.set(`${path}/reactions/r_${serverNow()}_${pid}`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() }), Math.random() * 3000);
+          });
+        }
+      }
+
+      // Nettoyage des réactions de plus de 5 s.
+      const stale = Object.entries(r.reactions ?? {}).filter(([, x]) => now - x.ts > REACTION_TTL_MS);
+      if (stale.length && now - lastCleanup.current > 1000) {
+        lastCleanup.current = now;
+        update(Object.fromEntries(stale.map(([k]) => [`reactions/${k}`, null])));
       }
 
       if (m.phase === 'LOCKED_SUSPENSE' && m.phaseEndsAt && now >= m.phaseEndsAt) {
@@ -434,7 +564,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     };
     const id = setInterval(tick, 200);
     return () => clearInterval(id);
-  }, [roomRef, path, startQuestion, lockQuestion, revealQuestion]);
+  }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion]);
 
   return actions;
 }

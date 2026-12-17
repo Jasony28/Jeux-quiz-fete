@@ -6,8 +6,10 @@ Aucune application à installer et aucun compte à créer.
 
 > **Phase 1 (socle jouable)** : Lobby 2–12 joueurs (QR code, avatars uniques, générations, duos, bots `+1` / `+4`),
 > menu des 4 modes, moteur Quiz **Cash / Carré / Duo + bonus vitesse**, validation approximative (fuzzy) et
-> arbitrage par l'hôte, alternance des épreuves du Quiz Musique, vote classique de *Noël en famille*,
-> pause repas, arrivée tardive et reconnexion automatique.
+> arbitrage par l'hôte, alternance des épreuves du Quiz Musique, pause repas, arrivée tardive et reconnexion automatique.
+>
+> **Phase 2 (Noël en famille complet)** : les 4 types de manches (`vote_classic`, `vote_double`, `free_text`, `dossier`),
+> justifications en bulles, 3 jokers, réactions emoji en direct sur la TV et trophées de fin.
 
 ## Démarrage rapide
 
@@ -119,8 +121,26 @@ Les extraits MP3 se placent dans `public/audio/` et ne sont joués que sur le PC
 { "id": "fam_01", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de… ?" }
 ```
 
-`type` : `vote_classic` (Phase 1) — `vote_double`, `free_text`, `dossier` arrivent en Phase 2.
-`intensity` : `doux`, `epice` ou `dossiers`.
+- `type` : `vote_classic` (« Qui est le plus susceptible de… ? »), `vote_double` (vote + pronostic de la majorité),
+  `free_text` (réponse libre anonyme puis vote) ou `dossier` (« Qui a déjà dit/fait… ? »).
+- `intensity` : `doux`, `epice` ou `dossiers` — l'hôte coche les intensités voulues (cumulables) dans le menu.
+
+## Noël en famille : déroulé et jokers
+
+- **Vote / Dossier** : chacun désigne un joueur, avec une justification facultative (40 caractères) affichée en
+  bulles à la révélation (sans le nom en mode anonyme).
+- **Double Vote** : vote personnel, puis pronostic sur qui aura la majorité.
+- **Réponse libre** : chacun écrit (60 caractères), puis les réponses s'affichent anonymement sur la TV
+  (2 colonnes jusqu'à 6, 3 colonnes au-delà) et tout le monde vote pour la meilleure — impossible de voter pour
+  la sienne. Les auteurs sont révélés ensuite.
+- **Jokers** (un seul par manche, chacun utilisable une fois par joueur, désactivables dans le menu) :
+  - ✌️ *Double Vote ×2* : ton vote compte double dans le décompte.
+  - 🛡️ *Bouclier de Noël* : si la manche te rapporte 0, tu gagnes quand même 50 pts (100 en finale).
+  - 🃏 *Coup de Poker* : manche gagnante → points ×2 ; manche à 0 → −75 pts (−150 en finale).
+- **Réactions** : 6 emojis sur chaque téléphone (1 envoi / 0,5 s), qui s'envolent sur la TV et disparaissent après 5 s.
+- **Trophées de fin** (calculés depuis l'historique de la partie) : Le Télépathe, L'Ennemi Public n°1,
+  L'Ange de la Maison, Le Mouton Noir, Le Sniper Familial, Le Couple Fusionnel / Les Deux Étrangers
+  (duos de 2 joueurs), La Plume du Réveillon, Le Rapide / L'Escargot.
 
 ## Barème
 
@@ -132,10 +152,17 @@ Les extraits MP3 se placent dans `public/audio/` et ne sont joués que sur le PC
   `round(200 × (1 − rang / max(1, joueursActifs − 1)) / 10) × 10`.
 - **Contre-génération** : +100 pour une bonne réponse sur une question d'une autre génération que la sienne.
 - **Tolérance d'année** (Cash, épreuve *annee*) : moitié des points de base, sans bonus vitesse.
-- **Vote classique** : +100 si dans la majorité (égalités incluses), bonus rapidité +10 à +30, tout ×2 en finale.
+- **Noël en famille** (tout ×2 en manche finale) :
+
+| Action | Normale | Finale |
+| --- | --- | --- |
+| Vote dans la majorité (égalités incluses) | +100 | +200 |
+| Pronostic exact (`vote_double`) | +150 | +300 |
+| Vote reçu sur une réponse libre | +60 / vote | +120 / vote |
+| Bonus rapidité (si dans la majorité) | +10 à +30 | +20 à +60 |
+| Coup de Poker réussi / raté | ×2 / −75 | ×2 / −150 |
+| Abstention | 0 (badge Endormi) | 0 |
 
 ## Feuille de route
 
-- **Phase 2** : `vote_double`, `free_text` anonyme, `dossier`, justifications, 3 Jokers, réactions emoji,
-  trophées de fin.
 - **Phase 3** : bruitages Web Audio API, import des vrais fichiers JSON complets, test grandeur nature Wi-Fi / 4G.

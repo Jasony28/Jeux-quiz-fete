@@ -129,7 +129,7 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 }
 
 const poolSize = (mode: GameMode) =>
-  mode === 'famille' ? DATA.famille.filter((q) => q.type === 'vote_classic').length : DATA[mode].length;
+  mode === 'famille' ? DATA.famille.length : DATA[mode].length;
 
 export function HostMenu({ room, actions }: { room: RoomState; actions: HostActions }) {
   const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
@@ -211,6 +211,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             </div>
             <Toggle label="Auto-vote autorisé" value={s.allowSelfVote} onChange={(v) => set({ allowSelfVote: v })} />
             <Toggle label="Mode anonyme" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
+            <Toggle label="Jokers actifs (3 par joueur)" value={s.jokersEnabled} onChange={(v) => set({ jokersEnabled: v })} />
             <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <Toggle label="Bonus rapidité (majorité)" value={s.voteSpeedBonus} onChange={(v) => set({ voteSpeedBonus: v })} />
           </>

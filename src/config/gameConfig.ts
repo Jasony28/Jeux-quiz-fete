@@ -18,7 +18,37 @@ export const BASE_POINTS = { cash: 500, carre: 300, duo: 100 } as const;
 export const SPEED_BONUS_MAX = 200;
 export const CONTRE_GENERATION_BONUS = 100;
 
-export const VOTE_POINTS = { majority: 100, speedMin: 10, speedMax: 30 } as const;
+export const VOTE_POINTS = {
+  majority: 100,
+  speedMin: 10,
+  speedMax: 30,
+  /** Pronostic exact (vote_double). */
+  guess: 150,
+  /** Par vote reçu sur une réponse libre. */
+  freeTextVote: 60,
+  /** Coup de Poker raté. */
+  pokerFail: 75,
+  /** Bouclier de Noël : consolation si la manche rapporte 0. */
+  shield: 50,
+} as const;
+
+export const FREE_TEXT_MAX = 60;
+export const COMMENT_MAX = 40;
+export const REACTION_COOLDOWN_MS = 500;
+export const REACTION_TTL_MS = 5000;
+
+export const JOKERS = [
+  { id: "double", emoji: "✌️", label: "Double Vote ×2", desc: "Ton vote compte double" },
+  { id: "shield", emoji: "🛡️", label: "Bouclier de Noël", desc: "Si la manche te rapporte 0, tu gagnes quand même 50 pts" },
+  { id: "poker", emoji: "🃏", label: "Coup de Poker", desc: "Réussi : points ×2 — raté : −75 pts" },
+] as const;
+
+export const FAMILLE_KINDS = {
+  vote_classic: { emoji: "🗳️", label: "Vote" },
+  vote_double: { emoji: "🔮", label: "Double Vote" },
+  free_text: { emoji: "✍️", label: "Réponse libre" },
+  dossier: { emoji: "📁", label: "Dossier" },
+} as const;
 
 export const GENERATIONS = [
   { id: "gen_70_80", label: "Années 70–80", hint: "ex. né vers 1976" },

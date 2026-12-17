@@ -10,6 +10,7 @@ import {
   HostFinal, HostIntro, HostLeaderboard, HostQuestion, HostReveal, HostSuspense,
 } from '../host/HostGameScreens';
 import { HostAudio } from '../host/HostAudio';
+import { ReactionsOverlay } from '../host/Reactions';
 
 let pendingRoom: Promise<string> | null = null;
 /** Une seule résolution même si l'effet est rejoué (React StrictMode). */
@@ -128,6 +129,7 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
           {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={onNewRoom}>Nouvelle salle</button>}
         </div>
       </footer>
+      {inGame && <ReactionsOverlay room={room} />}
       {room.meta.paused && <PauseOverlay big onResume={actions.togglePause} />}
     </div>
   );

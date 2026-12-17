@@ -13,16 +13,45 @@
         "players": {
           "$pid": {
             ".validate": "newData.hasChildren(['name', 'avatar', 'color', 'generation', 'score', 'active'])",
-            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 14" },
-            "score": { ".validate": "newData.isNumber()" },
-            "active": { ".validate": "newData.isBoolean()" }
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 14"
+            },
+            "score": {
+              ".validate": "newData.isNumber()"
+            },
+            "active": {
+              ".validate": "newData.isBoolean()"
+            }
           }
         },
         "currentSubmissions": {
           "$pid": {
             ".validate": "newData.hasChild('submittedAt') && root.child('rooms').child($room).child('players').child($pid).exists()",
-            "answerValue": { ".validate": "newData.isString() && newData.val().length <= 60" },
-            "difficulty": { ".validate": "newData.val() === 'cash' || newData.val() === 'carre' || newData.val() === 'duo'" }
+            "answerValue": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "difficulty": {
+              ".validate": "newData.val() === 'cash' || newData.val() === 'carre' || newData.val() === 'duo'"
+            },
+            "freeText": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "comment": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "jokerUsed": {
+              ".validate": "newData.val() === 'double' || newData.val() === 'shield' || newData.val() === 'poker'"
+            }
+          }
+        },
+        "currentVotes": {
+          "$pid": {
+            ".validate": "newData.isString() && root.child('rooms').child($room).child('players').child($pid).exists()"
+          }
+        },
+        "reactions": {
+          "$rid": {
+            ".validate": "newData.hasChildren(['playerId', 'emoji', 'ts']) && newData.child('emoji').isString() && newData.child('emoji').val().length <= 8"
           }
         }
       }

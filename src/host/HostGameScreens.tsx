@@ -1,6 +1,8 @@
-import { GENERATIONS, MUSIC_TYPES } from '../config/gameConfig';
+import { FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
 import { eligibleActiveIds, sortedPlayers } from '../lib/room';
 import type { Player, PlayerResult, RoomState } from '../types';
+import { computeTrophies } from '../utils/trophies';
+import { freeVoters } from './useHostEngine';
 import { Avatar, Confetti, TimerBar, formatPts } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
@@ -87,6 +89,9 @@ export function QuestionHeader({ room }: { room: RoomState }) {
         Question {room.meta.questionIndex + 1} / {room.meta.totalQuestions}
       </span>
       {q.isFinale && <span className="rounded-full bg-canneberge px-4 py-1 font-bold">🔥 FINALE ×2</span>}
+      {q.kind !== 'quiz' && (
+        <span className="rounded-full bg-or/20 px-4 py-1 text-or">{FAMILLE_KINDS[q.kind].emoji} {FAMILLE_KINDS[q.kind].label}</span>
+      )}
       {q.category && <span className="rounded-full bg-or/20 px-4 py-1 text-or">{q.category}</span>}
       {mt && <span className="rounded-full bg-or/20 px-4 py-1 text-or">{mt.emoji} {mt.label}</span>}
       {q.generation && <span className="rounded-full bg-or/20 px-4 py-1 text-or">📼 {genLabel(q.generation)}</span>}
@@ -94,26 +99,82 @@ export function QuestionHeader({ room }: { room: RoomState }) {
   );
 }
 
+const INSTRUCTIONS = {
+  vote_classic: 'Votez sur vos téléphones 🗳️',
+  dossier: '📁 Dossier ouvert : désignez le coupable sur vos téléphones !',
+  vote_double: '🔮 Votez… puis pronostiquez qui aura la majorité !',
+  free_text: '✍️ Écrivez la réponse la plus drôle (60 caractères max)',
+} as const;
+
+/** Grille des réponses libres : 2 colonnes (≤ 6) ou 3 colonnes (≤ 12). */
+function FreeAnswersGrid({ room, reveal = false }: { room: RoomState; reveal?: boolean }) {
+  const answers = room.currentQuestion?.freeAnswers ?? [];
+  const players = room.players ?? {};
+  const authors = room.reveal?.freeAuthors ?? {};
+  const freeVotes = room.reveal?.freeVotes ?? {};
+  const results = room.reveal?.results ?? {};
+  const sorted = reveal
+    ? [...answers].sort((a, b) => (results[authors[b.id]]?.votesReceived ?? 0) - (results[authors[a.id]]?.votesReceived ?? 0))
+    : answers;
+  return (
+    <div className={`grid w-full gap-3 ${answers.length > 6 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {sorted.map((a, i) => {
+        const author = players[authors[a.id]];
+        const res = results[authors[a.id]];
+        const voters = Object.entries(freeVotes).filter(([, aid]) => aid === a.id).map(([v]) => players[v]).filter(Boolean);
+        const top = reveal && room.reveal?.majorityIds?.includes(authors[a.id]);
+        return (
+          <div
+            key={a.id}
+            className={`animate-pop flex flex-col gap-2 rounded-3xl px-5 py-4 text-left ${!reveal ? 'bg-creme text-sapin' : top ? 'bg-or/25 ring-4 ring-or' : 'bg-white/10'}`}
+            style={{ animationDelay: `${i * 80}ms` }}
+          >
+            <div className="text-2xl font-bold leading-snug">« {a.text} »</div>
+            {reveal && author && (
+              <div className="flex items-center gap-2">
+                <Avatar player={author} size={34} />
+                <span className="font-bold" style={{ color: author.color }}>{author.name}</span>
+                <span className="ml-auto text-lg font-black">{res?.votesReceived ?? 0} 🗳️</span>
+                <span className="text-lg text-or">{res ? formatPts(res.points) : ''}</span>
+              </div>
+            )}
+            {reveal && res?.jokerUsed && <JokerBadge result={res} />}
+            {reveal && !room.settings.anonymousMode && voters.length > 0 && (
+              <div className="flex gap-1">{voters.map((v, j) => <Avatar key={j} player={v} size={26} />)}</div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
   const q = room.currentQuestion!;
-  const ids = eligibleActiveIds(room);
-  const subs = room.currentSubmissions ?? {};
+  const voteStep = q.kind === 'free_text' && room.meta.step === 'vote';
+  const ids = voteStep ? freeVoters(room) : eligibleActiveIds(room);
+  const subs = voteStep ? room.currentVotes ?? {} : room.currentSubmissions ?? {};
   const submitted = ids.filter((id) => subs[id]).length;
   return (
     <div className="flex h-full flex-col gap-6 p-8">
       <QuestionHeader room={room} />
       <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
-        <h1 className="max-w-6xl font-display text-6xl font-bold leading-tight">{q.prompt}</h1>
+        <h1 className={`max-w-6xl font-display font-bold leading-tight ${voteStep ? 'text-4xl' : 'text-6xl'}`}>{q.prompt}</h1>
         {q.lyrics && <Lyrics text={q.lyrics} />}
         {q.hint && <div className="text-3xl text-or/90">💡 {q.hint}</div>}
         {q.kind === 'quiz' ? (
           <div className="text-2xl opacity-80">Sur vos téléphones : choisissez <b>Cash</b> (500), <b>Carré</b> (300) ou <b>Duo</b> (100) !</div>
+        ) : voteStep ? (
+          <>
+            <div className="text-2xl opacity-80">🗳️ Votez pour la meilleure réponse (pas la vôtre !)</div>
+            <FreeAnswersGrid room={room} />
+          </>
         ) : (
-          <div className="text-2xl opacity-80">Votez sur vos téléphones 🗳️</div>
+          <div className="text-2xl opacity-80">{INSTRUCTIONS[q.kind]}</div>
         )}
       </div>
       <div className="text-center text-2xl">
-        <span className="font-bold text-or">{submitted}</span> / {ids.length} réponses
+        <span className="font-bold text-or">{submitted}</span> / {ids.length} {voteStep ? 'votes' : 'réponses'}
       </div>
       <TimerBar
         endsAt={room.meta.phaseEndsAt}
@@ -122,7 +183,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
         paused={room.meta.paused}
         remaining={room.meta.remainingMsOnPause}
       />
-      <PlayerStrip room={room} showSubmitted />
+      <PlayerStrip room={room} showSubmitted={!voteStep} />
     </div>
   );
 }
@@ -205,6 +266,8 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
             {rows.map(([id, r]) => <QuizRevealRow key={id} id={id} p={players[id]} r={r} actions={actions} />)}
           </div>
         </>
+      ) : q.kind === 'free_text' ? (
+        <div className="flex-1 overflow-auto"><FreeAnswersGrid room={room} reveal /></div>
       ) : (
         <VoteReveal room={room} />
       )}
@@ -224,6 +287,10 @@ function VoteReveal({ room }: { room: RoomState }) {
     .filter((id) => players[id])
     .sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
   const votersFor = (tid: string) => Object.entries(reveal.results).filter(([, r]) => r.targetId === tid).map(([id]) => id);
+  const commentsFor = (tid: string) => Object.entries(reveal.results).filter(([, r]) => r.targetId === tid && r.comment);
+  const isDouble = room.currentQuestion?.kind === 'vote_double';
+  const guessers = Object.entries(reveal.results).filter(([id, r]) => r.guessCorrect && players[id]);
+  const jokers = Object.entries(reveal.results).filter(([id, r]) => r.jokerUsed && players[id]);
   const asleep = Object.entries(reveal.results).filter(([id, r]) => r.asleep && players[id]);
 
   return (
@@ -233,7 +300,7 @@ function VoteReveal({ room }: { room: RoomState }) {
         const c = counts[tid] ?? 0;
         const top = reveal.majorityIds?.includes(tid);
         return (
-          <div key={tid} className={`flex items-center gap-4 rounded-2xl px-4 py-2 ${top ? 'bg-or/20 ring-2 ring-or' : 'bg-white/5'}`}>
+          <div key={tid} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-2 ${top ? 'bg-or/20 ring-2 ring-or' : 'bg-white/5'}`}>
             <Avatar player={p} size={52} />
             <div className="w-40 truncate text-xl font-bold" style={{ color: p.color }}>{p.name} {top && '👑'}</div>
             <div className="relative h-10 flex-1 overflow-hidden rounded-xl bg-white/5">
@@ -251,9 +318,30 @@ function VoteReveal({ room }: { room: RoomState }) {
             <div className="w-32 text-right text-lg text-or">
               {reveal.results[tid]?.points ? <span title="Points gagnés par ce joueur avec son vote">🗳️ {formatPts(reveal.results[tid].points)}</span> : ''}
             </div>
+            {commentsFor(tid).length > 0 && (
+              <div className="flex w-full flex-wrap gap-1.5 pl-[15.5rem]">
+                {commentsFor(tid).map(([vid, r]) => (
+                  <span key={vid} className="rounded-2xl rounded-bl-none bg-creme px-3 py-1 text-sm font-semibold text-sapin">
+                    {!room.settings.anonymousMode && players[vid] && <b style={{ color: players[vid].color }}>{players[vid].name} : </b>}
+                    {r.comment}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         );
       })}
+      {isDouble && (
+        <div className="text-center text-xl">
+          🔮 Pronostic exact (+{150 * reveal.multiplier}) :{' '}
+          {guessers.length ? guessers.map(([id]) => players[id].name).join(', ') : 'personne !'}
+        </div>
+      )}
+      {jokers.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {jokers.map(([id, r]) => <JokerBadge key={id} result={r} name={players[id].name} />)}
+        </div>
+      )}
       {asleep.length > 0 && (
         <div className="text-center text-lg opacity-70">
           😴 Endormis : {asleep.map(([id]) => players[id].name).join(', ')}
@@ -261,6 +349,17 @@ function VoteReveal({ room }: { room: RoomState }) {
       )}
       {reveal.multiplier > 1 && <div className="text-center text-2xl font-bold text-canneberge">Finale : points ×{reveal.multiplier} !</div>}
     </div>
+  );
+}
+
+export function JokerBadge({ result, name }: { result: PlayerResult; name?: string }) {
+  const j = JOKERS.find((x) => x.id === result.jokerUsed);
+  if (!j) return null;
+  return (
+    <span className="rounded-full bg-[#8f5cc2]/40 px-3 py-1 text-sm font-bold">
+      {j.emoji} {name ? `${name} : ` : ''}{j.label}
+      {result.jokerDelta !== 0 && <span className={result.jokerDelta > 0 ? ' text-or' : ' text-canneberge'}> {formatPts(result.jokerDelta)}</span>}
+    </span>
   );
 }
 
@@ -300,18 +399,25 @@ export function HostLeaderboard({ room }: { room: RoomState }) {
   );
 }
 
+export const finalTrophies = (room: RoomState) =>
+  computeTrophies(Object.values(room.history ?? {}), room.players ?? {});
+
 export function summaryText(room: RoomState): string {
   const players = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const date = new Date().toLocaleDateString('fr-FR');
+  const trophies = finalTrophies(room);
   return [
     `🎄 La Grande Soirée de Noël — ${date}`,
     `Mode : ${room.meta.activeMode ?? '-'} · ${room.meta.totalQuestions} questions`,
     '',
     ...players.map(([, p], i) => `${i + 1}. ${p.name} — ${p.score} pts`),
+    ...(trophies.length ? ['', 'Trophées :'] : []),
+    ...trophies.map((t) => `${t.emoji} ${t.title} : ${t.winners.map((id) => room.players?.[id]?.name).join(' & ')} (${t.detail})`),
   ].join('\n');
 }
 
 export function HostFinal({ room, actions }: { room: RoomState; actions: HostActions }) {
+  const trophies = finalTrophies(room);
   const top = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const podium = [top[1], top[0], top[2]];
   const heights = ['h-40', 'h-56', 'h-28'];
@@ -342,7 +448,22 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
           ) : <div key={i} className="w-56" />,
         )}
       </div>
-      <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
+      {trophies.length > 0 ? (
+        <div className="grid flex-1 auto-rows-min grid-cols-4 gap-3 overflow-auto">
+          {trophies.map((t, i) => (
+            <div key={t.id} className="card animate-pop flex items-center gap-3 p-3" style={{ animationDelay: `${1200 + i * 250}ms` }}>
+              <div className="text-5xl">{t.emoji}</div>
+              <div className="min-w-0">
+                <div className="font-display text-lg font-bold text-or">{t.title}</div>
+                <div className="truncate font-bold">{t.winners.map((id) => room.players?.[id]?.name).filter(Boolean).join(' & ')}</div>
+                <div className="truncate text-xs opacity-70">{t.detail}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
+      )}
       <div className="flex justify-center gap-4">
         <button className="btn-ghost px-6 py-3 text-lg" onClick={exportSummary}>📋 Exporter le résumé</button>
         <button className="btn-or px-6 py-3 text-lg" onClick={() => actions.backToMenu(true)}>Menu — garder les scores cumulés</button>

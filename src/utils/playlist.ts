@@ -24,10 +24,14 @@ export function buildPlaylist(mode: GameMode, settings: Settings): string[] {
       return out.map((q) => q.id);
     }
     case 'famille': {
-      const pool = DATA.famille.filter(
-        (q) => q.type === 'vote_classic' && settings.intensities.includes(q.intensity),
-      );
-      return take(shuffle(pool), settings.questionCount).map((q) => q.id);
+      // Les 4 types de manches mélangés, filtrés par intensité, sans deux types identiques d'affilée si possible.
+      const pool = take(shuffle(DATA.famille.filter((q) => settings.intensities.includes(q.intensity))), settings.questionCount);
+      const out: typeof pool = [];
+      while (pool.length) {
+        const i = pool.findIndex((q) => q.type !== out[out.length - 1]?.type);
+        out.push(pool.splice(i === -1 ? 0 : i, 1)[0]);
+      }
+      return out.map((q) => q.id);
     }
   }
 }

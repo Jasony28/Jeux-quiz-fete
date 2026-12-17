@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   allowSelfVote: false,
   anonymousMode: false,
   jokersEnabled: true,
-  intensities: ['doux', 'epice'],
+  intensities: ['doux', 'epice', 'dossiers'],
   lateJoinScoreMode: 'average',
   allowYearTolerance: true,
   finaleDoublePoints: true,

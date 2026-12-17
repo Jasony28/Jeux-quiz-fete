@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
-import { BASE_POINTS, MUSIC_TYPES } from '../config/gameConfig';
+import { useEffect, useRef, useState } from 'react';
+import {
+  BASE_POINTS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, MUSIC_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
+  VOTE_POINTS,
+} from '../config/gameConfig';
 import { backend } from '../lib/backend';
 import { serverNow, useServerNow } from '../lib/hooks';
 import { eligibleActiveIds, roomPath, sortedPlayers } from '../lib/room';
-import type { Difficulty, Player, RoomState, Submission } from '../types';
+import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Avatar, PauseOverlay, formatPts } from '../components/ui';
 
 const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string }[] = [
@@ -97,28 +100,181 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
   );
 }
 
-function VoteAnswer({ room, playerId, submit }: { room: RoomState; playerId: string; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
-  const [sent, setSent] = useState(false);
-  const ids = eligibleActiveIds(room).filter((id) => room.settings.allowSelfVote || id !== playerId);
-  const players = room.players ?? {};
-  const all = sortedPlayers(room).filter(([id]) => ids.includes(id));
+function PlayerButton({ p, onClick, selected = false, disabled = false }: { p: Player; onClick: () => void; selected?: boolean; disabled?: boolean }) {
   return (
-    <div className={`grid gap-2 ${all.length > 6 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-      {all.map(([id]) => {
-        const p = players[id];
-        return (
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      className={`btn-ghost flex min-h-[60px] items-center gap-3 px-3 text-left text-lg ${selected ? 'ring-4 ring-or' : ''}`}
+      style={{ borderLeft: `6px solid ${p.color}` }}
+    >
+      <Avatar player={p} size={40} />
+      <span className="truncate">{p.name}</span>
+    </button>
+  );
+}
+
+/** Jokers à usage unique (un seul par manche). */
+function JokerPicker({ me, enabled, value, onChange }: { me: Player; enabled: boolean; value: JokerId | null; onChange: (j: JokerId | null) => void }) {
+  if (!enabled) return null;
+  const available = JOKERS.filter((j) => me.jokers?.[j.id]);
+  if (!available.length) return <div className="text-center text-xs opacity-60">Plus de jokers disponibles</div>;
+  return (
+    <div>
+      <div className="mb-1 text-sm opacity-80">Jouer un joker ? <span className="opacity-60">(usage unique)</span></div>
+      <div className="grid grid-cols-3 gap-2">
+        {available.map((j) => (
           <button
-            key={id}
-            disabled={sent}
-            onClick={() => { setSent(true); submit({ targetId: id }); }}
-            className="btn-ghost flex min-h-[60px] items-center gap-3 px-3 text-left text-lg"
-            style={{ borderLeft: `6px solid ${p.color}` }}
+            key={j.id}
+            type="button"
+            onClick={() => onChange(value === j.id ? null : j.id)}
+            className={`min-h-[64px] rounded-2xl px-1 py-2 text-xs font-bold ${value === j.id ? 'bg-[#8f5cc2] ring-4 ring-creme' : 'bg-white/10'}`}
           >
-            <Avatar player={p} size={40} />
-            <span className="truncate">{p.name}</span>
+            <div className="text-2xl">{j.emoji}</div>
+            {j.label}
           </button>
-        );
-      })}
+        ))}
+      </div>
+      {value && <div className="mt-1 text-center text-xs opacity-80">{JOKERS.find((j) => j.id === value)?.desc}</div>}
+    </div>
+  );
+}
+
+/** vote_classic, dossier, vote_double : choix → (pronostic) → justification + joker → Valider. */
+function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Player; playerId: string; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+  const q = room.currentQuestion!;
+  const [target, setTarget] = useState<string | null>(null);
+  const [guess, setGuess] = useState<string | null>(null);
+  const [comment, setComment] = useState('');
+  const [joker, setJoker] = useState<JokerId | null>(null);
+  const [sent, setSent] = useState(false);
+  const players = room.players ?? {};
+  const eligible = eligibleActiveIds(room);
+  const list = (allowSelf: boolean) => sortedPlayers(room).filter(([id]) => eligible.includes(id) && (allowSelf || id !== playerId));
+  const cols = eligible.length > 6 ? 'grid-cols-2' : 'grid-cols-1';
+
+  if (!target) {
+    return (
+      <div className="flex flex-col gap-2">
+        {q.kind === 'vote_double' && <div className="text-center text-sm opacity-80">1/2 — Ton vote personnel</div>}
+        <div className={`grid gap-2 ${cols}`}>
+          {list(room.settings.allowSelfVote).map(([id, p]) => <PlayerButton key={id} p={p} onClick={() => setTarget(id)} />)}
+        </div>
+      </div>
+    );
+  }
+  if (q.kind === 'vote_double' && !guess) {
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="text-center text-sm opacity-80">2/2 — 🔮 Qui aura la majorité des votes ? (+{VOTE_POINTS.guess})</div>
+        <div className={`grid gap-2 ${cols}`}>
+          {list(true).map(([id, p]) => <PlayerButton key={id} p={p} onClick={() => setGuess(id)} />)}
+        </div>
+        <button className="btn-ghost py-2 text-sm" onClick={() => setTarget(null)}>← Changer mon vote</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl bg-white/10 p-3 text-center">
+        Ton vote : <b style={{ color: players[target]?.color }}>{players[target]?.name}</b>
+        {guess && <> · Pronostic : <b style={{ color: players[guess]?.color }}>{players[guess]?.name}</b></>}
+        <button className="ml-2 text-sm underline opacity-70" onClick={() => { setTarget(null); setGuess(null); }}>modifier</button>
+      </div>
+      <div>
+        <div className="mb-1 text-sm opacity-80">Une justification ? <span className="opacity-60">(facultatif)</span></div>
+        <input
+          className="w-full rounded-2xl bg-creme px-4 py-3 text-lg text-sapin outline-none ring-or focus:ring-4"
+          maxLength={COMMENT_MAX}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="Parce que…"
+        />
+        <div className="text-right text-xs opacity-60">{comment.length}/{COMMENT_MAX}</div>
+      </div>
+      <JokerPicker me={me} enabled={room.settings.jokersEnabled} value={joker} onChange={setJoker} />
+      <button
+        className="btn-or min-h-[60px] text-2xl"
+        disabled={sent}
+        onClick={() => {
+          setSent(true);
+          submit({ targetId: target, guessId: guess, comment: comment.trim() || null, jokerUsed: joker });
+        }}
+      >
+        Valider
+      </button>
+    </div>
+  );
+}
+
+/** free_text, étape 1 : écrire sa réponse. */
+function FreeTextWrite({ room, me, submit }: { room: RoomState; me: Player; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+  const [text, setText] = useState('');
+  const [joker, setJoker] = useState<JokerId | null>(null);
+  const [sent, setSent] = useState(false);
+  return (
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!text.trim() || sent) return; setSent(true); submit({ freeText: text.trim(), jokerUsed: joker }); }}>
+      <div>
+        <textarea
+          autoFocus
+          rows={3}
+          className="w-full resize-none rounded-2xl bg-creme px-4 py-3 text-xl font-bold text-sapin outline-none ring-or focus:ring-4"
+          maxLength={FREE_TEXT_MAX}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Ta réponse la plus drôle…"
+        />
+        <div className="text-right text-xs opacity-60">{text.length}/{FREE_TEXT_MAX}</div>
+      </div>
+      <JokerPicker me={me} enabled={room.settings.jokersEnabled} value={joker} onChange={setJoker} />
+      <button type="submit" className="btn-or min-h-[60px] text-2xl" disabled={sent || !text.trim()}>Valider</button>
+    </form>
+  );
+}
+
+/** free_text, étape 2 : voter pour la meilleure réponse (auto-vote bloqué). */
+function FreeTextVote({ room, playerId, code }: { room: RoomState; playerId: string; code: string }) {
+  const [sent, setSent] = useState(false);
+  const authors = room.freeAuthors ?? {};
+  const answers = (room.currentQuestion?.freeAnswers ?? []).filter((a) => authors[a.id] !== playerId);
+  const vote = (aid: string) => {
+    if (sent) return;
+    setSent(true);
+    navigator.vibrate?.(30);
+    backend.set(`${roomPath(code)}/currentVotes/${playerId}`, aid);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-center text-sm opacity-80">🗳️ Vote pour la meilleure réponse</div>
+      {answers.map((a) => (
+        <button key={a.id} disabled={sent} className="btn-ghost min-h-[60px] px-4 py-3 text-left text-lg" onClick={() => vote(a.id)}>
+          « {a.text} »
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
+/** Réactions emoji en direct (1 envoi / 0,5 s). */
+function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
+  const last = useRef(0);
+  const [flash, setFlash] = useState<string | null>(null);
+  const send = (emoji: string) => {
+    const now = serverNow();
+    if (now - last.current < REACTION_COOLDOWN_MS) return;
+    last.current = now;
+    backend.set(`${roomPath(code)}/reactions/r_${now}_${playerId}`, { playerId, emoji, ts: now });
+    setFlash(emoji);
+    setTimeout(() => setFlash(null), 300);
+  };
+  return (
+    <div className="sticky bottom-0 flex justify-around bg-black/30 px-2 py-2 backdrop-blur">
+      {REACTION_EMOJIS.map((e) => (
+        <button key={e} className={`h-12 w-12 rounded-full text-3xl transition active:scale-125 ${flash === e ? 'scale-125' : ''}`} onClick={() => send(e)}>
+          {e}
+        </button>
+      ))}
     </div>
   );
 }
@@ -132,7 +288,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
 }) {
   const { phase } = room.meta;
   const q = room.currentQuestion;
+  const voteStep = q?.kind === 'free_text' && room.meta.step === 'vote';
   const mySub = room.currentSubmissions?.[playerId];
+  const myVote = room.currentVotes?.[playerId];
   const myResult = room.reveal?.results?.[playerId];
   const ranking = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const myRank = ranking.findIndex(([id]) => id === playerId) + 1;
@@ -166,12 +324,26 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     const mt = MUSIC_TYPES.find((t) => t.id === q.musicType);
     if (!q.eligible[playerId]) {
       body = <Center><div className="text-5xl">⏳</div><div className="text-xl font-bold">Bienvenue ! Tu rejoins la partie à la prochaine question.</div></Center>;
-    } else if (mySub) {
+    } else if (voteStep && myVote) {
+      const a = q.freeAnswers?.find((x) => x.id === myVote);
+      body = (
+        <Center>
+          <div className="text-6xl">🗳️</div>
+          <div className="text-2xl font-bold">Vote enregistré !</div>
+          {a && <div className="rounded-2xl bg-white/10 px-5 py-3 text-lg">« {a.text} »</div>}
+          <div className="opacity-70">On attend les autres…</div>
+        </Center>
+      );
+    } else if (voteStep && !(q.freeAnswers ?? []).some((a) => room.freeAuthors?.[a.id] !== playerId)) {
+      body = <Center><div className="text-5xl">⏳</div><div className="text-xl">Les autres votent…</div></Center>;
+    } else if (!voteStep && mySub) {
       body = (
         <Center>
           <div className="text-6xl">📨</div>
           <div className="text-2xl font-bold">Réponse envoyée !</div>
           {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{mySub.answerValue}</div>}
+          {mySub.freeText && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">« {mySub.freeText} »</div>}
+          {mySub.jokerUsed && <div className="text-lg">{JOKERS.find((j) => j.id === mySub.jokerUsed)?.emoji} Joker joué : {JOKERS.find((j) => j.id === mySub.jokerUsed)?.label}</div>}
           {mySub.targetId && room.players?.[mySub.targetId] && <div className="text-xl">Tu as voté pour <b>{room.players[mySub.targetId].name}</b></div>}
           <div className="opacity-70">On attend les autres…</div>
         </Center>
@@ -180,7 +352,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between text-sm opacity-80">
-            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}</span>
+            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}</span>
             <MiniTimer room={room} />
           </div>
           <div className="text-center font-display text-2xl font-bold leading-snug">{q.prompt}</div>
@@ -192,9 +364,15 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
             </div>
           )}
           {q.hint && <div className="text-center text-or">💡 {q.hint}</div>}
-          {q.kind === 'quiz'
-            ? <QuizAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
-            : <VoteAnswer key={room.meta.questionStartedAt} room={room} playerId={playerId} submit={submit} />}
+          {q.kind === 'quiz' ? (
+            <QuizAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
+          ) : q.kind === 'free_text' ? (
+            voteStep
+              ? <FreeTextVote key={`v${room.meta.questionStartedAt}`} room={room} playerId={playerId} code={code} />
+              : <FreeTextWrite key={room.meta.questionStartedAt} room={room} me={me} submit={submit} />
+          ) : (
+            <VoteAnswer key={room.meta.questionStartedAt} room={room} me={me} playerId={playerId} submit={submit} />
+          )}
         </div>
       );
     }
@@ -203,12 +381,32 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'REVEAL') {
     if (!myResult) body = <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
     else if (myResult.asleep) body = <Center><div className="text-7xl">😴</div><div className="text-2xl font-bold">Endormi !</div><div className="opacity-70">Pas de réponse cette fois.</div></Center>;
-    else if (q?.kind === 'vote_classic') {
+    else if (q && q.kind !== 'quiz') {
+      const joker = JOKERS.find((j) => j.id === myResult.jokerUsed);
       body = (
         <Center>
-          <div className="text-7xl">{myResult.inMajority ? '🤝' : '🙃'}</div>
-          <div className="text-2xl font-bold">{myResult.inMajority ? 'Tu as voté avec la majorité !' : 'Tu n’étais pas dans la majorité'}</div>
-          <div className="text-4xl font-black text-or">{formatPts(myResult.points)}</div>
+          {q.kind === 'free_text' ? (
+            <>
+              <div className="text-7xl">{myResult.votesReceived > 0 ? '😂' : '🦗'}</div>
+              <div className="text-2xl font-bold">
+                {myResult.votesReceived > 0 ? `Ta réponse a reçu ${myResult.votesReceived} vote${myResult.votesReceived > 1 ? 's' : ''} !` : 'Aucun vote… le public est dur !'}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-7xl">{myResult.inMajority ? '🤝' : '🙃'}</div>
+              <div className="text-2xl font-bold">{myResult.inMajority ? 'Tu as voté avec la majorité !' : 'Tu n’étais pas dans la majorité'}</div>
+              {q.kind === 'vote_double' && (
+                <div className="text-lg">{myResult.guessCorrect ? '🔮 Pronostic exact !' : '🔮 Pronostic raté'}</div>
+              )}
+            </>
+          )}
+          {joker && (
+            <div className="rounded-2xl bg-[#8f5cc2]/40 px-4 py-2">
+              {joker.emoji} {joker.label} {myResult.jokerDelta !== 0 && <b>{formatPts(myResult.jokerDelta)}</b>}
+            </div>
+          )}
+          <div className={`text-4xl font-black ${myResult.points < 0 ? 'text-canneberge' : 'text-or'}`}>{formatPts(myResult.points)}</div>
         </Center>
       );
     } else {
@@ -251,6 +449,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <div className="font-bold tabular-nums text-or">{room.settings.hideLeaderboardBeforeFinal && phase !== 'FINAL_AWARDS' ? '•••' : `${me.score} pts`}</div>
       </header>
       <main className="flex-1">{body}</main>
+      {me.active && phase !== 'LOBBY' && phase !== 'MODE_MENU' && <ReactionBar code={code} playerId={playerId} />}
       {room.meta.paused && <PauseOverlay />}
     </div>
   );

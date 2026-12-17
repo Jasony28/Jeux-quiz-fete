@@ -16,7 +16,11 @@ export type AvatarId = (typeof AVATARS)[number]['id'];
 export type MusicType = (typeof MUSIC_TYPES)[number]['id'];
 export type Intensity = (typeof INTENSITIES)[number]['id'];
 export type Difficulty = 'cash' | 'carre' | 'duo';
-export type QuestionKind = 'quiz' | 'vote_classic';
+export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier';
+export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text'>;
+export type JokerId = 'double' | 'shield' | 'poker';
+/** Étape interne de la phase QUESTION pour la réponse libre. */
+export type QuestionStep = 'write' | 'vote';
 
 /* ------------------------------------------------------------------ */
 /* Fichiers de données (src/data/*.json)                               */
@@ -76,6 +80,8 @@ export interface Meta {
   /** Libellé de la bannière INTRO_ROUND. */
   introTitle?: string | null;
   introSubtitle?: string | null;
+  /** free_text : écriture puis vote. */
+  step?: QuestionStep | null;
 }
 
 export interface Settings {
@@ -128,6 +134,8 @@ export interface PublicQuestion {
   clipStartSec?: number | null;
   clipEndSec?: number | null;
   isFinale?: boolean;
+  /** free_text (étape vote) : réponses anonymisées, ordre mélangé. */
+  freeAnswers?: { id: string; text: string }[];
   /** Joueurs concernés par cette question (snapshot au démarrage). */
   eligible: Record<string, true>;
 }
@@ -137,7 +145,7 @@ export interface Submission {
   guessId?: string | null;
   comment?: string | null;
   freeText?: string | null;
-  jokerUsed?: string | null;
+  jokerUsed?: JokerId | null;
   difficulty?: Difficulty | null;
   answerValue?: string | null;
   submittedAt: number;
@@ -166,6 +174,16 @@ export interface PlayerResult {
   /** Abstention (badge Endormi). */
   asleep: boolean;
   inMajority: boolean;
+  /* Noël en famille */
+  guessId: string | null;
+  guessCorrect: boolean;
+  comment: string | null;
+  jokerUsed: JokerId | null;
+  /** Effet du joker sur les points (Coup de Poker, Bouclier). */
+  jokerDelta: number;
+  /** Votes reçus (vote / réponse libre). */
+  votesReceived: number;
+  freeText: string | null;
 }
 
 export interface RevealData {
@@ -176,6 +194,9 @@ export interface RevealData {
   voteCounts?: Record<string, number>;
   majorityIds?: string[];
   multiplier: number;
+  /** free_text : votant → id de réponse, et id de réponse → auteur. */
+  freeVotes?: Record<string, string>;
+  freeAuthors?: Record<string, string>;
 }
 
 export interface HistoryEntry {
@@ -184,7 +205,19 @@ export interface HistoryEntry {
   kind: QuestionKind;
   points: Record<string, number>;
   targets?: Record<string, string>;
+  guesses?: Record<string, string>;
   majorityIds?: string[];
+  /** Joueurs ayant écrit une justification. */
+  comments?: Record<string, true>;
+  /** Temps de réponse (ms) depuis le début de la question. */
+  responseMs?: Record<string, number>;
+  votesReceived?: Record<string, number>;
+}
+
+export interface Reaction {
+  playerId: string;
+  emoji: string;
+  ts: number;
 }
 
 export interface RoomState {
@@ -196,4 +229,8 @@ export interface RoomState {
   hostOverrides?: Record<string, boolean>;
   reveal?: RevealData | null;
   history?: Record<string, HistoryEntry>;
+  /** free_text : votes (votant → id de réponse) et auteurs (id de réponse → joueur). */
+  currentVotes?: Record<string, string>;
+  freeAuthors?: Record<string, string>;
+  reactions?: Record<string, Reaction>;
 }
