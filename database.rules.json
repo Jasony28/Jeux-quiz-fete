@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$room.matches(/^[A-Z]{4}$/)",
+        "meta": {
+          ".validate": "newData.hasChildren(['phase'])"
+        },
+        "players": {
+          "$pid": {
+            ".validate": "newData.hasChildren(['name', 'avatar', 'color', 'generation', 'score', 'active'])",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 14" },
+            "score": { ".validate": "newData.isNumber()" },
+            "active": { ".validate": "newData.isBoolean()" }
+          }
+        },
+        "currentSubmissions": {
+          "$pid": {
+            ".validate": "newData.hasChild('submittedAt') && root.child('rooms').child($room).child('players').child($pid).exists()",
+            "answerValue": { ".validate": "newData.isString() && newData.val().length <= 60" },
+            "difficulty": { ".validate": "newData.val() === 'cash' || newData.val() === 'carre' || newData.val() === 'duo'" }
+          }
+        }
+      }
+    }
+  }
+}

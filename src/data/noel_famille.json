@@ -1,0 +1,14 @@
+[
+  { "id": "fam_01", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de s'endormir avant minuit le soir du réveillon ?" },
+  { "id": "fam_02", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de secouer ses cadeaux pour deviner ce qu'il y a dedans ?" },
+  { "id": "fam_03", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de reprendre trois fois de la bûche ?" },
+  { "id": "fam_04", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de chanter le plus fort les chants de Noël ?" },
+  { "id": "fam_05", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible d'emballer ses cadeaux à la dernière minute ?" },
+  { "id": "fam_06", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de croire encore un peu au Père Noël ?" },
+  { "id": "fam_07", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de squatter la meilleure place du canapé ?" },
+  { "id": "fam_08", "type": "vote_classic", "intensity": "doux", "prompt": "Qui est le plus susceptible de perdre ses clés pendant les fêtes ?" },
+  { "id": "fam_09", "type": "vote_classic", "intensity": "epice", "prompt": "Qui est le plus susceptible d'offrir un cadeau qu'on lui avait déjà offert ?" },
+  { "id": "fam_10", "type": "vote_classic", "intensity": "epice", "prompt": "Qui est le plus susceptible de tricher au jeu de société de ce soir ?" },
+  { "id": "fam_11", "type": "vote_classic", "intensity": "epice", "prompt": "Qui est le plus susceptible de critiquer la cuisine en douce ?" },
+  { "id": "fam_12", "type": "vote_classic", "intensity": "epice", "prompt": "Qui est le plus susceptible de lancer un débat houleux à table ?" }
+]

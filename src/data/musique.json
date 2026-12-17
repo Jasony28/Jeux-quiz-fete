@@ -1,0 +1,17 @@
+[
+  { "id": "mus_01", "musicType": "artiste", "question": "Qui chante « Thriller » ?", "hint": "Album sorti en 1982", "answer": "Michael Jackson", "acceptedAnswers": ["Jackson", "MJ"], "wrongOptions": ["Prince", "Stevie Wonder", "Lionel Richie"], "duoWrongOption": "Prince", "audioUrl": null },
+  { "id": "mus_02", "musicType": "artiste", "question": "Qui chante « All I Want for Christmas Is You » ?", "hint": "Tube de Noël de 1994", "answer": "Mariah Carey", "acceptedAnswers": ["Mariah"], "wrongOptions": ["Whitney Houston", "Céline Dion", "Christina Aguilera"], "duoWrongOption": "Whitney Houston", "audioUrl": null },
+  { "id": "mus_03", "musicType": "artiste", "question": "Qui chante « Alors on danse » ?", "hint": "Artiste belge, 2010", "answer": "Stromae", "wrongOptions": ["Maître Gims", "Christophe Maé", "Bigflo & Oli"], "duoWrongOption": "Maître Gims", "audioUrl": null },
+
+  { "id": "mus_04", "musicType": "titre", "question": "Quel titre de Queen (1975) commence par « Is this the real life? Is this just fantasy? »", "answer": "Bohemian Rhapsody", "wrongOptions": ["We Will Rock You", "Don't Stop Me Now", "Somebody to Love"], "duoWrongOption": "We Will Rock You", "audioUrl": null },
+  { "id": "mus_05", "musicType": "titre", "question": "Quel tube de Noël le duo Wham! a-t-il sorti en 1984 ?", "answer": "Last Christmas", "wrongOptions": ["Careless Whisper", "Wake Me Up Before You Go-Go", "Freedom"], "duoWrongOption": "Careless Whisper", "audioUrl": null },
+  { "id": "mus_06", "musicType": "titre", "question": "Quelle chanson de Noël Tino Rossi a-t-il rendue célèbre en 1946 ?", "answer": "Petit Papa Noël", "wrongOptions": ["Vive le vent", "Mon beau sapin", "Douce nuit"], "duoWrongOption": "Vive le vent", "audioUrl": null },
+
+  { "id": "mus_07", "musicType": "paroles", "question": "Complète les paroles de « Vive le vent »", "lyrics": "Qui s'en va sifflant, soufflant\nDans les grands _____ verts", "answer": "sapins", "wrongOptions": ["bois", "champs", "prés"], "duoWrongOption": "bois", "audioUrl": null },
+  { "id": "mus_08", "musicType": "paroles", "question": "Complète les paroles de « We Will Rock You » (Queen)", "lyrics": "We will, we will _____ you", "answer": "rock", "wrongOptions": ["shock", "love", "find"], "duoWrongOption": "shock", "audioUrl": null },
+  { "id": "mus_09", "musicType": "paroles", "question": "Complète les paroles de « Petit Papa Noël »", "lyrics": "Petit papa Noël, quand tu descendras du ciel\nAvec des jouets par _____", "answer": "milliers", "wrongOptions": ["centaines", "paniers", "dizaines"], "duoWrongOption": "centaines", "audioUrl": null },
+
+  { "id": "mus_10", "musicType": "annee", "question": "En quelle année est sorti « Like a Prayer » de Madonna ?", "answer": "1989", "wrongOptions": ["1986", "1991", "1984"], "duoWrongOption": "1991", "yearTolerance": 1, "audioUrl": null },
+  { "id": "mus_11", "musicType": "annee", "question": "En quelle année est sorti « Smells Like Teen Spirit » de Nirvana ?", "answer": "1991", "wrongOptions": ["1989", "1993", "1995"], "duoWrongOption": "1993", "yearTolerance": 2, "audioUrl": null },
+  { "id": "mus_12", "musicType": "annee", "question": "En quelle année est sorti « Allumer le feu » de Johnny Hallyday ?", "answer": "1998", "wrongOptions": ["1995", "2000", "2002"], "duoWrongOption": "2002", "yearTolerance": 2, "audioUrl": null }
+]

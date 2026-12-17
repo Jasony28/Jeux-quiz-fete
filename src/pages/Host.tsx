@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import { backend } from '../lib/backend';
+import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
+import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
+import { MODES } from '../config/gameConfig';
+import { PauseOverlay, Snow } from '../components/ui';
+import { useHostEngine } from '../host/useHostEngine';
+import { HostLobby, HostMenu } from '../host/HostLobbyMenu';
+import {
+  HostFinal, HostIntro, HostLeaderboard, HostQuestion, HostReveal, HostSuspense,
+} from '../host/HostGameScreens';
+import { HostAudio } from '../host/HostAudio';
+
+let pendingRoom: Promise<string> | null = null;
+/** Une seule résolution même si l'effet est rejoué (React StrictMode). */
+function resolveHostRoom(): Promise<string> {
+  pendingRoom ??= (async () => {
+    const previous = loadHostRoom();
+    if (previous && (await backend.get(`${roomPath(previous)}/meta`))) return previous;
+    const c = await createRoom(serverNow());
+    saveHostRoom(c);
+    return c;
+  })();
+  return pendingRoom;
+}
+
+export default function Host() {
+  const [code, setCode] = useState<string | null>(null);
+  useWakeLock();
+
+  // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
+  useEffect(() => {
+    resolveHostRoom().then(setCode);
+  }, []);
+
+  if (!code) return <div className="grid h-full place-items-center text-3xl">Création de la salle…</div>;
+  return <HostRoom code={code} onNewRoom={async () => {
+    const c = await createRoom(serverNow());
+    saveHostRoom(c);
+    setCode(c);
+  }} />;
+}
+
+function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) {
+  const room = useRoom(code);
+  const actions = useHostEngine(code, room);
+  const now = useServerNow(200);
+  const [muted, setMuted] = useState(false);
+
+  // Raccourcis clavier : Espace, P, R, M, F.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (e.code === 'Space') {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        actions.next();
+      } else if (k === 'p') actions.togglePause();
+      else if (k === 'r') actions.revealNow();
+      else if (k === 'm') setMuted((m) => !m);
+      else if (k === 'f') {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else document.documentElement.requestFullscreen().catch(() => {});
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [actions]);
+
+  if (room === undefined) return <div className="grid h-full place-items-center text-3xl">Connexion…</div>;
+  if (room === null)
+    return (
+      <div className="grid h-full place-items-center">
+        <button className="btn-or px-8 py-4 text-2xl" onClick={onNewRoom}>Créer une nouvelle salle</button>
+      </div>
+    );
+
+  const { phase } = room.meta;
+  const inGame = !['LOBBY', 'MODE_MENU'].includes(phase);
+  const mode = MODES.find((m) => m.id === room.meta.activeMode);
+
+  return (
+    <div className="relative flex h-full flex-col overflow-hidden">
+      <Snow enabled={room.settings.snow} />
+      <main className="relative z-10 min-h-0 flex-1">
+        {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
+        {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
+        {phase === 'INTRO_ROUND' && <HostIntro room={room} />}
+        {phase === 'QUESTION' && room.currentQuestion && <HostQuestion room={room} now={now} />}
+        {phase === 'LOCKED_SUSPENSE' && <HostSuspense />}
+        {phase === 'REVEAL' && <HostReveal room={room} actions={actions} />}
+        {phase === 'LEADERBOARD' && <HostLeaderboard room={room} />}
+        {phase === 'FINAL_AWARDS' && <HostFinal room={room} actions={actions} />}
+      </main>
+
+      {/* Barre de contrôle Hôte */}
+      <footer className="relative z-20 flex items-center gap-2 bg-black/30 px-4 py-2 text-sm">
+        <span className="font-mono text-lg font-bold tracking-widest text-or">{code}</span>
+        {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
+        <span className="opacity-50">· {backendLabel()}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {phase === 'QUESTION' && (
+            <HostAudio
+              question={room.currentQuestion}
+              active={phase === 'QUESTION' && !room.meta.paused}
+              muted={muted}
+              onPlayingChange={actions.setAudioPlaying}
+            />
+          )}
+          {inGame && (
+            <>
+              <button className="btn-ghost px-3 py-1.5" onClick={actions.togglePause}>
+                {room.meta.paused ? '▶ Reprendre' : '⏸ Pause'} <span className="kbd">P</span>
+              </button>
+              {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE') && (
+                <button className="btn-ghost px-3 py-1.5" onClick={actions.revealNow}>Révéler <span className="kbd">R</span></button>
+              )}
+              {['INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE'].includes(phase) && (
+                <button className="btn-or px-3 py-1.5" onClick={actions.next}>Suivant <span className="kbd bg-sapin/20">Espace</span></button>
+              )}
+              <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>
+            </>
+          )}
+          <button className="btn-ghost px-3 py-1.5" onClick={() => setMuted((m) => !m)}>{muted ? '🔇' : '🔊'} <span className="kbd">M</span></button>
+          <button className="btn-ghost px-3 py-1.5" onClick={() => document.documentElement.requestFullscreen().catch(() => {})}>⛶ <span className="kbd">F</span></button>
+          {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={onNewRoom}>Nouvelle salle</button>}
+        </div>
+      </footer>
+      {room.meta.paused && <PauseOverlay big onResume={actions.togglePause} />}
+    </div>
+  );
+}
+
+const backendLabel = () => (backend.kind === 'firebase' ? 'Firebase' : 'Mode local (même navigateur)');

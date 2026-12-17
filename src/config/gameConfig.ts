@@ -1,0 +1,75 @@
+export const MAX_PLAYERS = 12;
+export const DEFAULT_TIMER_SECONDS = 60;
+export const TIMER_OPTIONS = [30, 45, 60, 90] as const;
+
+/** Durées des phases automatiques (ms). */
+export const INTRO_MODE_MS = 4500;
+export const INTRO_SHORT_MS = 3000;
+export const SUSPENSE_MS = 2500;
+/** Un classement intermédiaire toutes les N questions. */
+export const LEADERBOARD_EVERY = 5;
+
+export const NAME_MAX_LENGTH = 14;
+export const ROOM_CODE_LENGTH = 4;
+/** Lettres sans ambiguïté depuis le canapé (pas de I / O). */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export const BASE_POINTS = { cash: 500, carre: 300, duo: 100 } as const;
+export const SPEED_BONUS_MAX = 200;
+export const CONTRE_GENERATION_BONUS = 100;
+
+export const VOTE_POINTS = { majority: 100, speedMin: 10, speedMax: 30 } as const;
+
+export const GENERATIONS = [
+  { id: "gen_70_80", label: "Années 70–80", hint: "ex. né vers 1976" },
+  { id: "gen_80_90", label: "Années 80–90", hint: "ex. né vers 1981" },
+  { id: "gen_90_00", label: "Années 90–2000", hint: "ex. né vers 2000" },
+  { id: "gen_2000_plus", label: "Années 2000+", hint: "ex. né vers 2004" },
+] as const;
+
+export const AVATARS = [
+  { id: "santa", emoji: "🎅", label: "Père Noël" },
+  { id: "reindeer", emoji: "🦌", label: "Renne" },
+  { id: "elf", emoji: "🧝", label: "Lutin" },
+  { id: "snowman", emoji: "☃️", label: "Bonhomme de neige" },
+  { id: "penguin", emoji: "🐧", label: "Pingouin" },
+  { id: "tree", emoji: "🎄", label: "Sapin" },
+  { id: "star", emoji: "⭐", label: "Étoile" },
+  { id: "gingerbread", emoji: "🍪", label: "Pain d'épices" },
+  { id: "gift", emoji: "🎁", label: "Cadeau" },
+  { id: "snowflake", emoji: "❄️", label: "Flocon" },
+  { id: "polarbear", emoji: "🐻‍❄️", label: "Ours polaire" },
+  { id: "bell", emoji: "🔔", label: "Cloche" },
+] as const;
+
+export const PLAYER_COLORS = [
+  "#d94e4e", "#e6b85c", "#2e86ab", "#3ca374",
+  "#e07a3f", "#8f5cc2", "#d96b9e", "#2fa4a9",
+  "#a67c52", "#6c7fd8", "#97b33c", "#c85a6e",
+] as const;
+
+export const REACTION_EMOJIS = ["😂", "😱", "🧢", "💀", "🔥", "❤️"] as const;
+
+export const DUO_PRESETS = ["Solo", "Couple A", "Couple B", "Couple C", "Couple D", "Couple E", "Couple F"] as const;
+
+export const MODES = [
+  { id: "famille", emoji: "🎄", label: "Noël en famille", desc: "Qui est le plus susceptible de… ? Votez pour vos proches !" },
+  { id: "generations", emoji: "📼", label: "Quiz Générations", desc: "Chaque génération a ses questions. Bonus contre-génération !" },
+  { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
+  { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre, paroles et année en alternance." },
+] as const;
+
+export const MUSIC_TYPES = [
+  { id: "artiste", label: "Trouve l'artiste", emoji: "🎤" },
+  { id: "titre", label: "Trouve le titre", emoji: "💿" },
+  { id: "paroles", label: "Complète les paroles", emoji: "📝" },
+  { id: "annee", label: "Trouve l'année", emoji: "📅" },
+] as const;
+
+export const INTENSITIES = [
+  { id: "doux", label: "Doux" },
+  { id: "epice", label: "Épicé" },
+  { id: "dossiers", label: "Dossiers" },
+] as const;
+
+export const BOT_NAMES = ["Tonton Bot", "Mamie Bot", "Robo-Lutin", "Bip Noël", "R2-Sapin", "Bot-Bûche", "Cyber-Renne", "Androïde", "Pixel", "Byte", "Kilo", "Méga"];

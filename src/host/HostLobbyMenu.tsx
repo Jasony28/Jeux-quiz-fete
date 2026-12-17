@@ -1,0 +1,234 @@
+import { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, TIMER_OPTIONS,
+} from '../config/gameConfig';
+import { DATA } from '../data';
+import { sortedPlayers } from '../lib/room';
+import type { GameMode, Player, RoomState, Settings } from '../types';
+import { Avatar } from '../components/ui';
+import type { HostActions } from './useHostEngine';
+
+export const joinUrl = (code: string) => `${location.origin}/play?room=${code}`;
+const genLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.label ?? '';
+
+/* ------------------------------------------------------------------ */
+/* Cartes joueurs (avec gestion individuelle)                          */
+/* ------------------------------------------------------------------ */
+
+export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions: HostActions }) {
+  return (
+    <div className={`card flex items-center gap-3 p-3 animate-pop ${p.active ? '' : 'opacity-50'}`}>
+      <Avatar player={p} size={52} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-lg font-bold" style={{ color: p.color }}>
+          {p.name}
+        </div>
+        <div className="truncate text-xs opacity-70">
+          {p.isBot && <span className="mr-1 rounded bg-white/15 px-1 font-bold">BOT</span>}
+          {genLabel(p.generation)}{p.duoId && p.duoId !== 'Solo' ? ` · ${p.duoId}` : ''}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.togglePlayerActive(id)}>
+          {p.active ? 'Mettre en pause' : 'Activer'}
+        </button>
+        <button className="btn-ghost px-2 py-1 text-xs text-canneberge" onClick={() => actions.removePlayer(id)}>
+          Retirer
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* LOBBY                                                               */
+/* ------------------------------------------------------------------ */
+
+export function HostLobby({ code, room, actions }: { code: string; room: RoomState; actions: HostActions }) {
+  const players = sortedPlayers(room);
+  const full = players.length >= MAX_PLAYERS;
+  return (
+    <div className="grid h-full grid-cols-[minmax(340px,28rem)_1fr] gap-8 p-8">
+      <div className="card flex flex-col items-center gap-5 p-8 text-center">
+        <h1 className="font-display text-4xl font-bold text-or">La Grande Soirée de Noël</h1>
+        <div className="rounded-3xl bg-creme p-4">
+          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" />
+        </div>
+        <div>
+          <div className="text-lg opacity-80">Scannez ou allez sur</div>
+          <div className="font-mono text-lg text-or">{location.host}/play</div>
+          <div className="mt-2 text-lg opacity-80">Code de la salle</div>
+          <div className="font-mono text-7xl font-black tracking-[0.3em] text-creme">{code}</div>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-col gap-5">
+        <div className="flex items-end justify-between">
+          <h2 className="font-display text-4xl font-bold">
+            Joueurs <span className="text-or">{players.length}/{MAX_PLAYERS}</span>
+          </h2>
+          <div className="flex gap-2">
+            <button className="btn-ghost px-4 py-2" disabled={full} onClick={() => actions.addBots(1)}>+1 bot</button>
+            <button className="btn-ghost px-4 py-2" disabled={full} onClick={() => actions.addBots(4)}>+4 bots</button>
+          </div>
+        </div>
+        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto xl:grid-cols-3">
+          {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} />)}
+          {!players.length && (
+            <div className="col-span-full py-16 text-center text-2xl opacity-60">
+              En attente des joueurs… 📱 Scannez le QR code !
+            </div>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div className="text-sm opacity-70">
+            {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : 'Tout le monde est là ?'}
+          </div>
+          <button className="btn-or px-10 py-4 text-2xl" disabled={players.length < 1} onClick={actions.openMenu}>
+            Choisir un jeu → <span className="kbd ml-2 bg-sapin/20">Espace</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* MODE_MENU                                                           */
+/* ------------------------------------------------------------------ */
+
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2">
+      <span>{label}</span>
+      <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+function Choice<T extends string | number>({ label, value, options, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
+}) {
+  return (
+    <div className="rounded-xl bg-white/5 px-3 py-2">
+      <div className="mb-1.5 text-sm opacity-80">{label}</div>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <button
+            key={String(o.value)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${o.value === value ? 'bg-or text-sapin' : 'bg-white/10'}`}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const poolSize = (mode: GameMode) =>
+  mode === 'famille' ? DATA.famille.filter((q) => q.type === 'vote_classic').length : DATA[mode].length;
+
+export function HostMenu({ room, actions }: { room: RoomState; actions: HostActions }) {
+  const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
+  const [keepScores, setKeepScores] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const s = room.settings;
+  const set = (patch: Partial<Settings>) => actions.updateSettings(patch);
+  const countOptions = [5, 10, 15, 20].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
+
+  const launch = () => setError(actions.startMode(mode, !keepScores));
+
+  return (
+    <div className="flex h-full flex-col gap-6 p-8">
+      <div className="flex items-center justify-between">
+        <h1 className="font-display text-5xl font-bold text-or">Choisissez un jeu</h1>
+        <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
+      </div>
+      <div className="grid grid-cols-4 gap-5">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            onClick={() => setMode(m.id)}
+            className={`card p-6 text-left transition ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
+          >
+            <div className="text-6xl">{m.emoji}</div>
+            <div className="mt-3 font-display text-2xl font-bold">{m.label}</div>
+            <div className="mt-1 text-sm opacity-80">{m.desc}</div>
+            <div className="mt-2 text-xs opacity-60">{poolSize(m.id)} questions disponibles</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="card grid flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6">
+        <Choice
+          label="Chrono par question"
+          value={s.timerSeconds}
+          options={TIMER_OPTIONS.map((t) => ({ value: t, label: `${t}s` }))}
+          onChange={(v) => set({ timerSeconds: v })}
+        />
+        {mode === 'generations' ? (
+          <Choice
+            label="Questions par génération"
+            value={s.perGenerationCount}
+            options={[3, 4, 5].map((n) => ({ value: n, label: String(n) })).concat({ value: 0, label: 'Partie complète' })}
+            onChange={(v) => set({ perGenerationCount: v })}
+          />
+        ) : (
+          <Choice
+            label="Nombre de questions"
+            value={s.questionCount}
+            options={[...countOptions, { value: 0, label: `Toutes (${poolSize(mode)})` }]}
+            onChange={(v) => set({ questionCount: v })}
+          />
+        )}
+        <Choice
+          label="Arrivée tardive"
+          value={s.lateJoinScoreMode}
+          options={[{ value: 'zero', label: 'Démarre à 0 pt' }, { value: 'average', label: 'Moyenne actuelle' }]}
+          onChange={(v) => set({ lateJoinScoreMode: v })}
+        />
+        {mode === 'famille' && (
+          <>
+            <div className="rounded-xl bg-white/5 px-3 py-2">
+              <div className="mb-1.5 text-sm opacity-80">Intensités (cumulables)</div>
+              <div className="flex gap-1.5">
+                {INTENSITIES.map((i) => {
+                  const on = s.intensities.includes(i.id);
+                  return (
+                    <button
+                      key={i.id}
+                      className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? 'bg-or text-sapin' : 'bg-white/10'}`}
+                      onClick={() => set({ intensities: on ? s.intensities.filter((x) => x !== i.id) : [...s.intensities, i.id] })}
+                    >
+                      {i.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <Toggle label="Auto-vote autorisé" value={s.allowSelfVote} onChange={(v) => set({ allowSelfVote: v })} />
+            <Toggle label="Mode anonyme" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
+            <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
+            <Toggle label="Bonus rapidité (majorité)" value={s.voteSpeedBonus} onChange={(v) => set({ voteSpeedBonus: v })} />
+          </>
+        )}
+        {mode === 'musique' && (
+          <Toggle label="Tolérance sur l'année (Cash)" value={s.allowYearTolerance} onChange={(v) => set({ allowYearTolerance: v })} />
+        )}
+        <Toggle label="Suspense total (classement caché)" value={s.hideLeaderboardBeforeFinal} onChange={(v) => set({ hideLeaderboardBeforeFinal: v })} />
+        <Toggle label="Neige ❄" value={s.snow} onChange={(v) => set({ snow: v })} />
+        <Toggle label="Garder les scores cumulés" value={keepScores} onChange={setKeepScores} />
+      </div>
+
+      <div className="flex items-center justify-end gap-4">
+        {error && <div className="text-canneberge">{error}</div>}
+        <button className="btn-or px-12 py-5 text-3xl" onClick={launch}>
+          Lancer {MODES.find((m) => m.id === mode)?.label} →
+        </button>
+      </div>
+    </div>
+  );
+}

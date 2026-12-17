@@ -1,0 +1,14 @@
+[
+  { "id": "cg_01", "category": "Géographie", "question": "Quelle est la capitale de l'Australie ?", "answer": "Canberra", "wrongOptions": ["Sydney", "Melbourne", "Perth"], "duoWrongOption": "Sydney" },
+  { "id": "cg_02", "category": "Sciences", "question": "Quel est le symbole chimique de l'or ?", "answer": "Au", "wrongOptions": ["Ag", "Or", "Go"], "duoWrongOption": "Ag" },
+  { "id": "cg_03", "category": "Noël", "question": "Combien de rennes tirent le traîneau du Père Noël (sans compter Rudolph) ?", "answer": "8", "wrongOptions": ["6", "9", "12"], "duoWrongOption": "12" },
+  { "id": "cg_04", "category": "Cinéma", "question": "Qui a réalisé le film « Titanic » sorti en 1997 ?", "answer": "James Cameron", "acceptedAnswers": ["Cameron"], "wrongOptions": ["Steven Spielberg", "Ridley Scott", "Peter Jackson"], "duoWrongOption": "Steven Spielberg" },
+  { "id": "cg_05", "category": "Histoire", "question": "En quelle année est tombé le mur de Berlin ?", "answer": "1989", "wrongOptions": ["1987", "1991", "1985"], "duoWrongOption": "1991" },
+  { "id": "cg_06", "category": "Sport", "question": "Combien de joueurs une équipe de volley-ball a-t-elle sur le terrain ?", "answer": "6", "wrongOptions": ["5", "7", "8"], "duoWrongOption": "5" },
+  { "id": "cg_07", "category": "Géographie", "question": "Quel est le plus long fleuve de France ?", "answer": "La Loire", "wrongOptions": ["La Seine", "Le Rhône", "La Garonne"], "duoWrongOption": "Le Rhône" },
+  { "id": "cg_08", "category": "Insolite", "question": "Combien de cœurs possède une pieuvre ?", "answer": "3", "wrongOptions": ["1", "2", "4"], "duoWrongOption": "2" },
+  { "id": "cg_09", "category": "Sciences", "question": "Quelle planète est surnommée la planète rouge ?", "answer": "Mars", "wrongOptions": ["Jupiter", "Vénus", "Saturne"], "duoWrongOption": "Vénus" },
+  { "id": "cg_10", "category": "Noël", "question": "Comment s'appelle le renne au nez rouge du Père Noël ?", "answer": "Rudolph", "acceptedAnswers": ["Rudolf"], "wrongOptions": ["Comète", "Tornade", "Éclair"], "duoWrongOption": "Comète" },
+  { "id": "cg_11", "category": "Cinéma", "question": "Dans « Maman, j'ai raté l'avion », comment s'appelle le petit garçon oublié par sa famille ?", "answer": "Kevin", "wrongOptions": ["Kyle", "Kenny", "Tommy"], "duoWrongOption": "Kyle" },
+  { "id": "cg_12", "category": "Histoire", "question": "Qui a été le premier homme à marcher sur la Lune ?", "answer": "Neil Armstrong", "acceptedAnswers": ["Armstrong"], "wrongOptions": ["Buzz Aldrin", "Youri Gagarine", "Michael Collins"], "duoWrongOption": "Buzz Aldrin" }
+]
