@@ -16,6 +16,17 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export const BASE_POINTS = { cash: 500, carre: 300, duo: 100 } as const;
 export const SPEED_BONUS_MAX = 200;
+/** Bonus de rapidité (Quiz) : « doux » ménage ceux qui sont moins à l'aise avec le téléphone. */
+export const SPEED_BONUS_LEVELS = {
+  doux: { max: 100, min: 30 },
+  fort: { max: SPEED_BONUS_MAX, min: 0 },
+  off: { max: 0, min: 0 },
+} as const;
+export const SPEED_BONUS_MODES = [
+  { value: 'doux', label: 'Doux (100 → 30)' },
+  { value: 'fort', label: 'Fort (200 → 0)' },
+  { value: 'off', label: 'Aucun' },
+] as const;
 export const CONTRE_GENERATION_BONUS = 100;
 
 export const VOTE_POINTS = {

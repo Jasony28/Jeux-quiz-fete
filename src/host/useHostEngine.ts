@@ -3,7 +3,8 @@ import {
   AVATARS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS,
 } from '../config/gameConfig';
-import { getFamilleQuestion, getQuizQuestion } from '../data';
+import { DATA, getFamilleQuestion, getQuizQuestion } from '../data';
+import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
 import {
@@ -127,15 +128,16 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         };
       } else {
         const q = getQuizQuestion(id)!;
+        const audioUrl = q.audioUrl ?? getPreviewUrl(q.itunesId) ?? null;
         question = {
-          id, mode, kind: 'quiz', prompt: q.question, eligible,
+          id, mode, kind: 'quiz', prompt: audioUrl ? q.audioQuestion ?? q.question : q.question, eligible,
           category: q.category ?? null,
           musicType: q.musicType ?? null,
           generation: q.generation ?? null,
           lyrics: q.lyrics ?? null,
           hint: q.hint ?? null,
           numeric: q.numeric ?? /^\d+$/.test(q.answer.trim()),
-          audioUrl: q.audioUrl ?? null,
+          audioUrl,
           clipStartSec: q.clipStartSec ?? null,
           clipEndSec: q.clipEndSec ?? null,
           ...buildOptions(q, code),
@@ -222,6 +224,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         players: r.players ?? {},
         overrides,
         allowYearTolerance: r.settings.allowYearTolerance,
+        speedBonusMode: r.settings.speedBonusMode ?? 'doux',
       }),
     };
   };
@@ -346,6 +349,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         const r = get();
         const playlist = buildPlaylist(mode, r.settings);
         if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
+        prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
         const m = MODES.find((x) => x.id === mode)!;
         const patch: Record<string, unknown> = {
           'meta/phase': 'INTRO_ROUND',
@@ -483,6 +487,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       setAudioPlaying: (playing: boolean) => update({ 'meta/audioPlaying': playing }),
     };
   }, [update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
+
+  /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
+  useEffect(() => {
+    prefetchPreviews(DATA.musique.map((q) => q.itunesId ?? 0).filter(Boolean));
+  }, []);
 
   /* ---- Boucle d'horloge (auto-transitions + bots) ----------------- */
 

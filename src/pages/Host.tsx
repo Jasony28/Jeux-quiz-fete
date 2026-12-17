@@ -145,10 +145,10 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
         {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
         <span className="opacity-50">· {backendLabel()}</span>
         <div className="ml-auto flex items-center gap-2">
-          {phase === 'QUESTION' && (
+          {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && (
             <HostAudio
               question={room.currentQuestion}
-              active={phase === 'QUESTION' && !room.meta.paused}
+              active={!room.meta.paused}
               muted={muted}
               onPlayingChange={actions.setAudioPlaying}
             />

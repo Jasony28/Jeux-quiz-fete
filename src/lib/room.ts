@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   finaleDoublePoints: true,
   hideLeaderboardBeforeFinal: false,
   voteSpeedBonus: true,
+  speedBonusMode: 'doux',
   questionCount: 0,
   perGenerationCount: 3,
   snow: true,

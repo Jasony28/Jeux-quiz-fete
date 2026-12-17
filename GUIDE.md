@@ -98,4 +98,4 @@ Astuces :
 
 Remplacez les fichiers de `src/data/` (`culture_g.json`, `generations.json`, `musique.json`,
 `noel_famille.json`) en respectant le format décrit dans le `README.md`, puis `npm run deploy`.
-Extraits musicaux : déposez les MP3 dans `public/audio/` et indiquez `"audioUrl": "/audio/nom.mp3"`.
+Extraits musicaux : ajoutez `"itunesId"` (identifiant iTunes du morceau, voir le `README.md`) — l'extrait officiel est joué automatiquement sur la TV. Le son sort de l'ordinateur hôte : vérifiez le bouton 🔊 en bas de l'écran et le volume de la TV.

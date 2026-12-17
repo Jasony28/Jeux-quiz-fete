@@ -355,6 +355,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
             <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}</span>
             <MiniTimer room={room} />
           </div>
+          {q.audioUrl && <div className="text-center text-lg font-semibold text-or">🎧 Écoute l'extrait sur la TV !</div>}
           <div className="text-center font-display text-2xl font-bold leading-snug">{q.prompt}</div>
           {q.lyrics && (
             <div className="whitespace-pre-line rounded-2xl bg-creme px-4 py-3 text-center text-lg italic text-sapin">

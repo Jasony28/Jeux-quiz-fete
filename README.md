@@ -116,12 +116,22 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
   "musicType": "annee",                 // musique.json : artiste | titre | paroles | annee
   "lyrics": "Dans les grands _____ verts", // type paroles : le trou est « _____ »
   "yearTolerance": 1,                   // type annee : ±N ans = moitié des points en Cash
-  "audioUrl": "/audio/like-a-prayer.mp3",   // ou null : jouable en mode texte
-  "clipStartSec": 30, "clipEndSec": 45
+  "itunesId": 83445997,                 // extrait officiel de 30 s (iTunes), joué sur la TV
+  "audioQuestion": "Qui chante cette chanson ?", // question posée quand l'extrait est joué
+  "audioUrl": "/audio/mon-fichier.mp3", // alternative : votre propre MP3 dans public/audio/
+  "clipStartSec": 30, "clipEndSec": 45  // (pour audioUrl uniquement)
 }
 ```
 
-Les extraits MP3 se placent dans `public/audio/` et ne sont joués que sur le PC hôte.
+Les extraits ne sont joués que sur le PC hôte. Avec `itunesId`, l'extrait officiel de 30 s est lu en
+streaming depuis Apple (aucun fichier stocké dans le projet). Pour trouver l'identifiant d'un morceau :
+`https://itunes.apple.com/search?term=stromae+alors+on+danse&entity=song&country=FR` → champ `trackId`.
+Sans connexion ou si l'extrait est indisponible, la question d'origine (`question`) est affichée en mode texte.
+
+**Fautes d'orthographe (Cash)** : la réponse est acceptée si elle est proche de la bonne
+(accents, articles, majuscules ignorés ; 1 faute jusqu'à 5 lettres, 2 jusqu'à 8, 3 jusqu'à 12…) ou si
+elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »). Une réponse qui correspond
+à une des mauvaises propositions du Carré/Duo est toujours refusée. L'hôte peut toujours arbitrer.
 
 **Noël en famille** (`noel_famille.json`) :
 
@@ -156,8 +166,11 @@ Les extraits MP3 se placent dans `public/audio/` et ne sont joués que sur le PC
 | --- | --- | --- | --- |
 | Base | 500 | 300 | 100 |
 
-- **Bonus vitesse** (bonnes réponses exactes, triées par heure serveur) :
-  `round(200 × (1 − rang / max(1, joueursActifs − 1)) / 10) × 10`.
+- **Bonus vitesse** (bonnes réponses exactes, triées par heure serveur), réglable dans le menu :
+  `round((min + (max − min) × (1 − rang / max(1, joueursActifs − 1))) / 10) × 10`
+  - **Doux** (par défaut) : 100 → 30 pts — même le plus lent garde un bonus, l'écart reste faible ;
+  - **Fort** (cahier des charges) : 200 → 0 pts ;
+  - **Aucun** : pas de bonus.
 - **Contre-génération** : +100 pour une bonne réponse sur une question d'une autre génération que la sienne.
 - **Tolérance d'année** (Cash, épreuve *annee*) : moitié des points de base, sans bonus vitesse.
 - **Noël en famille** (tout ×2 en manche finale) :

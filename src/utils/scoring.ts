@@ -1,5 +1,5 @@
 import { BASE_POINTS, CONTRE_GENERATION_BONUS, VOTE_POINTS } from '../config/gameConfig';
-import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, Submission, VoteKind } from '../types';
+import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, SpeedBonusMode, Submission, VoteKind } from '../types';
 import { fuzzyMatch, isNumericAnswer, normalize } from './fuzzyMatch';
 import { computeRanks, speedBonus } from './speedBonus';
 
@@ -44,12 +44,16 @@ export interface QuizScoringInput {
   /** Arbitrage Hôte : true = accepter quand même, false = refuser. */
   overrides?: Record<string, boolean>;
   allowYearTolerance: boolean;
+  speedBonusMode?: SpeedBonusMode;
 }
 
 export function isAutoCorrect(q: QuizQuestion, sub: Submission | undefined): boolean {
   if (!sub?.answerValue || !sub.difficulty) return false;
   if (sub.difficulty === 'cash') {
-    return fuzzyMatch(sub.answerValue, q.answer, q.acceptedAnswers, { numeric: q.numeric ?? isNumericAnswer(q.answer) });
+    return fuzzyMatch(sub.answerValue, q.answer, q.acceptedAnswers, {
+      numeric: q.numeric ?? isNumericAnswer(q.answer),
+      wrongOptions: [...q.wrongOptions, q.duoWrongOption],
+    });
   }
   return normalize(sub.answerValue) === normalize(q.answer);
 }
@@ -68,7 +72,7 @@ function withinYearTolerance(q: QuizQuestion, sub: Submission): boolean {
  * bonus vitesse et contre-génération de toute la question.
  */
 export function computeQuizResults(input: QuizScoringInput): Record<string, PlayerResult> {
-  const { question: q, submissions, eligibleIds, players, overrides = {}, allowYearTolerance, mode } = input;
+  const { question: q, submissions, eligibleIds, players, overrides = {}, allowYearTolerance, mode, speedBonusMode = 'fort' } = input;
   const activeCount = eligibleIds.length;
   const results: Record<string, PlayerResult> = {};
 
@@ -108,7 +112,7 @@ export function computeQuizResults(input: QuizScoringInput): Record<string, Play
   const ranks = computeRanks(exactOnes);
   for (const [pid, rank] of ranks) {
     results[pid].rank = rank;
-    results[pid].speedBonus = speedBonus(rank, activeCount);
+    results[pid].speedBonus = speedBonus(rank, activeCount, speedBonusMode);
   }
   for (const r of Object.values(results)) r.points = r.base + r.speedBonus + r.contreGen;
   return results;

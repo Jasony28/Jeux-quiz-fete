@@ -26,6 +26,8 @@ export type QuestionStep = 'write' | 'vote';
 /* Fichiers de données (src/data/*.json)                               */
 /* ------------------------------------------------------------------ */
 
+export type SpeedBonusMode = 'doux' | 'fort' | 'off';
+
 export interface QuizQuestion {
   id: string;
   category?: string;
@@ -49,6 +51,10 @@ export interface QuizQuestion {
   audioUrl?: string | null;
   clipStartSec?: number;
   clipEndSec?: number;
+  /** Identifiant iTunes : l'extrait officiel de 30 s est joué sur la TV. */
+  itunesId?: number;
+  /** Question posée quand l'extrait est joué (ex. « Qui chante cette chanson ? »). */
+  audioQuestion?: string;
   yearTolerance?: number;
 }
 
@@ -95,6 +101,8 @@ export interface Settings {
   finaleDoublePoints: boolean;
   hideLeaderboardBeforeFinal: boolean;
   voteSpeedBonus: boolean;
+  /** Bonus de rapidité des quiz. */
+  speedBonusMode: SpeedBonusMode;
   /** Nombre de questions (Culture G, Musique, Noël en famille). 0 = toutes. */
   questionCount: number;
   /** Questions par génération (Quiz Générations). 0 = partie complète. */

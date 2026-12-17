@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, TIMER_OPTIONS,
+  GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS,
 } from '../config/gameConfig';
 import { DATA } from '../data';
 import { sortedPlayers } from '../lib/room';
-import type { GameMode, Player, RoomState, Settings } from '../types';
+import type { GameMode, Player, RoomState, Settings, SpeedBonusMode } from '../types';
 import { Avatar } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
@@ -183,6 +183,14 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             value={s.questionCount}
             options={[...countOptions, { value: 0, label: `Toutes (${poolSize(mode)})` }]}
             onChange={(v) => set({ questionCount: v })}
+          />
+        )}
+        {mode !== 'famille' && (
+          <Choice
+            label="Bonus rapidité"
+            value={s.speedBonusMode ?? 'doux'}
+            options={SPEED_BONUS_MODES.map((o) => ({ value: o.value as SpeedBonusMode, label: o.label }))}
+            onChange={(v) => set({ speedBonusMode: v })}
           />
         )}
         <Choice

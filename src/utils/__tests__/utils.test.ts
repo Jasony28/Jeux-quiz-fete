@@ -9,6 +9,8 @@ import type { Player, QuizQuestion } from '../../types';
 describe('speedBonus', () => {
   it('5 joueurs actifs', () => {
     expect([0, 1, 2, 3, 4].map((r) => speedBonus(r, 5))).toEqual([200, 150, 100, 50, 0]);
+    expect([0, 1, 2, 3, 4].map((r) => speedBonus(r, 5, 'doux'))).toEqual([100, 80, 70, 50, 30]);
+    expect(speedBonus(0, 5, 'off')).toBe(0);
   });
   it('12 joueurs actifs', () => {
     expect([...Array(12).keys()].map((r) => speedBonus(r, 12))).toEqual([
@@ -34,7 +36,10 @@ describe('fuzzyMatch', () => {
   it('tolérance Levenshtein', () => {
     expect(fuzzyMatch('canbera', 'Canberra')).toBe(true); // 1 faute, 8 car.
     expect(fuzzyMatch('canbrr', 'Canberra')).toBe(true); // 2 fautes
-    expect(fuzzyMatch('canbr', 'Canberra')).toBe(false); // 3 fautes
+    expect(fuzzyMatch('sydney', 'Canberra')).toBe(false); // autre réponse
+    expect(fuzzyMatch('michel jakson', 'Michael Jackson')).toBe(true); // phonétique
+    expect(fuzzyMatch('tamagochi', 'Tamagotchi')).toBe(true);
+    expect(fuzzyMatch('venus', 'Mars', [], { wrongOptions: ['Vénus', 'Jupiter'] })).toBe(false);
     expect(fuzzyMatch('mrs', 'Mars')).toBe(true); // 1 faute, 4 car.
     expect(fuzzyMatch('au', 'Au')).toBe(true);
     expect(fuzzyMatch('ag', 'Au')).toBe(false); // < 4 car. : exact

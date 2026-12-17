@@ -149,6 +149,29 @@ function FreeAnswersGrid({ room, reveal = false }: { room: RoomState; reveal?: b
   );
 }
 
+/** Visuel « Écoutez ! » pendant l'extrait musical. */
+function Equalizer({ playing }: { playing: boolean }) {
+  return (
+    <div className="flex items-center gap-5 text-4xl font-bold text-or">
+      <span>🎵 {playing ? 'Écoutez !' : 'Extrait en pause'}</span>
+      <div className="flex h-16 items-end gap-1.5">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <span
+            key={i}
+            className="w-3 rounded-full bg-or"
+            style={{
+              height: '100%',
+              transformOrigin: 'bottom',
+              animation: playing ? `eq 0.${6 + (i % 4)}s ${i * 0.09}s ease-in-out infinite alternate` : undefined,
+              transform: playing ? undefined : 'scaleY(0.2)',
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
   const q = room.currentQuestion!;
   const voteStep = q.kind === 'free_text' && room.meta.step === 'vote';
@@ -159,6 +182,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
     <div className="flex h-full flex-col gap-6 p-8">
       <QuestionHeader room={room} />
       <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
+        {q.audioUrl && <Equalizer playing={!!room.meta.audioPlaying} />}
         <h1 className={`max-w-6xl font-display font-bold leading-tight ${voteStep ? 'text-4xl' : 'text-6xl'}`}>{q.prompt}</h1>
         {q.lyrics && <Lyrics text={q.lyrics} />}
         {q.hint && <div className="text-3xl text-or/90">💡 {q.hint}</div>}

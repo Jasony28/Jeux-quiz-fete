@@ -27,9 +27,20 @@ export function HostAudio({ question, active, muted, onPlayingChange }: {
     onPlayingChange(false);
   };
 
+  const startedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (url && active) replay();
-    else audio.current?.pause();
+    const a = audio.current;
+    if (!url || !a) return;
+    if (!active) {
+      a.pause();
+      return;
+    }
+    if (startedFor.current !== question?.id) {
+      startedFor.current = question?.id ?? null;
+      replay();
+    } else if (a.paused && !a.ended) {
+      a.play().then(() => onPlayingChange(true)).catch(() => onPlayingChange(false));
+    }
   }, [url, active, question?.id]);
 
   if (!url) return null;
@@ -42,6 +53,8 @@ export function HostAudio({ question, active, muted, onPlayingChange }: {
         preload="auto"
         onTimeUpdate={(e) => end !== null && e.currentTarget.currentTime >= end && pause()}
         onEnded={() => onPlayingChange(false)}
+        onPause={() => onPlayingChange(false)}
+        onPlaying={() => onPlayingChange(true)}
       />
       <button className="btn-ghost px-3 py-2 text-sm" onClick={replay}>▶ Relancer l'extrait</button>
       <button className="btn-ghost px-3 py-2 text-sm" onClick={pause}>⏸ Pause audio</button>

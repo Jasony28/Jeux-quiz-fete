@@ -1,11 +1,17 @@
-import { SPEED_BONUS_MAX } from '../config/gameConfig';
+import { SPEED_BONUS_LEVELS } from '../config/gameConfig';
+import type { SpeedBonusMode } from '../types';
 
 /**
- * bonus = round( (200 × (1 − rankIndex / max(1, activeCount − 1))) / 10 ) × 10
+ * bonus = round( (min + (max − min) × (1 − rankIndex / max(1, activeCount − 1))) / 10 ) × 10
+ * - « fort » (cahier des charges) : 200 → 0
+ * - « doux » (par défaut) : 100 → 30, tout bon répondant garde au moins 30 pts
+ * - « off » : pas de bonus
  */
-export function speedBonus(rankIndex: number, activeCount: number, max = SPEED_BONUS_MAX): number {
-  const ratio = 1 - rankIndex / Math.max(1, activeCount - 1);
-  return Math.max(0, Math.round((max * ratio) / 10) * 10);
+export function speedBonus(rankIndex: number, activeCount: number, mode: SpeedBonusMode = 'fort'): number {
+  const { max, min } = SPEED_BONUS_LEVELS[mode];
+  if (max <= 0) return 0;
+  const ratio = Math.max(0, 1 - rankIndex / Math.max(1, activeCount - 1));
+  return Math.max(0, Math.round((min + (max - min) * ratio) / 10) * 10);
 }
 
 /**
