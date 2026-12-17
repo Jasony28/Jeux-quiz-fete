@@ -1,6 +1,17 @@
-import { useMemo } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { AVATARS } from '../config/gameConfig';
 import type { Player } from '../types';
+
+const SHORT_QUERY = '(max-height: 860px)';
+const subscribeShort = (cb: () => void) => {
+  const mq = window.matchMedia(SHORT_QUERY);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+/** Écran TV de faible hauteur (ex. 1366×768) : tailles réduites pour que tout tienne sans défiler. */
+export function useShortScreen(): boolean {
+  return useSyncExternalStore(subscribeShort, () => window.matchMedia(SHORT_QUERY).matches, () => false);
+}
 
 export const avatarEmoji = (id: string) => AVATARS.find((a) => a.id === id)?.emoji ?? '🎅';
 
@@ -40,8 +51,8 @@ export function TimerBar({ endsAt, totalMs, now, paused, remaining }: {
 }
 
 export function Snow({ enabled, count = 40 }: { enabled: boolean; count?: number }) {
-  const flakes = useMemo(
-    () =>
+  // Tirage aléatoire une seule fois (initialiseur d'état : pur pendant le rendu).
+  const [flakes] = useState(() =>
       Array.from({ length: count }, (_, i) => ({
         left: Math.random() * 100,
         duration: 8 + Math.random() * 12,
@@ -50,7 +61,6 @@ export function Snow({ enabled, count = 40 }: { enabled: boolean; count?: number
         drift: (Math.random() - 0.5) * 120,
         key: i,
       })),
-    [count],
   );
   if (!enabled) return null;
   return (
@@ -72,8 +82,7 @@ export function Snow({ enabled, count = 40 }: { enabled: boolean; count?: number
 }
 
 export function Confetti({ count = 120 }: { count?: number }) {
-  const pieces = useMemo(
-    () =>
+  const [pieces] = useState(() =>
       Array.from({ length: count }, (_, i) => ({
         key: i,
         left: Math.random() * 100,
@@ -81,7 +90,6 @@ export function Confetti({ count = 120 }: { count?: number }) {
         duration: 3 + Math.random() * 4,
         delay: Math.random() * 2.5,
       })),
-    [count],
   );
   return (
     <>

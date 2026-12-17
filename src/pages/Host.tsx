@@ -153,11 +153,11 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
       </main>
 
       {/* Barre de contrôle Hôte */}
-      <footer className="relative z-20 flex items-center gap-2 bg-black/30 px-4 py-2 text-sm">
+      <footer className="relative z-20 flex flex-wrap items-center gap-2 bg-black/30 px-4 py-2 text-sm">
         <span className="font-mono text-lg font-bold tracking-widest text-or">{code}</span>
         {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
         <span className="opacity-50">· {backendLabel()}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <HostAudio
             question={phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL' ? room.currentQuestion : null}
             phase={phase}

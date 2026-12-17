@@ -6,7 +6,7 @@ import {
 import { DATA } from '../data';
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode } from '../types';
-import { Avatar } from '../components/ui';
+import { Avatar, useShortScreen } from '../components/ui';
 import { playedCount, resetHistory } from '../utils/questionHistory';
 import type { HostActions } from './useHostEngine';
 
@@ -20,8 +20,8 @@ const genLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.label ?? 
 
 export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions: HostActions }) {
   return (
-    <div className={`card flex items-center gap-3 p-3 animate-pop ${p.active ? '' : 'opacity-50'}`}>
-      <Avatar player={p} size={52} />
+    <div className={`card flex items-center gap-3 p-3 animate-pop short:py-2 ${p.active ? '' : 'opacity-50'}`}>
+      <Avatar player={p} size={44} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-lg font-bold" style={{ color: p.color }}>
           {p.name}
@@ -48,20 +48,21 @@ export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions:
 /* ------------------------------------------------------------------ */
 
 export function HostLobby({ code, room, actions }: { code: string; room: RoomState; actions: HostActions }) {
+  const short = useShortScreen();
   const players = sortedPlayers(room);
   const full = players.length >= MAX_PLAYERS;
   return (
-    <div className="grid h-full grid-cols-[minmax(340px,28rem)_1fr] gap-8 p-8">
-      <div className="card flex flex-col items-center gap-5 p-8 text-center">
-        <h1 className="font-display text-4xl font-bold text-or">La Grande Soirée de Noël</h1>
-        <div className="rounded-3xl bg-creme p-4">
-          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" />
+    <div className="grid h-full grid-cols-[minmax(340px,28rem)_1fr] gap-8 p-8 short:gap-5 short:p-5">
+      <div className="card flex flex-col items-center justify-center gap-5 overflow-hidden p-8 text-center short:gap-3 short:p-5">
+        <h1 className="font-display text-4xl font-bold text-or short:text-3xl">La Grande Soirée de Noël</h1>
+        <div className="rounded-3xl bg-creme p-4 short:p-3">
+          <QRCodeSVG value={joinUrl(code)} size={short ? 200 : 260} bgColor="#fdf7ea" fgColor="#0e241d" />
         </div>
         <div>
           <div className="text-lg opacity-80">Scannez ou allez sur</div>
           <div className="font-mono text-lg text-or">{playUrl()}</div>
           <div className="mt-2 text-lg opacity-80">Code de la salle</div>
-          <div className="font-mono text-7xl font-black tracking-[0.3em] text-creme">{code}</div>
+          <div className="font-mono text-7xl font-black tracking-[0.3em] text-creme short:text-6xl">{code}</div>
         </div>
       </div>
 
@@ -75,7 +76,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
             <button className="btn-ghost px-4 py-2" disabled={full} onClick={() => actions.addBots(4)}>+4 bots</button>
           </div>
         </div>
-        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto xl:grid-cols-3">
+        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto 2xl:grid-cols-3">
           {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} />)}
           {!players.length && (
             <div className="col-span-full py-16 text-center text-2xl opacity-60">
@@ -102,7 +103,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2 short:py-1.5">
       <span>{label}</span>
       <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={value} onChange={(e) => onChange(e.target.checked)} />
     </label>
@@ -113,8 +114,8 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
   label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <div className="rounded-xl bg-white/5 px-3 py-2">
-      <div className="mb-1.5 text-sm opacity-80">{label}</div>
+    <div className="rounded-xl bg-white/5 px-3 py-2 short:py-1.5">
+      <div className="mb-1.5 text-sm opacity-80 short:mb-1">{label}</div>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => (
           <button
@@ -146,21 +147,21 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
   const launch = () => setError(actions.startMode(mode, !keepScores));
 
   return (
-    <div className="flex h-full flex-col gap-6 p-8">
+    <div className="flex h-full flex-col gap-6 p-8 short:gap-3 short:p-5">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-5xl font-bold text-or">Choisissez un jeu</h1>
+        <h1 className="font-display text-5xl font-bold text-or short:text-4xl">Choisissez un jeu</h1>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
       </div>
-      <div className="grid grid-cols-4 gap-5">
+      <div className="grid grid-cols-4 gap-5 short:gap-3">
         {MODES.map((m) => (
           <button
             key={m.id}
             onClick={() => setMode(m.id)}
-            className={`card p-6 text-left transition ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
+            className={`card p-6 text-left transition short:px-4 short:py-3 ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
           >
-            <div className="text-6xl">{m.emoji}</div>
-            <div className="mt-3 font-display text-2xl font-bold">{m.label}</div>
-            <div className="mt-1 text-sm opacity-80">{m.desc}</div>
+            <div className="text-6xl short:text-4xl">{m.emoji}</div>
+            <div className="mt-3 font-display text-2xl font-bold short:mt-1 short:text-xl">{m.label}</div>
+            <div className="mt-1 text-sm opacity-80 short:line-clamp-1">{m.desc}</div>
             <div className="mt-2 text-xs opacity-60">
               {poolSize(m.id)} questions · {poolSize(m.id) - playedCount(m.id, poolIds(m.id))} jamais jouées
             </div>
@@ -168,7 +169,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         ))}
       </div>
 
-      <div className="card grid flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6">
+      <div className="card grid min-h-0 flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6 short:gap-2 short:p-4">
         <Choice
           label="Chrono par question"
           value={s.timerSeconds}
@@ -257,7 +258,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           ↺ Réinitialiser l'historique des questions
         </button>
         {error && <div className="text-canneberge">{error}</div>}
-        <button className="btn-or px-12 py-5 text-3xl" onClick={launch}>
+        <button className="btn-or px-12 py-5 text-3xl short:py-3 short:text-2xl" onClick={launch}>
           Lancer {MODES.find((m) => m.id === mode)?.label} →
         </button>
       </div>

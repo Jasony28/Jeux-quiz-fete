@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Écrans TV « courts » (ex. 1366×768) : mise en page compacte. */
+@custom-variant short (@media (max-height: 860px));
+
 @theme {
   --color-sapin: #0e241d;
   --color-sapin-light: #163a2f;

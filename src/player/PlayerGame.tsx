@@ -100,16 +100,18 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
   );
 }
 
-function PlayerButton({ p, onClick, selected = false, disabled = false }: { p: Player; onClick: () => void; selected?: boolean; disabled?: boolean }) {
+function PlayerButton({ p, onClick, selected = false, disabled = false, compact = false }: {
+  p: Player; onClick: () => void; selected?: boolean; disabled?: boolean; compact?: boolean;
+}) {
   return (
     <button
       disabled={disabled}
       onClick={onClick}
-      className={`btn-ghost flex min-h-[60px] items-center gap-3 px-3 text-left text-lg ${selected ? 'ring-4 ring-or' : ''}`}
+      className={`btn-ghost flex min-h-[60px] min-w-0 items-center text-left ${compact ? 'gap-2 px-2 text-base' : 'gap-3 px-3 text-lg'} ${selected ? 'ring-4 ring-or' : ''}`}
       style={{ borderLeft: `6px solid ${p.color}` }}
     >
-      <Avatar player={p} size={40} />
-      <span className="truncate">{p.name}</span>
+      <Avatar player={p} size={compact ? 30 : 40} />
+      <span className="min-w-0 truncate">{p.name}</span>
     </button>
   );
 }
@@ -158,7 +160,7 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
       <div className="flex flex-col gap-2">
         {q.kind === 'vote_double' && <div className="text-center text-sm opacity-80">1/2 — Ton vote personnel</div>}
         <div className={`grid gap-2 ${cols}`}>
-          {list(room.settings.allowSelfVote).map(([id, p]) => <PlayerButton key={id} p={p} onClick={() => setTarget(id)} />)}
+          {list(room.settings.allowSelfVote).map(([id, p]) => <PlayerButton key={id} p={p} compact={eligible.length > 6} onClick={() => setTarget(id)} />)}
         </div>
       </div>
     );
@@ -168,7 +170,7 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
       <div className="flex flex-col gap-2">
         <div className="text-center text-sm opacity-80">2/2 — 🔮 Qui aura la majorité des votes ? (+{VOTE_POINTS.guess})</div>
         <div className={`grid gap-2 ${cols}`}>
-          {list(true).map(([id, p]) => <PlayerButton key={id} p={p} onClick={() => setGuess(id)} />)}
+          {list(true).map(([id, p]) => <PlayerButton key={id} p={p} compact={eligible.length > 6} onClick={() => setGuess(id)} />)}
         </div>
         <button className="btn-ghost py-2 text-sm" onClick={() => setTarget(null)}>← Changer mon vote</button>
       </div>
