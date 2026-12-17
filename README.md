@@ -58,12 +58,32 @@ base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel
 | `Espace` | Suivant (lobby → menu, révélation → question suivante…). Par défaut, le jeu enchaîne tout seul 15 s après la réponse (réglage « Après la réponse » : Auto 10/15/20 s ou Manuel) |
 | `P` | Pause repas / reprise (le chrono est mis en pause) |
 | `R` | Clore la question et révéler maintenant |
-| `M` | Couper / remettre le son des extraits |
+| `M` | Couper / remettre **tout** le son (effets + extraits), mémorisé d'une partie à l'autre |
 | `F` | Plein écran |
 
 Une question se clôt automatiquement dès que **tous les joueurs actifs ont répondu** ou à la fin du chrono
 (30 / 45 / 60 / 90 s). Après la révélation d'un quiz, l'hôte peut cliquer **✓ Accepter quand même** /
 **✗ Refuser** sur les réponses Cash : les bonus vitesse et contre-génération de toute la question sont recalculés.
+
+### Questions sans répétition
+
+Les questions sont tirées au hasard (mélange Fisher–Yates) et le PC hôte **retient celles déjà jouées**
+(`localStorage`, clé `usedQuestionIds_{mode}`) : une question n'est pas reposée tant que tout son paquet
+n'a pas été joué. Paquet épuisé : les dernières questions jamais jouées sont prises d'abord, complétées par
+les plus anciennes, puis un nouveau cycle démarre. Le Quiz Musique tire chaque épreuve (artiste, titre,
+paroles, année) séparément avant de les alterner ; l'ordre des propositions Carré / Duo change à chaque partie.
+Le menu affiche, pour chaque mode, le nombre de questions jamais jouées et un bouton
+**↺ Réinitialiser l'historique des questions** (à utiliser après des parties de test).
+
+### Son
+
+Tous les bruitages sont joués **uniquement sur le PC hôte** (Web Audio, aucun fichier) : validation d'un
+joueur, tic-tac des 10 dernières secondes, roulement de tambour du suspense, bonne / mauvaise réponse,
+chambrage contre-génération, réactions emoji, transitions et fanfare finale. Les navigateurs bloquent le son
+tant qu'on n'a pas cliqué : bouton **🔊 Activer le son** dans le lobby (le son se débloque aussi au premier
+clic ou à la première touche). Le curseur en bas à droite règle le volume général (effets + extraits).
+Extraits du Quiz Musique : boutons **▶ Relancer / ⏸ Pause** ; un extrait introuvable ou qui ne charge pas
+en 8 s fait repasser la question en mode texte, sans bloquer la partie.
 
 ## Arborescence
 
@@ -88,7 +108,9 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
     │   ├── scoring.ts           # résultats quiz / vote, recalcul après arbitrage
     │   ├── musicOrder.ts        # alternance artiste → titre → paroles → année
     │   ├── playlist.ts          # construction des parties, options Carré/Duo mélangées
-    │   └── shuffle.ts           # mélange (déterministe avec graine)
+    │   ├── questionHistory.ts   # mémoire des questions déjà jouées (sans répétition)
+    │   ├── soundManager.ts      # AudioContext unique : bruitages, volume, coupure
+    │   └── shuffle.ts           # mélange Fisher–Yates (déterministe avec graine)
     ├── host/                    # écran TV : moteur (machine à états, bots), écrans, audio
     ├── player/                  # manette mobile : inscription, réponses
     ├── components/ui.tsx        # avatar, chrono, neige, confettis, pause

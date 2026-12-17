@@ -85,7 +85,7 @@ npm run deploy
 | `Espace` | Suivant (sinon le jeu enchaîne tout seul après la réponse, réglable dans le menu) |
 | `P` | Pause repas |
 | `R` | Révéler tout de suite |
-| `M` | Couper le son des extraits |
+| `M` | Couper / remettre tout le son |
 | `F` | Plein écran |
 
 Astuces :
@@ -93,6 +93,9 @@ Astuces :
 - Un retardataire peut scanner à tout moment : il joue dès la question suivante.
 - Testez la veille avec les boutons **+1 bot / +4 bots** du lobby.
 - Le PC hôte doit rester sur la page : un rafraîchissement reprend la même salle.
+- Cliquez sur **🔊 Activer le son** dans le lobby, puis réglez le volume de la TV (les téléphones restent muets).
+- Si vous avez fait des parties de test, cliquez sur **↺ Réinitialiser l'historique des questions** dans le menu
+  juste avant le réveillon : toutes les questions redeviennent « jamais jouées ».
 
 ## Ajouter vos propres questions
 

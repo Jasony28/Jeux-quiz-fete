@@ -101,6 +101,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   const done = useRef(new Set<string>());
   const bots = useRef<{ key: string | null; start: number; plan: Record<string, number> }>({ key: null, start: 0, plan: {} });
   const lastCleanup = useRef(0);
+  const pendingTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const path = roomPath(code);
 
   const update = useCallback((patch: Record<string, unknown>) => backend.update(path, clean(patch)), [path]);
@@ -146,7 +147,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           audioUrl,
           clipStartSec: q.clipStartSec ?? null,
           clipEndSec: q.clipEndSec ?? null,
-          ...buildOptions(q, code),
+          // Graine différente à chaque partie : l'ordre des propositions change d'une partie à l'autre.
+          ...buildOptions(q, `${code}:${r.meta.roundIndex}:${now}`),
         };
       }
       update({
@@ -170,14 +172,16 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   );
 
   const lockQuestion = useCallback(() => {
+    // Garde-fou : on ne verrouille qu'une question en cours (évite un double passage en suspense).
+    if (roomRef.current?.meta.phase !== 'QUESTION') return;
     const now = serverNow();
     update({ 'meta/phase': 'LOCKED_SUSPENSE', 'meta/phaseEndsAt': now + SUSPENSE_MS, 'meta/audioPlaying': false });
-  }, [update]);
+  }, [roomRef, update]);
 
   /** free_text : fin de l'écriture, publication anonyme des réponses puis vote. */
   const startFreeVote = useCallback(() => {
     const r = roomRef.current;
-    if (!r?.currentQuestion) return;
+    if (!r?.currentQuestion || r.meta.phase !== 'QUESTION' || r.meta.step !== 'write') return;
     const subs = r.currentSubmissions ?? {};
     const writers = shuffle(eligibleActiveIds(r).filter((id) => subs[id]?.freeText));
     if (writers.length < 2) return lockQuestion();
@@ -246,6 +250,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const r = roomRef.current;
     if (!r?.currentQuestion) return;
     const q = r.currentQuestion;
+    // Idempotence : une seule révélation (et un seul ajout de points) par question,
+    // même si deux déclencheurs (horloge, touche R, Espace, 2ᵉ onglet Hôte) arrivent ensemble.
+    if (r.meta.phase !== 'LOCKED_SUSPENSE' || r.reveal?.questionId === q.id) return;
     const overrides = r.hostOverrides ?? {};
     const scoresBefore = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
     const { results, multiplier, voteCounts, majorityIds } = computeResults(r, overrides) as ReturnType<typeof computeResults> & {
@@ -310,17 +317,25 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     [roomRef, update],
   );
 
-  const showIntro = (index: number, title: string, subtitle: string | null, ms: number) =>
-    update({
-      'meta/phase': 'INTRO_ROUND',
-      'meta/questionIndex': index,
-      'meta/introTitle': title,
-      'meta/introSubtitle': subtitle,
-      'meta/phaseEndsAt': serverNow() + ms,
-      currentQuestion: null,
-      currentSubmissions: null,
-      reveal: null,
-    });
+  const showIntro = useCallback(
+    (index: number, title: string, subtitle: string | null, ms: number) =>
+      update({
+        'meta/phase': 'INTRO_ROUND',
+        'meta/questionIndex': index,
+        'meta/introTitle': title,
+        'meta/introSubtitle': subtitle,
+        'meta/phaseEndsAt': serverNow() + ms,
+        'meta/audioPlaying': false,
+        'meta/step': null,
+        currentQuestion: null,
+        currentSubmissions: null,
+        currentVotes: null,
+        freeAuthors: null,
+        hostOverrides: null,
+        reveal: null,
+      }),
+    [update],
+  );
 
   const goToQuestion = useCallback(
     (index: number) => {
@@ -339,7 +354,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (isFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS);
       startQuestion(index);
     },
-    [roomRef, startQuestion, update],
+    [roomRef, startQuestion, showIntro, update],
   );
 
   /* ---- Actions Hôte ---------------------------------------------- */
@@ -491,9 +506,24 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         update(patch);
       },
 
-      setAudioPlaying: (playing: boolean) => update({ 'meta/audioPlaying': playing }),
+      setAudioPlaying: (playing: boolean) => {
+        if (!!get().meta.audioPlaying !== playing) update({ 'meta/audioPlaying': playing });
+      },
+
+      /** Extrait introuvable / illisible : la question repasse en mode texte (sans son). */
+      audioFailed() {
+        const r = get();
+        const q = r.currentQuestion;
+        if (!q?.audioUrl) return;
+        const full = getQuizQuestion(q.id);
+        update({
+          'currentQuestion/audioUrl': null,
+          'currentQuestion/prompt': full?.question ?? q.prompt,
+          'meta/audioPlaying': false,
+        });
+      },
     };
-  }, [update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
+  }, [roomRef, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
@@ -561,8 +591,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         for (const [pid, p] of playersOf(r)) {
           if (!p.isBot) continue;
           once(`react-${m.questionStartedAt}-${pid}`, () => {
-            if (Math.random() < 0.35)
-              setTimeout(() => backend.set(`${path}/reactions/r_${serverNow()}_${pid}`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() }), Math.random() * 3000);
+            if (Math.random() < 0.35) {
+              const t = setTimeout(() => {
+                pendingTimers.current.delete(t);
+                backend.set(`${path}/reactions/r_${serverNow()}_${pid}`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() });
+              }, Math.random() * 3000);
+              pendingTimers.current.add(t);
+            }
           });
         }
       }
@@ -584,7 +619,12 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       }
     };
     const id = setInterval(tick, 200);
-    return () => clearInterval(id);
+    const timers = pendingTimers.current;
+    return () => {
+      clearInterval(id);
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    };
   }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, actions]);
 
   return actions;

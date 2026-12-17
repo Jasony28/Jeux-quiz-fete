@@ -11,6 +11,8 @@ import {
 } from '../host/HostGameScreens';
 import { HostAudio } from '../host/HostAudio';
 import { ReactionsOverlay } from '../host/Reactions';
+import { useHostSounds } from '../host/useHostSounds';
+import { soundManager, useSound } from '../utils/soundManager';
 
 let pendingRoom: Promise<string> | null = null;
 /** Une seule résolution même si l'effet est rejoué (React StrictMode). */
@@ -83,7 +85,11 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
   const room = useRoom(code);
   const actions = useHostEngine(code, room);
   const now = useServerNow(200);
-  const [muted, setMuted] = useState(false);
+  const sound = useSound();
+  useHostSounds(room, now);
+
+  // Déblocage automatique du son au premier clic / à la première touche.
+  useEffect(() => soundManager.installAutoUnlock(), []);
 
   // Raccourcis clavier : Espace, P, R, M, F.
   useEffect(() => {
@@ -97,7 +103,7 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
         actions.next();
       } else if (k === 'p') actions.togglePause();
       else if (k === 'r') actions.revealNow();
-      else if (k === 'm') setMuted((m) => !m);
+      else if (k === 'm') soundManager.toggleMute();
       else if (k === 'f') {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else document.documentElement.requestFullscreen().catch(() => {});
@@ -145,12 +151,14 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
         {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
         <span className="opacity-50">· {backendLabel()}</span>
         <div className="ml-auto flex items-center gap-2">
-          {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && (
+          {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && room.currentQuestion?.audioUrl && (
             <HostAudio
+              key={`${room.currentQuestion.id}-${room.meta.questionStartedAt}`}
               question={room.currentQuestion}
-              active={!room.meta.paused}
-              muted={muted}
+              paused={room.meta.paused}
+              ducked={phase === 'LOCKED_SUSPENSE'}
               onPlayingChange={actions.setAudioPlaying}
+              onError={actions.audioFailed}
             />
           )}
           {inGame && (
@@ -167,7 +175,27 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
               <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>
             </>
           )}
-          <button className="btn-ghost px-3 py-1.5" onClick={() => setMuted((m) => !m)}>{muted ? '🔇' : '🔊'} <span className="kbd">M</span></button>
+          {sound.state === 'suspended' && (
+            <button className="btn-or px-3 py-1.5" onClick={() => soundManager.unlock()}>🔊 Activer le son</button>
+          )}
+          <button
+            className="btn-ghost px-3 py-1.5"
+            title={sound.muted ? 'Remettre le son' : 'Couper le son (effets + musique)'}
+            onClick={() => { soundManager.unlock(); soundManager.toggleMute(); }}
+          >
+            {sound.muted ? '🔇' : '🔊'} <span className="kbd">M</span>
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={sound.volume}
+            onChange={(e) => soundManager.setVolume(Number(e.target.value))}
+            className="w-20 accent-[#e6b85c]"
+            aria-label="Volume général"
+            title={`Volume ${Math.round(sound.volume * 100)} %`}
+          />
           <button className="btn-ghost px-3 py-1.5" onClick={() => document.documentElement.requestFullscreen().catch(() => {})}>⛶ <span className="kbd">F</span></button>
           {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={onNewRoom}>Nouvelle salle</button>}
         </div>

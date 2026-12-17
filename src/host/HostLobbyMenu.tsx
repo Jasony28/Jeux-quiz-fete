@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS,
@@ -7,6 +7,8 @@ import { DATA } from '../data';
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode } from '../types';
 import { Avatar } from '../components/ui';
+import { countUsed, resetHistory } from '../utils/questionHistory';
+import { soundManager, useSound } from '../utils/soundManager';
 import type { HostActions } from './useHostEngine';
 
 export const playUrl = () => `${location.host}${import.meta.env.BASE_URL}play`;
@@ -82,6 +84,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
             </div>
           )}
         </div>
+        <SoundCheck />
         <div className="flex items-center justify-between gap-4">
           <div className="text-sm opacity-70">
             {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : 'Tout le monde est là ?'}
@@ -92,6 +95,34 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
         </div>
       </div>
     </div>
+  );
+}
+
+/** Bandeau « Activer le son » (les navigateurs bloquent l'audio avant un premier clic). */
+function SoundCheck() {
+  const sound = useSound();
+  if (sound.state === 'unavailable') {
+    return <div className="rounded-2xl bg-white/5 px-4 py-2 text-sm opacity-80">🔇 Ce navigateur ne permet pas les effets sonores (le jeu reste jouable).</div>;
+  }
+  if (sound.state === 'running') {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl bg-white/5 px-4 py-2 text-sm">
+        <span>{sound.muted ? '🔇 Son coupé' : '🔊 Son activé'}</span>
+        <button className="btn-ghost px-3 py-1" onClick={() => soundManager.play('correct')} disabled={sound.muted}>Tester</button>
+        <span className="opacity-60">Touche <span className="kbd">M</span> pour couper / remettre</span>
+      </div>
+    );
+  }
+  return (
+    <button
+      className="btn-or flex items-center justify-center gap-3 px-6 py-3 text-xl"
+      onClick={async () => {
+        if ((await soundManager.unlock()) === 'running') soundManager.play('intro');
+      }}
+    >
+      🔊 Activer le son
+      <span className="text-sm font-normal">(effets sur la TV, extraits du Quiz Musique)</span>
+    </button>
   );
 }
 
@@ -132,10 +163,13 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 const poolSize = (mode: GameMode) =>
   mode === 'famille' ? DATA.famille.length : DATA[mode].length;
 
+const playedCount = (mode: GameMode) => countUsed(mode, mode === 'famille' ? DATA.famille : DATA[mode]);
+
 export function HostMenu({ room, actions }: { room: RoomState; actions: HostActions }) {
   const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
   const [keepScores, setKeepScores] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [, refresh] = useReducer((x: number) => x + 1, 0);
   const s = room.settings;
   const set = (patch: Partial<Settings>) => actions.updateSettings(patch);
   const countOptions = [5, 10, 15, 20].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
@@ -143,27 +177,33 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
   const launch = () => setError(actions.startMode(mode, !keepScores));
 
   return (
-    <div className="flex h-full flex-col gap-6 p-8">
+    <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-5xl font-bold text-or">Choisissez un jeu</h1>
+        <h1 className="font-display text-5xl font-bold text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
       </div>
-      <div className="grid grid-cols-4 gap-5">
+      <div className="grid grid-cols-4 gap-5 [@media(max-height:820px)]:gap-3">
         {MODES.map((m) => (
           <button
             key={m.id}
             onClick={() => setMode(m.id)}
-            className={`card p-6 text-left transition ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
+            className={`card p-6 text-left transition [@media(max-height:820px)]:p-4 ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
           >
-            <div className="text-6xl">{m.emoji}</div>
-            <div className="mt-3 font-display text-2xl font-bold">{m.label}</div>
+            <div className="flex items-center gap-3 [@media(max-height:820px)]:block">
+              <div className="text-6xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
+              <div className="mt-3 font-display text-2xl font-bold [@media(max-height:820px)]:mt-0 [@media(max-height:820px)]:text-xl">
+                <span className="hidden [@media(max-height:820px)]:inline">{m.emoji} </span>{m.label}
+              </div>
+            </div>
             <div className="mt-1 text-sm opacity-80">{m.desc}</div>
-            <div className="mt-2 text-xs opacity-60">{poolSize(m.id)} questions disponibles</div>
+            <div className="mt-2 text-xs opacity-60">
+              {poolSize(m.id)} questions · {poolSize(m.id) - playedCount(m.id)} jamais jouées
+            </div>
           </button>
         ))}
       </div>
 
-      <div className="card grid flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6">
+      <div className="card grid min-h-0 flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6 xl:grid-cols-4 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:p-4">
         <Choice
           label="Chrono par question"
           value={s.timerSeconds}
@@ -240,8 +280,19 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
       </div>
 
       <div className="flex items-center justify-end gap-4">
+        <button
+          className="btn-ghost mr-auto px-4 py-2 text-sm"
+          title="À faire avant le réveillon si des parties de test ont été lancées"
+          onClick={() => {
+            if (!confirm('Réinitialiser l’historique des questions ? Toutes les questions redeviendront « jamais jouées ».')) return;
+            resetHistory(MODES.map((m) => m.id));
+            refresh();
+          }}
+        >
+          ↺ Réinitialiser l’historique des questions
+        </button>
         {error && <div className="text-canneberge">{error}</div>}
-        <button className="btn-or px-12 py-5 text-3xl" onClick={launch}>
+        <button className="btn-or px-12 py-5 text-3xl [@media(max-height:820px)]:py-3 [@media(max-height:820px)]:text-2xl" onClick={launch}>
           Lancer {MODES.find((m) => m.id === mode)?.label} →
         </button>
       </div>

@@ -259,14 +259,19 @@ function FreeTextVote({ room, playerId, code }: { room: RoomState; playerId: str
 /** Réactions emoji en direct (1 envoi / 0,5 s). */
 function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
   const last = useRef(0);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => () => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+  }, []);
   const send = (emoji: string) => {
     const now = serverNow();
     if (now - last.current < REACTION_COOLDOWN_MS) return;
     last.current = now;
     backend.set(`${roomPath(code)}/reactions/r_${now}_${playerId}`, { playerId, emoji, ts: now });
     setFlash(emoji);
-    setTimeout(() => setFlash(null), 300);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), 300);
   };
   return (
     <div className="sticky bottom-0 flex justify-around bg-black/30 px-2 py-2 backdrop-blur">

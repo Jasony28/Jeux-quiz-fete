@@ -228,37 +228,37 @@ export function HostSuspense() {
 /* REVEAL                                                              */
 /* ------------------------------------------------------------------ */
 
-function QuizRevealRow({ id, p, r, actions }: { id: string; p: Player; r: PlayerResult; actions: HostActions }) {
+function QuizRevealRow({ id, p, r, actions, compact }: { id: string; p: Player; r: PlayerResult; actions: HostActions; compact: boolean }) {
   const canArbitrate = r.difficulty === 'cash';
+  // compact = plus de 6 joueurs : affichage sur 2 colonnes, colonnes resserrées.
   return (
-    <div className={`flex items-center gap-3 rounded-2xl px-4 py-2.5 animate-pop ${r.correct ? 'bg-[#3ca374]/25 ring-2 ring-[#3ca374]' : 'bg-white/5'}`}>
-      <Avatar player={p} size={44} />
-      <div className="w-36 truncate font-bold" style={{ color: p.color }}>{p.name}</div>
-      <div className="w-28 text-sm opacity-80">{r.difficulty ? DIFF_LABEL[r.difficulty] : '😴 Endormi'}</div>
-      <div className="min-w-0 flex-1 truncate text-xl">
+    <div className={`flex min-w-0 shrink-0 items-center rounded-2xl animate-pop ${compact ? 'gap-2 px-2 py-1' : 'gap-3 px-4 py-2.5 [@media(max-height:820px)]:py-1'} ${r.correct ? 'bg-[#3ca374]/25 ring-2 ring-[#3ca374]' : 'bg-white/5'}`}>
+      <Avatar player={p} size={compact ? 32 : 44} />
+      <div className={`${compact ? 'w-24' : 'w-36'} truncate font-bold`} style={{ color: p.color }}>{p.name}</div>
+      <div className={`${compact ? 'w-6' : 'w-28'} text-sm opacity-80`} title={r.difficulty ? DIFF_LABEL[r.difficulty] : 'Endormi'}>
+        {compact ? (r.difficulty ? DIFF_LABEL[r.difficulty].split(' ')[0] : '😴') : r.difficulty ? DIFF_LABEL[r.difficulty] : '😴 Endormi'}
+      </div>
+      <div className={`min-w-0 flex-1 truncate ${compact ? 'text-lg' : 'text-xl'}`}>
         {r.answerValue ?? '—'}
         {r.overridden && <span className="ml-2 text-xs text-or">(arbitrage)</span>}
         {r.tolerance && <span className="ml-2 text-xs text-or">(tolérance ±)</span>}
-        {r.chambrage && <span className="ml-2 text-sm">🙈 Ta propre génération !</span>}
+        {r.chambrage && <span className="ml-2 text-sm">🙈{compact ? '' : ' Ta propre génération !'}</span>}
       </div>
-      <div className="w-40 text-right text-sm opacity-80">
-        {r.rank != null && <span>⚡ #{r.rank + 1} +{r.speedBonus}</span>}
+      <div className={`${compact ? 'w-auto' : 'w-40'} text-right text-sm opacity-80`}>
+        {r.rank != null && <span>⚡{compact ? '' : ` #${r.rank + 1}`} +{r.speedBonus}</span>}
         {r.contreGen > 0 && <span className="ml-1">🔀 +{r.contreGen}</span>}
       </div>
-      <div className={`w-28 text-right text-2xl font-black tabular-nums ${r.points ? 'text-or' : 'opacity-50'}`}>{formatPts(r.points)}</div>
-      {canArbitrate && (
-        <div className="flex w-56 justify-end gap-1">
-          {!r.exact ? (
-            <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.setOverride(id, true)}>✓ Accepter quand même</button>
-          ) : (
-            <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.setOverride(id, false)}>✗ Refuser</button>
-          )}
-          {r.overridden && (
-            <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.setOverride(id, null)} title="Annuler l'arbitrage">↺</button>
-          )}
-        </div>
-      )}
-      {!canArbitrate && <div className="w-56" />}
+      <div className={`${compact ? 'w-24 text-xl' : 'w-28 text-2xl'} text-right font-black tabular-nums ${r.points ? 'text-or' : 'opacity-50'}`}>{formatPts(r.points)}</div>
+      <div className={`flex ${compact ? 'w-16' : 'w-56'} justify-end gap-1`}>
+        {canArbitrate && (!r.exact ? (
+          <button className="btn-ghost px-2 py-1 text-xs" title="Accepter quand même" onClick={() => actions.setOverride(id, true)}>{compact ? '✓' : '✓ Accepter quand même'}</button>
+        ) : (
+          <button className="btn-ghost px-2 py-1 text-xs" title="Refuser" onClick={() => actions.setOverride(id, false)}>{compact ? '✗' : '✗ Refuser'}</button>
+        ))}
+        {canArbitrate && r.overridden && (
+          <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.setOverride(id, null)} title="Annuler l'arbitrage">↺</button>
+        )}
+      </div>
     </div>
   );
 }
@@ -290,22 +290,22 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
     .sort((a, b) => b[1].points - a[1].points);
 
   return (
-    <div className="flex h-full flex-col gap-5 p-8">
+    <div className="flex h-full flex-col gap-5 p-8 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4">
       <QuestionHeader room={room} />
-      <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90">{q.prompt}</h2>
+      <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90 [@media(max-height:820px)]:text-3xl">{q.prompt}</h2>
       {q.kind === 'quiz' ? (
         <>
           <div className="text-center">
             {q.lyrics ? (
               <div className="inline-block"><Lyrics text={q.lyrics} answer={reveal.answer} /></div>
             ) : (
-              <div className="inline-block rounded-3xl bg-or px-10 py-4 font-display text-6xl font-black text-sapin animate-pop">
+              <div className="inline-block rounded-3xl bg-or px-10 py-4 font-display text-6xl font-black text-sapin animate-pop [@media(max-height:820px)]:py-1.5 [@media(max-height:820px)]:text-5xl">
                 {reveal.answer}
               </div>
             )}
           </div>
-          <div className="flex flex-1 flex-col gap-2 overflow-auto">
-            {rows.map(([id, r]) => <QuizRevealRow key={id} id={id} p={players[id]} r={r} actions={actions} />)}
+          <div className={`min-h-0 flex-1 gap-2 overflow-auto p-0.5 ${rows.length > 6 ? 'grid auto-rows-min grid-cols-2' : 'flex flex-col'}`}>
+            {rows.map(([id, r]) => <QuizRevealRow key={id} id={id} p={players[id]} r={r} actions={actions} compact={rows.length > 6} />)}
           </div>
         </>
       ) : q.kind === 'free_text' ? (
@@ -460,7 +460,7 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   const trophies = finalTrophies(room);
   const top = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const podium = [top[1], top[0], top[2]];
-  const heights = ['h-40', 'h-56', 'h-28'];
+  const heights = ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
   const medals = ['🥈', '🥇', '🥉'];
   const exportSummary = async () => {
     const text = summaryText(room);
@@ -471,19 +471,20 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     a.download = `soiree-noel-${room.meta.activeMode}.txt`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   return (
-    <div className="flex h-full flex-col gap-6 p-8">
+    <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
       <Confetti />
-      <h1 className="text-center font-display text-6xl font-bold text-or">🎉 Bravo à tous !</h1>
+      <h1 className="text-center font-display text-6xl font-bold text-or [@media(max-height:820px)]:text-4xl">🎉 Bravo à tous !</h1>
       <div className="flex items-end justify-center gap-6">
         {podium.map((entry, i) =>
           entry ? (
-            <div key={entry[0]} className="flex w-56 flex-col items-center gap-2 animate-pop" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
-              <Avatar player={entry[1]} size={i === 1 ? 110 : 84} />
+            <div key={entry[0]} className="flex w-56 flex-col items-center gap-2 animate-pop [@media(max-height:820px)]:gap-0.5" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
+              <Avatar player={entry[1]} size={i === 1 ? 96 : 72} />
               <div className="text-2xl font-bold" style={{ color: entry[1].color }}>{entry[1].name}</div>
               <div className="text-xl tabular-nums">{entry[1].score} pts</div>
-              <div className={`grid w-full place-items-center rounded-t-3xl bg-or/80 text-6xl ${heights[i]}`}>{medals[i]}</div>
+              <div className={`grid w-full place-items-center rounded-t-3xl bg-or/80 text-6xl [@media(max-height:820px)]:text-4xl ${heights[i]}`}>{medals[i]}</div>
             </div>
           ) : <div key={i} className="w-56" />,
         )}
