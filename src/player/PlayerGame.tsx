@@ -438,6 +438,12 @@ function WaitingCount({ done, total, verb = 'répondu' }: { done: number; total:
   );
 }
 
+/** Vibration spontanée : seulement si l'utilisateur a déjà touché la page (sinon Chrome la bloque). */
+function buzz(pattern: number | number[]) {
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  navigator.vibrate?.(pattern);
+}
+
 /** Bandeau « Reconnexion… » quand le téléphone perd le réseau (Wi-Fi / 4G / serveur). */
 export const useOnline = useConnected;
 
@@ -484,13 +490,13 @@ export function PlayerGame({ code, room, playerId, me, onEdit, readOnly = false,
   // Retour haptique (Android ; iOS l'ignore) : nouvelle question / nouvelle étape de vote.
   const eligibleNow = !!q?.eligible[playerId];
   useEffect(() => {
-    if (phase === 'QUESTION' && eligibleNow && me.active) navigator.vibrate?.(40);
+    if (phase === 'QUESTION' && eligibleNow && me.active) buzz(40);
   }, [phase, room.meta.questionStartedAt, room.meta.step, eligibleNow, me.active]);
   // … et résultat personnel à la révélation : double impulsion = gagné, longue = raté.
   const revealKey = phase === 'REVEAL' && myResult && !myResult.asleep ? room.meta.questionStartedAt : null;
   const won = !!myResult && (q?.kind === 'quiz' ? myResult.correct : q?.kind === 'free_text' ? myResult.votesReceived > 0 : myResult.inMajority);
   useEffect(() => {
-    if (revealKey) navigator.vibrate?.(won ? [30, 60, 30] : 160);
+    if (revealKey) buzz(won ? [30, 60, 30] : 160);
   }, [revealKey, won]);
 
   // Nettoie les anciennes difficultés mémorisées.
