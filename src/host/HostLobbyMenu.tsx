@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowLeft, ArrowRight, Bot, FlaskConical, Pause, Play, Smartphone, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, FlaskConical, Pause, Play, Smartphone, Trash2, Users, WifiOff } from 'lucide-react';
 import {
   GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, TIMER_OPTIONS,
 } from '../config/gameConfig';
@@ -26,6 +26,7 @@ export function PlayerCard({ id, p, actions, index }: { id: string; p: Player; a
       <div className="min-w-0 flex-1">
         <div className="truncate text-tv-base font-bold" style={{ color: p.color }}>{p.name}</div>
         <div className="flex min-w-0 items-center gap-1.5 text-tv-xs text-creme/60">
+          {p.online === false && <span className="flex shrink-0 items-center gap-0.5 rounded bg-canneberge/25 px-1 font-bold text-[#ffb3b3]" title="Téléphone déconnecté"><WifiOff className="size-[1em]" />Hors ligne</span>}
           {p.isBot && <span className="flex shrink-0 items-center gap-0.5 rounded bg-white/10 px-1 font-bold text-creme/80"><Bot className="size-[1em]" />BOT</span>}
           <span className="truncate">{genLabel(p.generation)}{p.duoId && p.duoId !== 'Solo' ? ` · ${p.duoId}` : ''}</span>
         </div>
@@ -245,6 +246,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         )}
         <Toggle label="Suspense total (classement caché)" value={s.hideLeaderboardBeforeFinal} onChange={(v) => set({ hideLeaderboardBeforeFinal: v })} />
         <Toggle label="Neige" value={s.snow} onChange={(v) => set({ snow: v })} />
+        <Toggle label="Bruitages (TV)" value={s.sfx} onChange={(v) => set({ sfx: v })} />
         <Toggle label="Garder les scores cumulés" value={keepScores} onChange={setKeepScores} />
       </div>
 

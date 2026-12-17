@@ -108,5 +108,11 @@ export function createLocalBackend(): Backend {
       queueMicrotask(() => cb(0));
       return () => {};
     },
+    // Mode local : tout est dans le même navigateur, toujours « connecté ».
+    subscribeConnected(cb) {
+      queueMicrotask(() => cb(true));
+      return () => {};
+    },
+    setOnDisconnect: () => Promise.resolve(),
   };
 }

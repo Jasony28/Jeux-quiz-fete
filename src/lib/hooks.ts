@@ -55,3 +55,36 @@ export function useLatest<T>(value: T) {
   ref.current = value;
   return ref;
 }
+
+/** Connexion temps réel au serveur (Firebase `.info/connected`), combinée à navigator.onLine. */
+export function useConnected(): boolean {
+  const [connected, setConnected] = useState(true);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    // Laisse 1,5 s à la première connexion avant d'afficher « Reconnexion… ».
+    let first = true;
+    const t = setTimeout(() => (first = false), 1500);
+    const unsub = backend.subscribeConnected((c) => { if (c || !first) setConnected(c); });
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { clearTimeout(t); unsub(); window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  return connected && online;
+}
+
+/**
+ * Présence d'un joueur : `online: true` tant que le téléphone est connecté ;
+ * le serveur écrit `online: false` tout seul si la connexion tombe (onDisconnect).
+ */
+export function usePresence(roomPathStr: string, playerId: string | null, enabled = true) {
+  useEffect(() => {
+    if (!playerId || !enabled) return;
+    const path = `${roomPathStr}/players/${playerId}/online`;
+    return backend.subscribeConnected((c) => {
+      if (!c) return;
+      backend.setOnDisconnect(path, false).then(() => backend.set(path, true)).catch(() => {});
+    });
+  }, [roomPathStr, playerId, enabled]);
+}

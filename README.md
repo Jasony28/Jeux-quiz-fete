@@ -10,6 +10,10 @@ Aucune application à installer et aucun compte à créer.
 >
 > **Phase 2 (Noël en famille complet)** : les 4 types de manches (`vote_classic`, `vote_double`, `free_text`, `dossier`),
 > justifications en bulles, 3 jokers, réactions emoji en direct sur la TV et trophées de fin.
+>
+> **Phase 3 (prêt pour le soir J)** : bruitages synthétisés (Web Audio API, aucun fichier son), vibrations sur
+> les téléphones, validateur des fichiers de questions (`npm run check:data`), présence en temps réel
+> (téléphone déconnecté signalé sur la TV) et mode « émulateur » pour une répétition avec de vrais téléphones.
 
 ## Démarrage rapide
 
@@ -86,6 +90,16 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
     ├── components/ui.tsx        # avatar, chrono, neige, confettis, pause
     └── pages/                   # routes /, /host, /play
 ```
+
+## Importer vos vraies questions
+
+1. Remplacez les fichiers de `src/data/` (`culture_g.json`, `generations.json`, `musique.json`,
+   `noel_famille.json`) par vos versions complètes, en gardant le format ci-dessous.
+2. Déposez les extraits audio du Quiz Musique dans `public/audio/` et référencez-les par `"audioUrl": "/audio/xxx.mp3"`.
+3. Lancez **`npm run check:data`** : le rapport liste le nombre de questions par fichier, les **erreurs**
+   (id en double, champ manquant, mauvaise réponse identique à la bonne, fichier audio introuvable, trou `___`
+   absent des paroles…) et les **avertissements** (question trop longue pour la TV, moins de 3 questions pour
+   une génération…). Le build n'est pas bloqué par les avertissements, mais corrigez toutes les erreurs.
 
 ## Format des fichiers de questions (`src/data/`)
 
@@ -204,6 +218,54 @@ paroles longues, 12 justifications de 40 caractères, 12 réponses libres de 60 
 - **Partie complète PC + téléphones** : le mode local ne partage l'état qu'entre onglets d'un même navigateur ;
   pour jouer avec de vrais téléphones, configurez Firebase (`.env`).
 
+## Bruitages & vibrations
+
+- La TV joue des bruitages synthétisés (arrivée d'un joueur, début de question, tic-tac des 10 dernières secondes,
+  réponse reçue, roulement de tambour, révélation, fanfare, réactions). Les navigateurs bloquent le son tant
+  qu'on n'a pas cliqué : cliquez sur **« Activer le son »** (en haut à droite) au début de la soirée.
+- Bouton haut-parleur (ou touche **M**) = couper tout le son de la TV ; menu > *Bruitages (TV)* = garder les
+  extraits musicaux mais couper les bruitages. Le volume baisse tout seul pendant un extrait du Quiz Musique.
+- Les téléphones Android vibrent à chaque nouvelle question et au résultat (iPhone : pas d'API de vibration).
+
+## Test grandeur nature (répétition avant le soir J)
+
+**Sans projet Firebase** (PC + vrais téléphones sur le même Wi-Fi) — nécessite Java 21+ :
+
+```bash
+npx firebase-tools@14 emulators:start --only database --project demo-noel
+```
+
+```bash
+npm run dev:lan
+```
+
+Ouvrez `/host` sur le PC **via son adresse Wi-Fi** (l'adresse *Network* affichée par Vite, ex.
+`http://192.168.1.20:5173/host`) pour que le QR code soit joignable par les téléphones. Autorisez les ports
+5173 et 9000 dans le pare-feu du PC si besoin.
+
+**Avec Firebase** (configuration réelle, y compris en 4G) : `npm run build`, déployez, et testez sur l'URL publique.
+
+Checklist (à faire une fois en conditions réelles, TV branchée) :
+
+- [ ] 4 téléphones ou plus rejoignent via le QR code ; au moins un en **4G** (Wi-Fi coupé).
+- [ ] Couper le Wi-Fi d'un téléphone pendant une question : le téléphone affiche « Reconnexion… », la TV
+  affiche une pastille rouge sur son avatar (« Hors ligne » dans le lobby). Le remettre : la réponse part.
+- [ ] Verrouiller un téléphone 1 min puis le rouvrir : il revient sur la bonne question sans se réinscrire.
+- [ ] Recharger la page d'un téléphone en pleine question : retour direct sur la question.
+- [ ] Le son de la TV (bruitages + extraits musique) passe bien sur les enceintes ; volume réglé.
+- [ ] Mettre en pause (touche **P**) puis reprendre : le chrono repart d'où il était.
+- [ ] `npm run check:data` sans erreur avec les vraies questions.
+- [ ] Le soir J : `STRESS_TEST_ALLOWED = false` dans `src/config/gameConfig.ts`.
+
+> Bon à savoir : si un téléphone perd le réseau sans prévenir (tunnel, mode avion brutal), Firebase peut mettre
+> jusqu'à ~1 minute à le marquer « hors ligne » sur la TV. Les réponses envoyées hors connexion sont mises en
+> attente et partent dès le retour du réseau (si le chrono n'est pas écoulé).
+
+Test automatisé équivalent effectué sur émulateur (TV + 4 téléphones en Wi-Fi, 4G, 4G faible et 3G lente,
+coupures et rechargement) : inscription en 0,3 s (Wi-Fi) à 7 s (3G lente, premier chargement), question reçue
+au même instant sur tous les téléphones, coupures détectées et rattrapées, aucune erreur JavaScript.
+
 ## Feuille de route
 
-- **Phase 3** : bruitages Web Audio API, import des vrais fichiers JSON complets, test grandeur nature Wi-Fi / 4G.
+- ~~Phase 3~~ : bruitages, validateur de données, présence temps réel et test réseau — fait. Reste à déposer les
+  vrais fichiers de questions complets et à faire la répétition en conditions réelles (checklist ci-dessus).

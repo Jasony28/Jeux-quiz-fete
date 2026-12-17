@@ -21,6 +21,9 @@
             },
             "active": {
               ".validate": "newData.isBoolean()"
+            },
+            "online": {
+              ".validate": "newData.isBoolean()"
             }
           }
         },

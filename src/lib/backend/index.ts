@@ -14,10 +14,11 @@ const firebaseConfig = {
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: env.VITE_FIREBASE_APP_ID,
 } as Record<string, string>;
+const emulator = env.VITE_FIREBASE_EMULATOR as string | undefined;
 
 const forceLocal =
   env.VITE_BACKEND === 'local' ||
   (typeof location !== 'undefined' && new URLSearchParams(location.search).get('backend') === 'local');
 
 export const backend: Backend =
-  !forceLocal && firebaseConfig.databaseURL ? createFirebaseBackend(firebaseConfig) : createLocalBackend();
+  !forceLocal && firebaseConfig.databaseURL ? createFirebaseBackend(firebaseConfig, emulator) : createLocalBackend();

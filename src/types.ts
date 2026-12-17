@@ -100,6 +100,8 @@ export interface Settings {
   /** Questions par génération (Quiz Générations). 0 = partie complète. */
   perGenerationCount: number;
   snow: boolean;
+  /** Bruitages Web Audio sur la TV. */
+  sfx: boolean;
 }
 
 export interface Player {
@@ -114,6 +116,8 @@ export interface Player {
   joinedAtQuestion: number;
   joinedAt: number;
   jokers: { double: boolean; shield: boolean; poker: boolean };
+  /** Présence temps réel (false = téléphone déconnecté : Wi-Fi/4G coupé, écran verrouillé…). */
+  online?: boolean;
 }
 
 /** Partie publique de la question courante (sans la réponse). */

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Ban, SearchX, TreePine, UserX, WifiOff } from 'lucide-react';
 import { MAX_PLAYERS } from '../config/gameConfig';
-import { useRoom, useWakeLock } from '../lib/hooks';
+import { roomPath } from '../lib/room';
+import { usePresence, useRoom, useWakeLock } from '../lib/hooks';
 import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode } from '../lib/room';
 import { JoinForm } from '../player/JoinForm';
 import { PlayerGame } from '../player/PlayerGame';
@@ -73,6 +74,8 @@ function PlayRoom({ code }: { code: string }) {
   const [removed, setRemoved] = useState(false);
 
   const me = playerId ? room?.players?.[playerId] : undefined;
+  // Présence : la TV voit si ce téléphone a perdu le réseau.
+  usePresence(roomPath(code), me ? playerId : null);
 
   // Retiré par l'hôte (ou salle réinitialisée) : on repasse par l'inscription.
   useEffect(() => {

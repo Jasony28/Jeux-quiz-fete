@@ -1,5 +1,5 @@
 import {
-  Check, ClipboardCopy, Crown, Drum, Gavel, Hourglass, Lightbulb, Medal, Moon, RotateCcw, Shuffle, Trophy, Vote, X, Zap,
+  Check, ClipboardCopy, Crown, WifiOff, Drum, Gavel, Hourglass, Lightbulb, Medal, Moon, RotateCcw, Shuffle, Trophy, Vote, X, Zap,
 } from 'lucide-react';
 import { BASE_POINTS, FAMILLE_KINDS, GENERATIONS, JOKERS, MODES, MUSIC_TYPES, VOTE_POINTS } from '../config/gameConfig';
 import { eligibleActiveIds, sortedPlayers } from '../lib/room';
@@ -76,6 +76,11 @@ export function PlayerStrip({ room, status }: { room: RoomState; status: Record<
           >
             <div className="relative">
               <Avatar player={p} size="clamp(28px, 4.2vh, 44px)" dim={st === 'thinking'} />
+              {p.online === false && st !== 'done' && (
+                <span className="absolute -right-1 -bottom-1 grid size-[1.3em] place-items-center rounded-full bg-canneberge text-creme ring-2 ring-surface" title="Téléphone déconnecté">
+                  <WifiOff className="size-[0.8em]" strokeWidth={3} />
+                </span>
+              )}
               {st === 'done' && (
                 <span className="animate-pop absolute -right-1 -bottom-1 grid size-[1.3em] place-items-center rounded-full bg-succes text-creme ring-2 ring-surface">
                   <Check className="size-[0.85em]" strokeWidth={3.5} />
@@ -295,7 +300,7 @@ export function HostSuspense() {
 
 function SpeedBadge({ r, startedAt }: { r: PlayerResult; startedAt: number | null }) {
   if (r.rank == null) return null;
-  const ms = startedAt && r.submittedAt ? r.submittedAt - startedAt : null;
+  const ms = startedAt && r.submittedAt ? Math.max(0, r.submittedAt - startedAt) : null; // horloges des téléphones ≠ TV de quelques ms
   const first = r.rank === 0;
   return (
     <span className={`chip shrink-0 py-0.5 tabular ${first ? 'bg-or text-encre' : 'bg-or/12 text-or'}`} style={{ animationDelay: `${300 + r.rank * 120}ms` }}>

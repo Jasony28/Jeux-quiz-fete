@@ -7,7 +7,7 @@ import {
   VOTE_POINTS,
 } from '../config/gameConfig';
 import { backend } from '../lib/backend';
-import { serverNow, useServerNow } from '../lib/hooks';
+import { serverNow, useConnected, useServerNow } from '../lib/hooks';
 import { eligibleActiveIds, freeVoters, roomPath, sortedPlayers } from '../lib/room';
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Avatar, DIFFICULTY, MiniTimer, PauseOverlay, formatPts, formatScore, ordinal } from '../components/ui';
@@ -438,18 +438,8 @@ function WaitingCount({ done, total, verb = 'répondu' }: { done: number; total:
   );
 }
 
-/** Bandeau « Reconnexion… » quand le téléphone perd le réseau. */
-export function useOnline() {
-  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
-  useEffect(() => {
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener('online', up);
-    window.addEventListener('offline', down);
-    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
-  }, []);
-  return online;
-}
+/** Bandeau « Reconnexion… » quand le téléphone perd le réseau (Wi-Fi / 4G / serveur). */
+export const useOnline = useConnected;
 
 export function ReconnectBanner() {
   return (
@@ -490,6 +480,18 @@ export function PlayerGame({ code, room, playerId, me, onEdit, readOnly = false,
     if (readOnly) return;
     backend.set(`${roomPath(code)}/currentSubmissions/${playerId}`, JSON.parse(JSON.stringify({ ...s, submittedAt: serverNow() })));
   };
+
+  // Retour haptique (Android ; iOS l'ignore) : nouvelle question / nouvelle étape de vote.
+  const eligibleNow = !!q?.eligible[playerId];
+  useEffect(() => {
+    if (phase === 'QUESTION' && eligibleNow && me.active) navigator.vibrate?.(40);
+  }, [phase, room.meta.questionStartedAt, room.meta.step, eligibleNow, me.active]);
+  // … et résultat personnel à la révélation : double impulsion = gagné, longue = raté.
+  const revealKey = phase === 'REVEAL' && myResult && !myResult.asleep ? room.meta.questionStartedAt : null;
+  const won = !!myResult && (q?.kind === 'quiz' ? myResult.correct : q?.kind === 'free_text' ? myResult.votesReceived > 0 : myResult.inMajority);
+  useEffect(() => {
+    if (revealKey) navigator.vibrate?.(won ? [30, 60, 30] : 160);
+  }, [revealKey, won]);
 
   // Nettoie les anciennes difficultés mémorisées.
   useEffect(() => {

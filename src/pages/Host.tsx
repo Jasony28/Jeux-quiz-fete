@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Eye, Maximize, Menu, Pause, Play, Plus, Snowflake, SkipForward, TreePine, Volume2, VolumeX,
+  Eye, Maximize, Menu, Music4, Pause, Play, Plus, Snowflake, SkipForward, TreePine, Volume2, VolumeX, WifiOff,
 } from 'lucide-react';
 import { backend } from '../lib/backend';
-import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
+import { serverNow, useConnected, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
 import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
 import { MODES } from '../config/gameConfig';
 import { PauseOverlay, Snow, TimerBar } from '../components/ui';
@@ -14,6 +14,8 @@ import {
   HostFinal, HostIntro, HostLeaderboard, HostQuestion, HostReveal, HostSuspense, PlayerStrip, stripStatus,
 } from '../host/HostGameScreens';
 import { ReactionsOverlay } from '../host/Reactions';
+import { useHostSfx, useSfxUnlocked } from '../host/useHostSfx';
+import { sfx } from '../lib/sfx';
 import { HOST_VIEWS, buildHostStressRoom, isStressTest, type HostView } from '../dev/stressTest';
 import type { RoomState } from '../types';
 
@@ -110,11 +112,13 @@ export function HostStage({ code, room, actions, now, muted, setMuted, onNewRoom
   const { phase } = room.meta;
   const inGame = !['LOBBY', 'MODE_MENU'].includes(phase);
   const status = stripStatus(room);
+  useHostSfx(room, now, room.settings.sfx && !muted);
   const showStrip = (phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'INTRO_ROUND') && Object.keys(room.players ?? {}).length > 0;
 
   return (
     <div className="relative flex h-screen w-screen flex-col gap-[1.8vh] overflow-hidden px-[4vw] py-[3vh]">
       <Snow enabled={room.settings.snow} />
+      <HostConnectionChip />
       <TopBar code={code} room={room} actions={actions} now={now} muted={muted} setMuted={setMuted} onNewRoom={onNewRoom} />
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col">
@@ -214,6 +218,7 @@ function TopBar({ code, room, actions, now, muted, setMuted, onNewRoom }: {
             </button>
           </>
         )}
+        <SoundUnlockChip enabled={room.settings.sfx && !muted} />
         <button className="icon-btn" onClick={() => setMuted((m) => !m)} aria-pressed={muted} title="Couper le son (M)" aria-label="Son">
           {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
         </button>
@@ -226,6 +231,17 @@ function TopBar({ code, room, actions, now, muted, setMuted, onNewRoom }: {
         <button className="icon-btn" onClick={toggleFullscreen} title="Plein écran (F)" aria-label="Plein écran"><Maximize className="size-5" /></button>
       </div>
     </header>
+  );
+}
+
+/** Les navigateurs bloquent le son avant le premier clic : on le signale discrètement. */
+function SoundUnlockChip({ enabled }: { enabled: boolean }) {
+  const unlocked = useSfxUnlocked();
+  if (!enabled || unlocked) return null;
+  return (
+    <button className="btn-ghost h-10 animate-pulse px-3 text-tv-xs text-or ring-or/40" onClick={() => sfx.unlock()} title="Activer les bruitages">
+      <Music4 className="size-4" />Activer le son
+    </button>
   );
 }
 
@@ -279,5 +295,16 @@ function HostPreview() {
         </details>
       )}
     </>
+  );
+}
+
+/** La TV elle-même a perdu la connexion : les téléphones ne reçoivent plus rien. */
+function HostConnectionChip() {
+  const connected = useConnected();
+  if (connected) return null;
+  return (
+    <div role="status" className="animate-fade fixed top-[1.2vh] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-canneberge px-4 py-1.5 text-tv-sm font-bold text-creme shadow-xl">
+      <WifiOff className="size-[1.1em]" />Connexion perdue — reconnexion…
+    </div>
   );
 }

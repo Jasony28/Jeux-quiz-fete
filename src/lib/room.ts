@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   questionCount: 0,
   perGenerationCount: 3,
   snow: true,
+  sfx: true,
 };
 
 export function initialMeta(now: number): Meta {
