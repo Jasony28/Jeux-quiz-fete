@@ -1,5 +1,6 @@
 import { FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
 import { eligibleActiveIds, sortedPlayers } from '../lib/room';
+import { useServerNow } from '../lib/hooks';
 import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
 import { freeVoters } from './useHostEngine';
@@ -262,6 +263,23 @@ function QuizRevealRow({ id, p, r, actions }: { id: string; p: Player; r: Player
   );
 }
 
+/** « Question suivante dans 12 s » (mode semi-automatique) ou rappel de la touche Espace. */
+function NextCountdown({ room, label }: { room: RoomState; label: string }) {
+  const now = useServerNow(250);
+  const { phaseEndsAt, paused, remainingMsOnPause, questionIndex, totalQuestions } = room.meta;
+  const text = room.meta.phase === 'REVEAL' && questionIndex + 1 >= totalQuestions ? 'Résultats finaux' : label;
+  if (!phaseEndsAt && !(paused && remainingMsOnPause)) {
+    return <div className="text-center text-lg opacity-70"><span className="kbd">Espace</span> pour continuer</div>;
+  }
+  const left = paused ? remainingMsOnPause ?? 0 : Math.max(0, (phaseEndsAt ?? now) - now);
+  return (
+    <div className="text-center text-xl">
+      <span className="font-semibold text-or">{text} dans {Math.ceil(left / 1000)} s</span>
+      <span className="opacity-60">{paused ? ' · en pause' : ''} · <span className="kbd">Espace</span> pour passer · <span className="kbd">P</span> pour attendre</span>
+    </div>
+  );
+}
+
 export function HostReveal({ room, actions }: { room: RoomState; actions: HostActions }) {
   const reveal = room.reveal;
   const q = room.currentQuestion;
@@ -295,9 +313,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
       ) : (
         <VoteReveal room={room} />
       )}
-      <div className="text-center text-lg opacity-70">
-        <span className="kbd">Espace</span> pour continuer
-      </div>
+      <NextCountdown room={room} label="Question suivante" />
     </div>
   );
 }
@@ -418,7 +434,7 @@ export function HostLeaderboard({ room }: { room: RoomState }) {
     <div className="flex h-full flex-col gap-6 p-8">
       <h1 className="text-center font-display text-6xl font-bold text-or">🏆 Classement</h1>
       <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
-      <div className="text-center text-lg opacity-70"><span className="kbd">Espace</span> question suivante</div>
+      <NextCountdown room={room} label="Question suivante" />
     </div>
   );
 }

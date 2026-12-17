@@ -23,6 +23,12 @@ function clean<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+/** Fin de l'affichage (réponse / classement) en mode semi-automatique, null = manuel. */
+function autoAdvanceAt(r: RoomState): number | null {
+  const secs = r.settings.autoAdvanceSeconds ?? 0;
+  return secs > 0 ? serverNow() + secs * 1000 : null;
+}
+
 const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 /* ------------------------------------------------------------------ */
@@ -277,7 +283,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       reveal,
       [`history/q${r.meta.questionIndex}`]: history,
       'meta/phase': 'REVEAL',
-      'meta/phaseEndsAt': null,
+      'meta/phaseEndsAt': autoAdvanceAt(r),
       'meta/audioPlaying': false,
     });
   }, [roomRef, update]);
@@ -295,6 +301,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         ...scorePatch(r.reveal.scoresBefore, results, r),
         [`hostOverrides/${pid}`]: value,
         'reveal/results': results,
+        ...(r.meta.phaseEndsAt ? { 'meta/phaseEndsAt': Math.max(r.meta.phaseEndsAt, autoAdvanceAt(r) ?? 0) } : {}),
         [`history/q${r.meta.questionIndex}/points`]: Object.fromEntries(
           Object.entries(results).map(([id, res]) => [id, res.points]),
         ),
@@ -390,9 +397,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             return once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
           case 'REVEAL': {
             const last = questionIndex + 1 >= totalQuestions;
-            if (last) return update({ 'meta/phase': 'FINAL_AWARDS' });
+            if (last) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/phaseEndsAt': null });
             if (!r.settings.hideLeaderboardBeforeFinal && (questionIndex + 1) % LEADERBOARD_EVERY === 0)
-              return update({ 'meta/phase': 'LEADERBOARD' });
+              return update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': autoAdvanceAt(r) });
             return goToQuestion(questionIndex + 1);
           }
           case 'LEADERBOARD':
@@ -570,10 +577,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (m.phase === 'LOCKED_SUSPENSE' && m.phaseEndsAt && now >= m.phaseEndsAt) {
         once(`reveal-${m.questionStartedAt}`, revealQuestion);
       }
+
+      // Mode semi-automatique : après la réponse ou le classement, on enchaîne tout seul.
+      if ((m.phase === 'REVEAL' || m.phase === 'LEADERBOARD') && m.phaseEndsAt && now >= m.phaseEndsAt) {
+        once(`auto-${m.phase}-${m.questionIndex}-${m.phaseEndsAt}`, actions.next);
+      }
     };
     const id = setInterval(tick, 200);
     return () => clearInterval(id);
-  }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion]);
+  }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, actions]);
 
   return actions;
 }

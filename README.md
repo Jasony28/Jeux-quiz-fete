@@ -55,7 +55,7 @@ base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel
 
 | Touche (PC hôte) | Action |
 | --- | --- |
-| `Espace` | Suivant (lobby → menu, révélation → question suivante…) |
+| `Espace` | Suivant (lobby → menu, révélation → question suivante…). Par défaut, le jeu enchaîne tout seul 15 s après la réponse (réglage « Après la réponse » : Auto 10/15/20 s ou Manuel) |
 | `P` | Pause repas / reprise (le chrono est mis en pause) |
 | `R` | Clore la question et révéler maintenant |
 | `M` | Couper / remettre le son des extraits |

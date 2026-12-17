@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideLeaderboardBeforeFinal: false,
   voteSpeedBonus: true,
   speedBonusMode: 'doux',
+  autoAdvanceSeconds: 15,
   questionCount: 0,
   perGenerationCount: 3,
   snow: true,

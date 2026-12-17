@@ -194,6 +194,12 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           />
         )}
         <Choice
+          label="Après la réponse"
+          value={s.autoAdvanceSeconds ?? 0}
+          options={[10, 15, 20].map((n) => ({ value: n, label: `Auto ${n}s` })).concat({ value: 0, label: 'Manuel (Espace)' })}
+          onChange={(v) => set({ autoAdvanceSeconds: v })}
+        />
+        <Choice
           label="Arrivée tardive"
           value={s.lateJoinScoreMode}
           options={[{ value: 'zero', label: 'Démarre à 0 pt' }, { value: 'average', label: 'Moyenne actuelle' }]}

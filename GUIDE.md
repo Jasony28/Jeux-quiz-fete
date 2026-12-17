@@ -82,7 +82,7 @@ npm run deploy
 
 | Touche | Action |
 | --- | --- |
-| `Espace` | Suivant |
+| `Espace` | Suivant (sinon le jeu enchaîne tout seul après la réponse, réglable dans le menu) |
 | `P` | Pause repas |
 | `R` | Révéler tout de suite |
 | `M` | Couper le son des extraits |

@@ -103,6 +103,8 @@ export interface Settings {
   voteSpeedBonus: boolean;
   /** Bonus de rapidité des quiz. */
   speedBonusMode: SpeedBonusMode;
+  /** Passage automatique après la réponse / le classement (secondes, 0 = manuel). */
+  autoAdvanceSeconds: number;
   /** Nombre de questions (Culture G, Musique, Noël en famille). 0 = toutes. */
   questionCount: number;
   /** Questions par génération (Quiz Générations). 0 = partie complète. */
