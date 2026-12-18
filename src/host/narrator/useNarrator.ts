@@ -172,6 +172,10 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
         narrator.enqueue([majority.length ? narrator.line('revealFreeText', { name: nameList(majority) }) : narrator.line('revealNoVotes')]);
         return;
       }
+      if (q.kind === 'dossier' && rev.answer) {
+        narrator.say('revealAnswer', { answer: rev.answer });
+        return;
+      }
       if (!majority.length) narrator.say('revealNoVotes');
       else if (majority.length === 1) narrator.say('revealMajority', { name: names[majority[0]] ?? '' });
       else narrator.say('revealMajorityTie', { names: nameList(majority) });

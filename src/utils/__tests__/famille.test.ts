@@ -30,18 +30,51 @@ describe('jokers', () => {
     c: { targetId: 'd', submittedAt: 3, jokerUsed: 'double' as const },
     d: { targetId: 'a', submittedAt: 4, jokerUsed: 'shield' as const },
   };
-  it('Double Vote compte double, Poker ×2 / −75, Bouclier +50', () => {
+  it('cahier des charges : Double Vote ×2 (vote et points), Poker ×2 / −75, Bouclier « Intouchable » +100', () => {
     const { results, voteCounts, majorityIds } = computeVoteResults({ submissions: subs, eligibleIds: ids, targetIds: ids, multiplier: 1, speedBonusEnabled: false, jokersEnabled: true });
     expect(voteCounts).toEqual({ c: 1, d: 3, a: 1 });
     expect(majorityIds).toEqual(['d']);
     expect(results.b).toMatchObject({ jokerDelta: 100, points: 200 });
     expect(results.a).toMatchObject({ jokerDelta: -75, points: -75 });
-    expect(results.d).toMatchObject({ jokerDelta: 50, points: 50 });
+    expect(results.c).toMatchObject({ jokerDelta: 100, points: 200 });
+    // d est le plus désigné : intouchable, +100 même s'il a voté hors majorité.
+    expect(results.d).toMatchObject({ jokerDelta: 100, points: 100 });
+    const fin = computeVoteResults({ submissions: subs, eligibleIds: ids, targetIds: ids, multiplier: 2, speedBonusEnabled: false, jokersEnabled: true });
+    expect(fin.results.a.points).toBe(-150);
+    expect(fin.results.c.points).toBe(400);
+    expect(fin.results.d.points).toBe(200);
+  });
+  it('Bouclier sans effet si le joueur n’est pas le plus désigné', () => {
+    const s2 = { ...subs, a: { targetId: 'd', submittedAt: 1, jokerUsed: 'shield' as const } };
+    const { results } = computeVoteResults({ submissions: s2, eligibleIds: ids, targetIds: ids, multiplier: 1, speedBonusEnabled: false, jokersEnabled: true });
+    expect(results.a).toMatchObject({ jokerDelta: 0, points: 100 });
   });
   it('jokers désactivés : aucun effet', () => {
     const { results, voteCounts } = computeVoteResults({ submissions: subs, eligibleIds: ids, targetIds: ids, multiplier: 1, speedBonusEnabled: false });
     expect(voteCounts.d).toBe(2);
     expect(results.a.points).toBe(0);
+  });
+});
+
+describe('dossier', () => {
+  const subs = {
+    a: { targetId: 'b', submittedAt: 1 },
+    b: { targetId: 'c', submittedAt: 2 },
+    c: { targetId: 'c', submittedAt: 3 },
+    d: { targetId: 'b', submittedAt: 4, jokerUsed: 'poker' as const },
+  };
+  it('avec answerPlayerName : trouver la vraie personne rapporte +150 (×2 en finale)', () => {
+    const { results } = computeVoteResults({ kind: 'dossier', submissions: subs, eligibleIds: ids, targetIds: ids, multiplier: 1, speedBonusEnabled: false, jokersEnabled: true, answerId: 'b' });
+    expect(results.a).toMatchObject({ correct: true, points: 150 });
+    expect(results.b).toMatchObject({ correct: false, points: 0 });
+    expect(results.d).toMatchObject({ correct: true, points: 300, jokerDelta: 150 });
+    const fin = computeVoteResults({ kind: 'dossier', submissions: subs, eligibleIds: ids, targetIds: ids, multiplier: 2, speedBonusEnabled: false, answerId: 'b' });
+    expect(fin.results.a.points).toBe(300);
+  });
+  it('sans réponse (ou personne absente) : vote majoritaire classique', () => {
+    const { results } = computeVoteResults({ kind: 'dossier', submissions: subs, eligibleIds: ids, targetIds: ids, multiplier: 1, speedBonusEnabled: false, answerId: 'zz' });
+    expect(results.a.points).toBe(100);
+    expect(results.b.points).toBe(100);
   });
 });
 

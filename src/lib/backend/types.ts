@@ -7,6 +7,8 @@ export interface Backend {
   /** Mise à jour multi-chemins relative à `path` (ex. { "players/p1/score": 10 }). */
   update(path: string, patch: Record<string, unknown>): Promise<void>;
   remove(path: string): Promise<void>;
+  /** Ajoute un enfant sous une clé unique générée (Firebase push : jamais de collision). */
+  push(path: string, value: unknown): Promise<void>;
   /** Décalage (ms) entre l'horloge locale et celle du serveur. */
   subscribeServerOffset(cb: (offsetMs: number) => void): () => void;
 }

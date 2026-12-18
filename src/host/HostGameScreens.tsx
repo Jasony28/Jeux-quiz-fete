@@ -323,7 +323,15 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
       ) : q.kind === 'free_text' ? (
         <div className="flex-1 overflow-auto"><FreeAnswersGrid room={room} reveal /></div>
       ) : (
-        <VoteReveal room={room} />
+        <>
+          {q.kind === 'dossier' && reveal.answer && (
+            <div className="animate-pop text-center font-display text-4xl font-bold">
+              📁 La vraie réponse : <span className="rounded-2xl bg-or px-4 py-1 text-sapin">{reveal.answer}</span>
+              <span className="ml-3 align-middle text-xl font-normal opacity-80">(+150 pts pour l’avoir trouvé)</span>
+            </div>
+          )}
+          <VoteReveal room={room} />
+        </>
       )}
       <ModifierBanner room={room} />
       <NextCountdown room={room} label="Question suivante" />

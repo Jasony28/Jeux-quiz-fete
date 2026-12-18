@@ -19,6 +19,7 @@ import { buildOptions, buildPlaylist } from '../utils/playlist';
 import { computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
 import { hashSeed, shuffle } from '../utils/shuffle';
+import { normalize } from '../utils/fuzzyMatch';
 import { narrator } from './narrator/narrator';
 
 /** Firebase refuse `undefined` : on le retire récursivement. */
@@ -101,8 +102,21 @@ function botVote(botId: string, room: RoomState): Submission {
   };
 }
 
-function botFreeText(botId: string, room: RoomState): Submission {
-  return { freeText: pick(BOT_FREE_TEXTS), jokerUsed: botJoker(room.players![botId], room), submittedAt: 0 };
+/**
+ * Dossier : joueur correspondant au champ `answerPlayerName` de la carte
+ * (comparaison sans accents ni majuscules). null si absent ou introuvable :
+ * la manche se joue alors au vote majoritaire classique.
+ */
+export function dossierAnswerId(room: RoomState): string | null {
+  const q = room.currentQuestion;
+  const name = q ? getFamilleQuestion(q.id)?.answerPlayerName : null;
+  if (!name) return null;
+  const target = normalize(name);
+  return eligibleActiveIds(room).find((id) => normalize(room.players?.[id]?.name ?? '') === target) ?? null;
+}
+
+function botFreeText(): Submission {
+  return { freeText: pick(BOT_FREE_TEXTS), submittedAt: 0 };
 }
 
 /** Joueurs pouvant voter pour au moins une réponse libre qui n'est pas la leur. */
@@ -259,7 +273,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       return {
         multiplier,
         ...computeFreeTextResults({
-          submissions, eligibleIds, votes: r.currentVotes ?? {}, authors: r.freeAuthors ?? {}, multiplier, jokersEnabled,
+          submissions, eligibleIds, votes: r.currentVotes ?? {}, authors: r.freeAuthors ?? {}, multiplier,
         }),
       };
     }
@@ -269,6 +283,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         ...computeVoteResults({
           kind: q.kind, submissions, eligibleIds, targetIds: eligibleIds, multiplier,
           speedBonusEnabled: r.settings.voteSpeedBonus, jokersEnabled,
+          answerId: q.kind === 'dossier' ? dossierAnswerId(r) : null,
         }),
       };
     }
@@ -282,6 +297,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         players: r.players ?? {},
         overrides,
         allowYearTolerance: r.settings.allowYearTolerance,
+        yearToleranceValue: r.settings.yearToleranceValue ?? 2,
         speedBonusMode: r.settings.speedBonusMode ?? 'doux',
       }),
     };
@@ -303,7 +319,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const overrides = r.hostOverrides ?? {};
     const scoresBefore = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
     const { results, multiplier, voteCounts, majorityIds, modifierNote, scores, swap } = computeResults(r, overrides, scoresBefore);
-    const answer = q.kind === 'quiz' ? getQuizQuestion(q.id)!.answer : '';
+    const dossierId = q.kind === 'dossier' ? dossierAnswerId(r) : null;
+    const answer = q.kind === 'quiz' ? getQuizQuestion(q.id)!.answer : dossierId ? r.players?.[dossierId]?.name ?? '' : '';
     const reveal: RevealData = {
       questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier,
       modifier: q.modifier ?? null, modifierNote, swap,
@@ -731,7 +748,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           }
           if (subs[pid]) continue;
           once(`bot-${stepKey}-${pid}`, () => {
-            const sub = q.kind === 'quiz' ? botQuizAnswer(q) : q.kind === 'free_text' ? botFreeText(pid, r) : botVote(pid, r);
+            const sub = q.kind === 'quiz' ? botQuizAnswer(q) : q.kind === 'free_text' ? botFreeText() : botVote(pid, r);
             backend.set(`${path}/currentSubmissions/${pid}`, clean({ ...sub, submittedAt: now }));
           });
         }
@@ -756,7 +773,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             if (Math.random() < 0.35) {
               const t = setTimeout(() => {
                 pendingTimers.current.delete(t);
-                backend.set(`${path}/reactions/r_${serverNow()}_${pid}`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() });
+                backend.push(`${path}/reactions`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() });
               }, Math.random() * 3000);
               pendingTimers.current.add(t);
             }

@@ -192,7 +192,7 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
 
   "musicType": "annee",                 // musique.json : artiste | titre | paroles | annee
   "lyrics": "Dans les grands _____ verts", // type paroles : le trou est « _____ »
-  "yearTolerance": 1,                   // type annee : ±N ans = moitié des points en Cash
+  "yearTolerance": 1,                   // type annee (facultatif) : ±N ans = moitié des points en Cash. Par défaut : réglage du menu (±2 ans)
   "itunesId": 83445997,                 // extrait officiel de 30 s (iTunes), joué sur la TV
   "audioQuestion": "Qui chante cette chanson ?", // question posée quand l'extrait est joué
   "audioUrl": "/audio/mon-fichier.mp3", // alternative : votre propre MP3 dans public/audio/
@@ -219,6 +219,16 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
 - `type` : `vote_classic` (« Qui est le plus susceptible de… ? »), `vote_double` (vote + pronostic de la majorité),
   `free_text` (réponse libre anonyme puis vote) ou `dossier` (« Qui a déjà dit/fait… ? »).
 - `intensity` : `doux`, `epice` ou `dossiers` — l'hôte coche les intensités voulues (cumulables) dans le menu.
+- `answerPlayerName` (facultatif, type `dossier`) : prénom de la vraie personne, tel que le joueur l'a tapé comme pseudo
+  (accents et majuscules ignorés). Si cette personne joue, la manche rapporte **+150** à ceux qui la désignent et la
+  vraie réponse s'affiche sur la TV ; sinon la carte se joue au vote majoritaire classique.
+
+  ```json
+  { "id": "dos_11", "type": "dossier", "intensity": "dossiers", "prompt": "Qui a déjà raté le train de Noël ?", "answerPlayerName": "Tonton Marc" }
+  ```
+
+**Réglages par défaut** (cahier des charges) : 12 questions par partie (5 / 10 / 12 / 16 / 20 / toutes), 4 questions par
+génération (3 / 4 / 5 / partie complète), bonus rapidité des votes désactivé, finale ×2, tolérance année ±2 ans.
 
 ## Noël en famille : déroulé et jokers
 
@@ -229,9 +239,10 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
   (2 colonnes jusqu'à 6, 3 colonnes au-delà) et tout le monde vote pour la meilleure — impossible de voter pour
   la sienne. Les auteurs sont révélés ensuite.
 - **Jokers** (un seul par manche, chacun utilisable une fois par joueur, désactivables dans le menu) :
-  - ✌️ *Double Vote ×2* : ton vote compte double dans le décompte.
-  - 🛡️ *Bouclier de Noël* : si la manche te rapporte 0, tu gagnes quand même 50 pts (100 en finale).
-  - 🃏 *Coup de Poker* : manche gagnante → points ×2 ; manche à 0 → −75 pts (−150 en finale).
+  - ✌️ *Double Vote ×2* : ton vote compte double dans le décompte **et** tes points de la manche sont doublés.
+  - 🛡️ *Bouclier de Noël* : « Intouchable » — si tu es le plus désigné (égalités incluses), +100 pts (+200 en finale).
+  - 🃏 *Coup de Poker* : dans la majorité (ou bonne personne pour un dossier) → points ×2 ; sinon −75 pts (−150 en finale).
+  - Jokers utilisables sur *Vote*, *Double Vote* et *Dossier* (pas sur la *Réponse libre*).
 - **Réactions** : 6 emojis sur chaque téléphone (1 envoi / 0,5 s), qui s'envolent sur la TV et disparaissent après 5 s.
 - **Trophées de fin** (calculés depuis l'historique de la partie) : Le Télépathe, L'Ennemi Public n°1,
   L'Ange de la Maison, Le Mouton Noir, Le Sniper Familial, Le Couple Fusionnel / Les Deux Étrangers
@@ -249,7 +260,7 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
   - **Fort** (cahier des charges) : 200 → 0 pts ;
   - **Aucun** : pas de bonus.
 - **Contre-génération** : +100 pour une bonne réponse sur une question d'une autre génération que la sienne.
-- **Tolérance d'année** (Cash, épreuve *annee*) : moitié des points de base, sans bonus vitesse.
+- **Tolérance d'année** (Cash, épreuve *annee*) : ±2 ans par défaut (réglable : aucune, ±1, ±2, ±3), moitié des points de base, sans bonus vitesse.
 - **Noël en famille** (tout ×2 en manche finale) :
 
 | Action | Normale | Finale |
@@ -257,8 +268,11 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
 | Vote dans la majorité (égalités incluses) | +100 | +200 |
 | Pronostic exact (`vote_double`) | +150 | +300 |
 | Vote reçu sur une réponse libre | +60 / vote | +120 / vote |
-| Bonus rapidité (si dans la majorité) | +10 à +30 | +20 à +60 |
-| Coup de Poker réussi / raté | ×2 / −75 | ×2 / −150 |
+| Dossier : bonne personne trouvée (`answerPlayerName`) | +150 | +300 |
+| Bonus rapidité (si dans la majorité ; désactivé par défaut) | +10 à +30 | +20 à +60 |
+| Double Vote ×2 | vote ×2 et points ×2 | vote ×2 et points ×2 |
+| Bouclier de Noël (si le plus désigné) | +100 | +200 |
+| Coup de Poker dans la majorité / hors majorité | ×2 / −75 | ×2 / −150 |
 | Abstention | 0 (badge Endormi) | 0 |
 
 ## Feuille de route

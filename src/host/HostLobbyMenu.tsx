@@ -185,7 +185,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
   const [, refresh] = useReducer((x: number) => x + 1, 0);
   const s = room.settings;
   const set = (patch: Partial<Settings>) => actions.updateSettings(patch);
-  const countOptions = [5, 10, 15, 20].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
+  const countOptions = [5, 10, 12, 16, 20].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
 
   const launch = () => setError(actions.startMode(mode, !keepScores));
 
@@ -298,7 +298,12 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           </>
         )}
         {mode === 'musique' && (
-          <Toggle label="Tolérance sur l'année (Cash)" value={s.allowYearTolerance} onChange={(v) => set({ allowYearTolerance: v })} />
+          <Choice
+            label="Tolérance sur l'année (Cash, moitié des points)"
+            value={s.allowYearTolerance ? s.yearToleranceValue ?? 2 : 0}
+            options={[{ value: 0, label: 'Aucune' }, { value: 1, label: '±1 an' }, { value: 2, label: '±2 ans' }, { value: 3, label: '±3 ans' }]}
+            onChange={(v) => set({ allowYearTolerance: v > 0, yearToleranceValue: v > 0 ? v : s.yearToleranceValue ?? 2 })}
+          />
         )}
         <Toggle label="Suspense total (classement caché)" value={s.hideLeaderboardBeforeFinal} onChange={(v) => set({ hideLeaderboardBeforeFinal: v })} />
         <Toggle label="Neige ❄" value={s.snow} onChange={(v) => set({ snow: v })} />

@@ -60,6 +60,15 @@ function setAt(tree: Tree, parts: string[], value: unknown): Tree {
   return copy;
 }
 
+/** Clé unique et chronologique, comme les clés push() de Firebase. */
+let lastKey = '';
+function pushKey(): string {
+  let k = `-${Date.now().toString(36).padStart(9, '0')}${Math.random().toString(36).slice(2, 10)}`;
+  while (k <= lastKey) k = `${lastKey}0`;
+  lastKey = k;
+  return k;
+}
+
 export function createLocalBackend(): Backend {
   const listeners = new Set<Listener>();
   const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null;
@@ -76,7 +85,7 @@ export function createLocalBackend(): Backend {
     }
   };
   channel?.addEventListener('message', notify);
-  window.addEventListener('storage', (e) => e.key === STORAGE_KEY && notify());
+  if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === STORAGE_KEY && notify());
 
   const write = (mutate: (t: Tree) => Tree) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(mutate(read())));
@@ -104,6 +113,7 @@ export function createLocalBackend(): Backend {
         return cur;
       }),
     remove: (path) => write((t) => setAt(t, split(path), null)),
+    push: (path, value) => write((t) => setAt(t, [...split(path), pushKey()], value)),
     subscribeServerOffset(cb) {
       queueMicrotask(() => cb(0));
       return () => {};

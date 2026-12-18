@@ -215,12 +215,11 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
 }
 
 /** free_text, étape 1 : écrire sa réponse. */
-function FreeTextWrite({ room, me, submit }: { room: RoomState; me: Player; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+function FreeTextWrite({ submit }: { submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
   const [text, setText] = useState('');
-  const [joker, setJoker] = useState<JokerId | null>(null);
   const [sent, setSent] = useState(false);
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!text.trim() || sent) return; setSent(true); submit({ freeText: text.trim(), jokerUsed: joker }); }}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!text.trim() || sent) return; setSent(true); submit({ freeText: text.trim() }); }}>
       <div>
         <textarea
           autoFocus
@@ -233,7 +232,7 @@ function FreeTextWrite({ room, me, submit }: { room: RoomState; me: Player; subm
         />
         <div className="text-right text-xs opacity-60">{text.length}/{FREE_TEXT_MAX}</div>
       </div>
-      <JokerPicker me={me} enabled={room.settings.jokersEnabled} value={joker} onChange={setJoker} />
+      <div className="text-center text-xs opacity-60">Pas de joker sur la réponse libre.</div>
       <button type="submit" className="btn-or min-h-[60px] text-2xl" disabled={sent || !text.trim()}>Valider</button>
     </form>
   );
@@ -275,7 +274,7 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
     const now = serverNow();
     if (now - last.current < REACTION_COOLDOWN_MS) return;
     last.current = now;
-    backend.set(`${roomPath(code)}/reactions/r_${now}_${playerId}`, { playerId, emoji, ts: now });
+    backend.push(`${roomPath(code)}/reactions`, { playerId, emoji, ts: now });
     setFlash(emoji);
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlash(null), 300);
@@ -449,7 +448,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           ) : q.kind === 'free_text' ? (
             voteStep
               ? <FreeTextVote key={`v${room.meta.questionStartedAt}`} room={room} playerId={playerId} code={code} />
-              : <FreeTextWrite key={room.meta.questionStartedAt} room={room} me={me} submit={submit} />
+              : <FreeTextWrite key={room.meta.questionStartedAt} submit={submit} />
           ) : (
             <VoteAnswer key={room.meta.questionStartedAt} room={room} me={me} playerId={playerId} submit={submit} />
           )}

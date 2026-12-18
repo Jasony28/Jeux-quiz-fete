@@ -39,8 +39,10 @@ export const VOTE_POINTS = {
   freeTextVote: 60,
   /** Coup de Poker raté. */
   pokerFail: 75,
-  /** Bouclier de Noël : consolation si la manche rapporte 0. */
-  shield: 50,
+  /** Bouclier de Noël : « Intouchable » si le joueur est le plus désigné. */
+  shield: 100,
+  /** Dossier : bonne personne désignée (champ answerPlayerName). */
+  dossierAnswer: 150,
 } as const;
 
 export const FREE_TEXT_MAX = 60;
@@ -49,9 +51,9 @@ export const REACTION_COOLDOWN_MS = 500;
 export const REACTION_TTL_MS = 5000;
 
 export const JOKERS = [
-  { id: "double", emoji: "✌️", label: "Double Vote ×2", desc: "Ton vote compte double" },
-  { id: "shield", emoji: "🛡️", label: "Bouclier de Noël", desc: "Si la manche te rapporte 0, tu gagnes quand même 50 pts" },
-  { id: "poker", emoji: "🃏", label: "Coup de Poker", desc: "Réussi : points ×2 — raté : −75 pts" },
+  { id: "double", emoji: "✌️", label: "Double Vote ×2", desc: "Ton vote compte double et tes points sont doublés" },
+  { id: "shield", emoji: "🛡️", label: "Bouclier de Noël", desc: "Intouchable : si tu es le plus désigné, tu gagnes 100 pts" },
+  { id: "poker", emoji: "🃏", label: "Coup de Poker", desc: "Dans la majorité : points ×2 — sinon : −75 pts" },
 ] as const;
 
 export const FAMILLE_KINDS = {
@@ -62,9 +64,9 @@ export const FAMILLE_KINDS = {
 } as const;
 
 export const GENERATIONS = [
-  { id: "gen_70_80", label: "Années 70–80", hint: "ex. né vers 1976" },
-  { id: "gen_80_90", label: "Années 80–90", hint: "ex. né vers 1981" },
-  { id: "gen_90_00", label: "Années 90–2000", hint: "ex. né vers 2000" },
+  { id: "gen_70_80", label: "Années 70–80 (et avant)", hint: "ex. né vers 1980 ou avant" },
+  { id: "gen_80_90", label: "Années 80–90", hint: "ex. né vers 1981–1989" },
+  { id: "gen_90_00", label: "Années 90–2000", hint: "ex. né vers 1990–2000" },
   { id: "gen_2000_plus", label: "Années 2000+", hint: "ex. né vers 2004" },
 ] as const;
 

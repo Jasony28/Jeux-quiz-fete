@@ -47,6 +47,8 @@ export interface QuizScoringInput {
   /** Arbitrage Hôte : true = accepter quand même, false = refuser. */
   overrides?: Record<string, boolean>;
   allowYearTolerance: boolean;
+  /** Tolérance par défaut sur l'année (± ans), si la question n'en précise pas. */
+  yearToleranceValue?: number;
   speedBonusMode?: SpeedBonusMode;
 }
 
@@ -61,12 +63,13 @@ export function isAutoCorrect(q: QuizQuestion, sub: Submission | undefined): boo
   return normalize(sub.answerValue) === normalize(q.answer);
 }
 
-function withinYearTolerance(q: QuizQuestion, sub: Submission): boolean {
-  if (q.musicType !== 'annee' || sub.difficulty !== 'cash' || !q.yearTolerance) return false;
+function withinYearTolerance(q: QuizQuestion, sub: Submission, fallback: number): boolean {
+  const tolerance = q.yearTolerance ?? fallback;
+  if (q.musicType !== 'annee' || sub.difficulty !== 'cash' || !tolerance) return false;
   const guess = parseInt(String(sub.answerValue).replace(/\D/g, ''), 10);
   const answer = parseInt(q.answer, 10);
   if (Number.isNaN(guess) || Number.isNaN(answer)) return false;
-  return Math.abs(guess - answer) <= q.yearTolerance;
+  return Math.abs(guess - answer) <= tolerance;
 }
 
 /**
@@ -75,7 +78,7 @@ function withinYearTolerance(q: QuizQuestion, sub: Submission): boolean {
  * bonus vitesse et contre-génération de toute la question.
  */
 export function computeQuizResults(input: QuizScoringInput): Record<string, PlayerResult> {
-  const { question: q, submissions, eligibleIds, players, overrides = {}, allowYearTolerance, mode, speedBonusMode = 'fort' } = input;
+  const { question: q, submissions, eligibleIds, players, overrides = {}, allowYearTolerance, mode, speedBonusMode = 'fort', yearToleranceValue = 2 } = input;
   const activeCount = eligibleIds.length;
   const results: Record<string, PlayerResult> = {};
 
@@ -96,7 +99,7 @@ export function computeQuizResults(input: QuizScoringInput): Record<string, Play
         r.exact = ov;
       } else {
         r.exact = r.autoCorrect;
-        r.tolerance = !r.exact && allowYearTolerance && withinYearTolerance(q, sub);
+        r.tolerance = !r.exact && allowYearTolerance && withinYearTolerance(q, sub, yearToleranceValue);
       }
       r.correct = r.exact || r.tolerance;
       const base = BASE_POINTS[sub.difficulty];
@@ -126,16 +129,23 @@ export function computeQuizResults(input: QuizScoringInput): Record<string, Play
 /* ------------------------------------------------------------------ */
 
 /**
- * Effet des jokers sur les points d'une manche (après calcul de base) :
- * - Coup de Poker : manche gagnante → points ×2 ; manche à 0 → −75 (×2 en finale).
- * - Bouclier de Noël : manche à 0 → +50 (×2 en finale).
- * - Double Vote : agit sur le décompte des votes (voir `voteWeight`).
+ * Effet des jokers sur les points d'une manche (cahier des charges) :
+ * - Double Vote : le vote compte ×2 (voir `voteWeight`) et les points de la manche sont doublés.
+ * - Bouclier de Noël : « Intouchable » — +100 (×2 en finale) si le joueur est le plus désigné (égalités incluses).
+ * - Coup de Poker : manche gagnée (majorité, ou bonne personne pour un dossier) → points ×2 ; sinon −75 (×2 en finale).
+ * Utilisables sur vote_classic, vote_double et dossier (pas sur la réponse libre).
  */
-export function applyJoker(r: PlayerResult, joker: JokerId | null | undefined, multiplier: number) {
+export function applyJoker(
+  r: PlayerResult,
+  joker: JokerId | null | undefined,
+  multiplier: number,
+  ctx: { won: boolean; mostVoted: boolean },
+) {
   if (!joker || r.asleep) return;
   r.jokerUsed = joker;
-  if (joker === 'poker') r.jokerDelta = r.points > 0 ? r.points : -VOTE_POINTS.pokerFail * multiplier;
-  else if (joker === 'shield' && r.points <= 0) r.jokerDelta = VOTE_POINTS.shield * multiplier;
+  if (joker === 'double') r.jokerDelta = r.points > 0 ? r.points : 0;
+  else if (joker === 'poker') r.jokerDelta = ctx.won ? r.points : -VOTE_POINTS.pokerFail * multiplier;
+  else if (joker === 'shield') r.jokerDelta = ctx.mostVoted ? VOTE_POINTS.shield * multiplier : 0;
   r.points += r.jokerDelta;
 }
 
@@ -151,6 +161,8 @@ export interface VoteScoringInput {
   multiplier: number;
   speedBonusEnabled: boolean;
   jokersEnabled?: boolean;
+  /** Dossier : joueur qui est la vraie réponse (champ answerPlayerName). Sinon vote majoritaire. */
+  answerId?: string | null;
 }
 
 export function voteSpeedBonus(rankIndex: number, count: number): number {
@@ -159,13 +171,17 @@ export function voteSpeedBonus(rankIndex: number, count: number): number {
   return Math.round(v / 10) * 10;
 }
 
-/** vote_classic, dossier et vote_double (choix personnel + pronostic). */
+/**
+ * vote_classic, dossier et vote_double (choix personnel + pronostic).
+ * Dossier avec réponse connue : désigner la vraie personne rapporte +150 (au lieu du vote majoritaire).
+ */
 export function computeVoteResults(input: VoteScoringInput): {
   results: Record<string, PlayerResult>;
   voteCounts: Record<string, number>;
   majorityIds: string[];
 } {
   const { submissions, eligibleIds, targetIds, multiplier, speedBonusEnabled, jokersEnabled = false } = input;
+  const answerId = input.answerId && targetIds.includes(input.answerId) ? input.answerId : null;
   const voteCounts: Record<string, number> = {};
   for (const pid of eligibleIds) {
     const sub = submissions[pid];
@@ -194,9 +210,9 @@ export function computeVoteResults(input: VoteScoringInput): {
       r.guessId = sub.guessId;
       r.guessCorrect = majorityIds.includes(sub.guessId);
     }
-    r.correct = r.exact = r.autoCorrect = r.inMajority;
-    if (r.inMajority) {
-      r.base = VOTE_POINTS.majority * multiplier;
+    r.correct = r.exact = r.autoCorrect = answerId ? sub.targetId === answerId : r.inMajority;
+    if (r.correct) {
+      r.base = (answerId ? VOTE_POINTS.dossierAnswer : VOTE_POINTS.majority) * multiplier;
       majorityVoters.push({ id: pid, submittedAt: sub.submittedAt });
     }
     if (r.guessCorrect) r.base += VOTE_POINTS.guess * multiplier;
@@ -208,7 +224,7 @@ export function computeVoteResults(input: VoteScoringInput): {
   }
   for (const [pid, r] of Object.entries(results)) {
     r.points = r.base + r.speedBonus;
-    if (jokersEnabled) applyJoker(r, submissions[pid]?.jokerUsed, multiplier);
+    if (jokersEnabled) applyJoker(r, submissions[pid]?.jokerUsed, multiplier, { won: r.correct, mostVoted: majorityIds.includes(pid) });
   }
   return { results, voteCounts, majorityIds };
 }
@@ -221,21 +237,20 @@ export interface FreeTextScoringInput {
   /** id de réponse → auteur */
   authors: Record<string, string>;
   multiplier: number;
-  jokersEnabled?: boolean;
 }
 
-/** Réponse libre : +60 pts par vote reçu (+120 en finale), auto-vote ignoré. */
+/** Réponse libre : +60 pts par vote reçu (+120 en finale), auto-vote ignoré. Pas de joker sur cette manche. */
 export function computeFreeTextResults(input: FreeTextScoringInput): {
   results: Record<string, PlayerResult>;
   voteCounts: Record<string, number>;
   majorityIds: string[];
 } {
-  const { submissions, eligibleIds, votes, authors, multiplier, jokersEnabled = false } = input;
+  const { submissions, eligibleIds, votes, authors, multiplier } = input;
   const voteCounts: Record<string, number> = {};
   for (const [voter, aid] of Object.entries(votes)) {
     const author = authors[aid];
     if (!author || author === voter || !eligibleIds.includes(voter)) continue;
-    voteCounts[author] = (voteCounts[author] ?? 0) + voteWeight(submissions[voter], jokersEnabled);
+    voteCounts[author] = (voteCounts[author] ?? 0) + 1;
   }
   const max = Math.max(0, ...Object.values(voteCounts));
   const majorityIds = max > 0 ? Object.keys(voteCounts).filter((id) => voteCounts[id] === max) : [];
@@ -255,7 +270,6 @@ export function computeFreeTextResults(input: FreeTextScoringInput): {
     r.base = r.votesReceived * VOTE_POINTS.freeTextVote * multiplier;
     r.correct = r.exact = r.inMajority = majorityIds.includes(pid);
     r.points = r.base;
-    if (jokersEnabled) applyJoker(r, sub.jokerUsed, multiplier);
   }
   return { results, voteCounts, majorityIds };
 }

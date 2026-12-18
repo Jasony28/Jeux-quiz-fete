@@ -70,6 +70,8 @@ export interface FamilleQuestion {
   type: 'vote_classic' | 'vote_double' | 'free_text' | 'dossier';
   intensity: Intensity;
   prompt: string;
+  /** Dossier : prénom de la vraie personne (doit correspondre au pseudo d'un joueur). Bonne personne = +150. */
+  answerPlayerName?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,6 +135,8 @@ export interface Settings {
   intensities: Intensity[];
   lateJoinScoreMode: 'zero' | 'average';
   allowYearTolerance: boolean;
+  /** Tolérance sur l'année (± ans) au Quiz Musique, épreuve année (Cash). */
+  yearToleranceValue: number;
   finaleDoublePoints: boolean;
   hideLeaderboardBeforeFinal: boolean;
   voteSpeedBonus: boolean;
