@@ -26,7 +26,7 @@
         },
         "currentSubmissions": {
           "$pid": {
-            ".validate": "newData.hasChild('submittedAt') && root.child('rooms').child($room).child('players').child($pid).exists()",
+            ".validate": "newData.hasChild('submittedAt') && newData.parent().parent().child('players').child($pid).exists()",
             "answerValue": {
               ".validate": "newData.isString() && newData.val().length <= 60"
             },
@@ -46,12 +46,12 @@
         },
         "currentVotes": {
           "$pid": {
-            ".validate": "newData.isString() && root.child('rooms').child($room).child('players').child($pid).exists()"
+            ".validate": "newData.isString() && newData.parent().parent().child('players').child($pid).exists()"
           }
         },
         "bets": {
           "$pid": {
-            ".validate": "newData.hasChildren(['pct', 'at']) && newData.child('pct').isNumber() && newData.child('pct').val() >= 0 && newData.child('pct').val() <= 100 && newData.child('at').isNumber() && root.child('rooms').child($room).child('players').child($pid).exists()"
+            ".validate": "newData.hasChildren(['pct', 'at']) && newData.child('pct').isNumber() && newData.child('pct').val() >= 0 && newData.child('pct').val() <= 100 && newData.child('at').isNumber() && newData.parent().parent().child('players').child($pid).exists()"
           }
         },
         "reactions": {
