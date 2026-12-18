@@ -3,12 +3,14 @@ import { NARRATOR_LINES, type NarratorLineKey } from '../../config/narratorLines
 import type { PublicQuestion } from '../../types';
 import { soundManager } from '../../utils/soundManager';
 import { NARRATOR_AUDIO } from './audioManifest';
+import { PIPER_VOICE_URI, piperSupported, piperVoice, type PiperStatus } from './piperVoice';
 
 /**
  * Narrateur vocal façon présentateur télé — EXCLUSIVEMENT sur le PC Hôte.
  * Ce module n'est importé que par l'écran /host (jamais par /play).
  *
- * - Voix : Web Speech API (window.speechSynthesis), voix françaises du système.
+ * - Voix : voix naturelle intégrée (Piper, voir piperVoice.ts) par défaut,
+ *   sinon Web Speech API (window.speechSynthesis), voix françaises du système.
  * - Surcouche MP3 facultative déclarée dans audioManifest.ts.
  * - File d'attente simple (speak / stop / skip), erreurs silencieuses,
  *   délai de secours si l'événement de fin n'arrive jamais.
@@ -17,7 +19,7 @@ import { NARRATOR_AUDIO } from './audioManifest';
 
 export interface NarratorSettings {
   enabled: boolean;
-  /** Voix choisie (voiceURI) ; null = meilleure voix française détectée. */
+  /** Voix choisie (voiceURI) ; null = automatique (voix naturelle du jeu, sinon meilleure voix du système). */
   voiceURI: string | null;
   rate: number;
   /** Lire les questions à voix haute. */
@@ -39,6 +41,8 @@ export interface NarratorSnapshot {
   activeVoice: string | null;
   supported: boolean;
   speaking: boolean;
+  /** État de la voix naturelle intégrée (téléchargement unique). */
+  piper: { status: PiperStatus; progress: number };
 }
 
 export type Vars = Record<string, string | number>;
@@ -48,6 +52,8 @@ const STORAGE_KEY = 'gsn_narrator';
 export const MAX_READING_MS = 10000;
 /** Délai de secours minimal si la fin de lecture n'est jamais signalée. */
 const SAFETY_MIN_MS = 9000;
+/** Attente maximale de la voix naturelle quand elle est encore en chargement. */
+const PIPER_WAIT_MS = 8000;
 
 export const DEFAULT_NARRATOR_SETTINGS: NarratorSettings = {
   enabled: true,
@@ -150,7 +156,17 @@ class Narrator {
   private snapshot: NarratorSnapshot;
 
   constructor() {
-    this.snapshot = { settings: loadSettings(), voices: [], activeVoice: null, supported: !!this.synth, speaking: false };
+    this.snapshot = {
+      settings: loadSettings(),
+      voices: [],
+      activeVoice: null,
+      supported: !!this.synth || piperSupported(),
+      speaking: false,
+      piper: { status: piperVoice.status, progress: piperVoice.progress },
+    };
+    piperVoice.onChange(() =>
+      this.emit({ piper: { status: piperVoice.status, progress: piperVoice.progress }, activeVoice: this.activeVoiceUri() }),
+    );
     if (this.synth) {
       this.refreshVoices();
       this.synth.addEventListener?.('voiceschanged', () => this.refreshVoices());
@@ -180,8 +196,9 @@ class Narrator {
     } catch {
       /* réglage non mémorisé */
     }
-    this.emit({ settings, activeVoice: this.pickVoice(settings.voiceURI)?.voiceURI ?? null });
+    this.emit({ settings, activeVoice: this.activeVoiceUri() });
     if (!settings.enabled) this.stop();
+    else this.warmup();
   }
 
   /** Touche N : narrateur ON/OFF (indépendant de la touche M). */
@@ -200,13 +217,33 @@ class Narrator {
       .sort((a, b) => voiceScore(b) - voiceScore(a));
     this.emit({
       voices: fr.map((v) => ({ uri: v.voiceURI, name: v.name, lang: v.lang })),
-      activeVoice: this.pickVoice(this.settings.voiceURI)?.voiceURI ?? null,
+      activeVoice: this.activeVoiceUri(),
     });
+  }
+
+  /** La voix naturelle du jeu est-elle demandée (et utilisable) ? */
+  private wantsPiper(): boolean {
+    const uri = this.settings.voiceURI;
+    return (uri === null || uri === PIPER_VOICE_URI) && piperSupported() && piperVoice.status !== 'error';
+  }
+
+  private piperReady(): boolean {
+    return this.wantsPiper() && piperVoice.status === 'ready';
+  }
+
+  private activeVoiceUri(): string | null {
+    if (this.wantsPiper()) return PIPER_VOICE_URI;
+    return this.pickVoice(this.settings.voiceURI)?.voiceURI ?? null;
+  }
+
+  /** Prépare la voix naturelle en arrière-plan (téléchargement unique, puis cache du navigateur). */
+  warmup() {
+    if (this.settings.enabled && this.wantsPiper()) piperVoice.load().catch(() => {});
   }
 
   private pickVoice(uri: string | null): SpeechSynthesisVoice | null {
     if (uri) {
-      const chosen = this.allVoices.find((v) => v.voiceURI === uri);
+      const chosen = uri === PIPER_VOICE_URI ? undefined : this.allVoices.find((v) => v.voiceURI === uri);
       if (chosen) return chosen;
     }
     let best: SpeechSynthesisVoice | null = null;
@@ -219,7 +256,7 @@ class Narrator {
   /** Peut-on parler maintenant ? (activé, son non coupé, page déjà cliquée). */
   canSpeak(): boolean {
     if (!this.settings.enabled || soundManager.getSnapshot().muted) return false;
-    if (!this.synth && !Object.keys(NARRATOR_AUDIO).length) return false;
+    if (!this.synth && !piperSupported() && !Object.keys(NARRATOR_AUDIO).length) return false;
     const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
     return ua ? ua.hasBeenActive : true;
   }
@@ -248,6 +285,8 @@ class Narrator {
       const item = typeof it === 'string' ? { text: it } : it;
       const text = cleanSpeech(item.text);
       if (text || item.audio) this.queue.push({ ...item, text });
+      // Voix naturelle : on prépare l'audio pendant que la réplique précédente est lue.
+      if (text && !item.audio && this.piperReady()) piperVoice.synthesize(text, this.settings.rate).catch(() => {});
     }
     if (!this.busy) this.next(this.token);
   }
@@ -334,7 +373,56 @@ class Narrator {
         /* on retombe sur la voix */
       }
     }
-    this.speakText(item.text, vol, done);
+    if (item.text && this.wantsPiper() && piperVoice.status === 'loading') {
+      // Voix naturelle en cours de chargement (souvent 1-2 s depuis le cache) : on l'attend un peu.
+      this.clearSafety();
+      const waited = Promise.race([piperVoice.load(), new Promise((r) => setTimeout(r, PIPER_WAIT_MS))]);
+      waited
+        .catch(() => {})
+        .then(() => {
+          if (token !== this.token) return;
+          if (this.piperReady()) this.speakPiper(item.text, vol, done, token);
+          else {
+            this.safety = setTimeout(done, Math.max(SAFETY_MIN_MS, estimateSpeechMs(item.text, this.settings.rate) + 2500));
+            this.speakText(item.text, vol, done);
+          }
+        });
+      return;
+    }
+    if (this.piperReady() && item.text) this.speakPiper(item.text, vol, done, token);
+    else this.speakText(item.text, vol, done);
+  }
+
+  /** Lecture avec la voix naturelle intégrée ; repli sur la voix du système en cas d'échec. */
+  private speakPiper(text: string, volume: number, done: () => void, token: number) {
+    // La synthèse prend un peu de temps : le délai de secours ne démarre qu'une fois l'audio prêt.
+    this.clearSafety();
+    this.safety = setTimeout(done, 20000);
+    const rate = this.settings.rate;
+    piperVoice
+      .synthesize(text, rate)
+      .then((blob) => {
+        if (token !== this.token) return;
+        const url = URL.createObjectURL(blob);
+        const a = new Audio(url);
+        a.volume = volume;
+        const end = () => {
+          URL.revokeObjectURL(url);
+          done();
+        };
+        a.onended = end;
+        a.onerror = end;
+        this.audio = a;
+        this.clearSafety();
+        this.safety = setTimeout(end, Math.max(SAFETY_MIN_MS, estimateSpeechMs(text, rate) * 2 + 2500));
+        return a.play();
+      })
+      .catch((e) => {
+        if (token !== this.token) return;
+        console.warn('[narrateur] voix naturelle en échec, repli sur la voix du système', e);
+        this.audio = null;
+        this.speakText(text, volume, done);
+      });
   }
 
   private speakText(text: string, volume: number, done: () => void) {
@@ -364,11 +452,12 @@ class Narrator {
    */
   readingDelayMs(q: PublicQuestion): number {
     const s = this.settings;
-    if (!s.readQuestions || !s.waitForReading || !this.canSpeak() || !this.synth) return 0;
+    if (!s.readQuestions || !s.waitForReading || !this.canSpeak() || (!this.synth && !this.piperReady())) return 0;
     const text = questionText(q);
     if (!text) return 0;
     // + l'annonce « Question n » qui précède.
-    return Math.min(MAX_READING_MS, estimateSpeechMs(text, s.rate) + 1200);
+    // + le temps de synthèse de la voix naturelle.
+    return Math.min(MAX_READING_MS, estimateSpeechMs(text, s.rate) + (this.piperReady() ? 2000 : 1200));
   }
 }
 

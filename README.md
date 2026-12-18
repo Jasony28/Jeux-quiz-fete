@@ -92,8 +92,13 @@ en 8 s fait repasser la question en mode texte, sans bloquer la partie.
 Un présentateur lit les questions, annonce les manches, commente les résultats et appelle les joueurs par leur
 prénom (accueil des nouveaux joueurs, plus rapide félicité, chambrage contre-génération, leader, podium).
 
-- **Voix du navigateur** (Web Speech API) : la voix française la plus naturelle est présélectionnée
-  (Chrome / Edge sous Windows : « Microsoft Denise Online (Natural) » ou « Google français »).
+- **Voix naturelle intégrée** (par défaut) : synthèse neuronale Piper, voix française « Siwis », calculée
+  directement dans le navigateur du PC Hôte (WebAssembly + onnxruntime-web), sans compte ni clé. Le modèle
+  (≈ 60-70 Mo) est téléchargé une seule fois à l'ouverture de `/host` puis gardé dans le Cache Storage :
+  d'abord la version récente sur Hugging Face, sinon la copie locale `public/tts/` (crédits et licences :
+  `public/tts/LISEZMOI.md`). Code : `src/host/narrator/piperVoice.ts`.
+- **Repli automatique** sur la voix du navigateur (Web Speech API, voix ⭐ naturelles présélectionnées) si la
+  voix intégrée ne peut pas se charger ; on peut aussi choisir une voix du système dans le panneau.
 - **Panneau 🎙️ Narrateur** (bas de l'écran, mémorisé) : ON / OFF (touche `N`), choix de la voix, vitesse,
   *Tester la voix*, *Lire les questions*, *Attendre la fin de la lecture avant le chrono* (10 s max. ; le chrono
   reste plein sur la TV et les téléphones pendant la lecture).

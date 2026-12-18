@@ -35,7 +35,10 @@ export function useNarrator(room: RoomState | null | undefined) {
   useEffect(() => {
     if (paused || audioPlaying || sound.muted) narrator.stop();
   }, [paused, audioPlaying, sound.muted]);
-  useEffect(() => () => narrator.stop(), []);
+  useEffect(() => {
+    narrator.warmup(); // télécharge la voix naturelle dès l'ouverture de l'écran Hôte
+    return () => narrator.stop();
+  }, []);
 
   /* Clé unique de « moment » : chaque nouveau moment coupe la parole et parle une fois. */
   const momentKey = [phase, qIndex, startedAt, step, introTitle, wheelStart, revealId].join('|');

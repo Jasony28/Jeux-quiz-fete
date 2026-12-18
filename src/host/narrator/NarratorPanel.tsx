@@ -1,10 +1,12 @@
 import { isNaturalVoice, narrator, useNarratorState } from './narrator';
+import { PIPER_VOICE_NAME, PIPER_VOICE_URI, piperSupported } from './piperVoice';
 
 /** Panneau de réglage du narrateur (PC Hôte), mémorisé dans le localStorage. */
 export function NarratorPanel({ onClose }: { onClose: () => void }) {
-  const { settings: s, voices, activeVoice, supported } = useNarratorState();
+  const { settings: s, voices, activeVoice, supported, piper } = useNarratorState();
+  const usingPiper = activeVoice === PIPER_VOICE_URI;
   const set = narrator.setSettings.bind(narrator);
-  const current = voices.find((v) => v.uri === (s.voiceURI ?? activeVoice));
+  const current = usingPiper ? undefined : voices.find((v) => v.uri === (s.voiceURI ?? activeVoice));
   const hasNatural = voices.some((v) => isNaturalVoice(v.name));
   return (
     <div className="card absolute bottom-14 right-4 z-40 w-[26rem] p-5 text-base" style={{ background: "#123a2b" }} onKeyDown={(e) => e.stopPropagation()}>
@@ -25,17 +27,31 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
         </button>
       </label>
       <label className="mb-3 block">
-        <span className="mb-1 block text-sm opacity-80">Voix ({voices.length} voix française{voices.length > 1 ? 's' : ''})</span>
+        <span className="mb-1 block text-sm opacity-80">Voix</span>
         <select
           className="w-full rounded-xl bg-white/10 px-3 py-2 text-creme"
           value={s.voiceURI ?? ''}
           onChange={(e) => set({ voiceURI: e.target.value || null })}
         >
-          <option value="" className="text-black">Automatique (la plus naturelle{activeVoice && !s.voiceURI ? ` : ${voices.find((v) => v.uri === activeVoice)?.name ?? ''}` : ''})</option>
+          <option value="" className="text-black">Automatique (recommandé : voix naturelle du jeu)</option>
+          {piperSupported() && <option value={PIPER_VOICE_URI} className="text-black">⭐ {PIPER_VOICE_NAME}</option>}
           {voices.map((v) => (
             <option key={v.uri} value={v.uri} className="text-black">{isNaturalVoice(v.name) ? '⭐ ' : ''}{v.name} ({v.lang})</option>
           ))}
         </select>
+        {usingPiper && piper.status === 'loading' && (
+          <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">
+            ⏳ Téléchargement de la voix naturelle : {Math.round(piper.progress * 100)} % (une seule fois, ≈ 70 Mo). En attendant, la voix du système prend le relais.
+          </span>
+        )}
+        {usingPiper && piper.status === 'ready' && (
+          <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">
+            ✅ Voix naturelle prête. <span className="opacity-60">(Piper, voix Siwis : données CC-BY 4.0, University of Edinburgh)</span>
+          </span>
+        )}
+        {piper.status === 'error' && (s.voiceURI === null || s.voiceURI === PIPER_VOICE_URI) && (
+          <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">⚠️ La voix naturelle n'a pas pu se charger : voix du système utilisée.</span>
+        )}
         {supported && current && !isNaturalVoice(current.name) && (
           <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">
             {hasNatural

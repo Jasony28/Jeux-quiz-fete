@@ -100,8 +100,9 @@ Astuces :
 - Les règles Firebase ont changé en v2 (mises de la finale) : republiez-les avec `npm run deploy`
   (ou collez `database.rules.json` dans Realtime Database > Règles).
 - Cliquez sur **🎄 Démarrer la soirée** dans le lobby (son + narrateur), puis réglez le volume de la TV (les téléphones restent muets).
-- **Narrateur** : utilisez Chrome ou Edge sur le PC de la TV (voix les plus naturelles). Bouton **🎙️ Narrateur** en bas
-  de l'écran pour choisir la voix, la vitesse et cliquer sur *Tester la voix*.
+- **Narrateur** : une voix naturelle est intégrée au jeu, rien à installer. Ouvrez l'écran Hôte quelques minutes avant
+  la soirée (connexion internet) : la voix se télécharge une seule fois (≈ 1 min), ensuite elle démarre en 1-2 s.
+  Bouton **🎙️ Narrateur** en bas de l'écran : état du téléchargement, voix, vitesse, *Tester la voix*.
 - Si vous avez fait des parties de test, cliquez sur **↺ Réinitialiser l'historique des questions** dans le menu
   juste avant le réveillon : toutes les questions redeviennent « jamais jouées ».
 
