@@ -49,6 +49,11 @@
             ".validate": "newData.isString() && root.child('rooms').child($room).child('players').child($pid).exists()"
           }
         },
+        "bets": {
+          "$pid": {
+            ".validate": "newData.hasChildren(['pct', 'at']) && newData.child('pct').isNumber() && newData.child('pct').val() >= 0 && newData.child('pct').val() <= 100 && newData.child('at').isNumber() && root.child('rooms').child($room).child('players').child($pid).exists()"
+          }
+        },
         "reactions": {
           "$rid": {
             ".validate": "newData.hasChildren(['playerId', 'emoji', 'ts']) && newData.child('emoji').isString() && newData.child('emoji').val().length <= 8"

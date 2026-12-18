@@ -1,13 +1,17 @@
 import { FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
+import { wheelEvent } from '../utils/modifiers';
 import { eligibleActiveIds, sortedPlayers } from '../lib/room';
 import { useServerNow } from '../lib/hooks';
 import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
+import { summaryHtml } from '../utils/exportSummary';
 import { freeVoters } from './useHostEngine';
 import { Avatar, Confetti, TimerBar, formatPts } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
 const genLabel = (id?: string | null) => GENERATIONS.find((g) => g.id === id)?.label;
+/** Mode anonyme global, ou « Vote Anonyme » tiré par la roue pour cette question. */
+const isAnonymous = (room: RoomState) => room.settings.anonymousMode || room.currentQuestion?.modifier === 'anonymous';
 const DIFF_LABEL = { cash: '💰 Cash', carre: '🟦 Carré', duo: '✌️ Duo' } as const;
 
 /** Paroles avec le trou « _____ » bien visible. */
@@ -96,6 +100,12 @@ export function QuestionHeader({ room }: { room: RoomState }) {
       {q.category && <span className="rounded-full bg-or/20 px-4 py-1 text-or">{q.category}</span>}
       {mt && <span className="rounded-full bg-or/20 px-4 py-1 text-or">{mt.emoji} {mt.label}</span>}
       {q.generation && <span className="rounded-full bg-or/20 px-4 py-1 text-or">📼 {genLabel(q.generation)}</span>}
+      {q.allOrNothing && <span className="rounded-full bg-canneberge px-4 py-1 font-bold">💣 TOUT OU RIEN</span>}
+      {q.modifier && (
+        <span className="animate-pop rounded-full px-4 py-1 font-bold text-sapin" style={{ background: wheelEvent(q.modifier)?.color }} title={wheelEvent(q.modifier)?.desc}>
+          🎡 {wheelEvent(q.modifier)?.emoji} {wheelEvent(q.modifier)?.label}
+        </span>
+      )}
     </div>
   );
 }
@@ -140,7 +150,7 @@ function FreeAnswersGrid({ room, reveal = false }: { room: RoomState; reveal?: b
               </div>
             )}
             {reveal && res?.jokerUsed && <JokerBadge result={res} />}
-            {reveal && !room.settings.anonymousMode && voters.length > 0 && (
+            {reveal && !isAnonymous(room) && voters.length > 0 && (
               <div className="flex gap-1">{voters.map((v, j) => <Avatar key={j} player={v} size={26} />)}</div>
             )}
           </div>
@@ -203,7 +213,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
       </div>
       <TimerBar
         endsAt={room.meta.phaseEndsAt}
-        totalMs={room.settings.timerSeconds * 1000}
+        totalMs={(q.timerSeconds ?? room.settings.timerSeconds) * 1000}
         now={now}
         paused={room.meta.paused}
         remaining={room.meta.remainingMsOnPause}
@@ -247,8 +257,10 @@ function QuizRevealRow({ id, p, r, actions, compact }: { id: string; p: Player; 
       <div className={`${compact ? 'w-auto' : 'w-40'} text-right text-sm opacity-80`}>
         {r.rank != null && <span>⚡{compact ? '' : ` #${r.rank + 1}`} +{r.speedBonus}</span>}
         {r.contreGen > 0 && <span className="ml-1">🔀 +{r.contreGen}</span>}
+        {r.modifierDelta !== 0 && <span className="ml-1" title="Effet de la roue">🎡 {r.modifierDelta > 0 ? '+' : ''}{r.modifierDelta}</span>}
+        {r.betAmount > 0 && <span className={`ml-1 font-bold ${r.betDelta > 0 ? 'text-or' : 'text-canneberge'}`} title={`Mise : ${r.betAmount} pts`}>💣 {r.betDelta > 0 ? '+' : ''}{r.betDelta}</span>}
       </div>
-      <div className={`${compact ? 'w-24 text-xl' : 'w-28 text-2xl'} text-right font-black tabular-nums ${r.points ? 'text-or' : 'opacity-50'}`}>{formatPts(r.points)}</div>
+      <div className={`${compact ? 'min-w-24 text-xl' : 'min-w-28 text-2xl'} whitespace-nowrap text-right font-black tabular-nums ${r.points > 0 ? 'text-or' : r.points < 0 ? 'text-canneberge' : 'opacity-50'}`}>{formatPts(r.points)}</div>
       <div className={`flex ${compact ? 'w-16' : 'w-56'} justify-end gap-1`}>
         {canArbitrate && (!r.exact ? (
           <button className="btn-ghost px-2 py-1 text-xs" title="Accepter quand même" onClick={() => actions.setOverride(id, true)}>{compact ? '✓' : '✓ Accepter quand même'}</button>
@@ -313,7 +325,29 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
       ) : (
         <VoteReveal room={room} />
       )}
+      <ModifierBanner room={room} />
       <NextCountdown room={room} label="Question suivante" />
+    </div>
+  );
+}
+
+/** Effet de la roue / échange de Noël, expliqué sous la révélation. */
+function ModifierBanner({ room }: { room: RoomState }) {
+  const reveal = room.reveal;
+  const players = room.players ?? {};
+  const swap = reveal?.swap;
+  // L'effet lui-même reste affiché dans l'en-tête de la question.
+  if (!reveal || (!reveal.modifierNote && !swap && reveal.modifier !== 'swap')) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-3 text-xl">
+      {reveal.modifierNote && <span>{reveal.modifierNote}</span>}
+      {swap && players[swap.from] && players[swap.to] && (
+        <span className="animate-pop font-bold">
+          🔄 <span style={{ color: players[swap.from].color }}>{players[swap.from].name}</span> prend le total de{' '}
+          <span style={{ color: players[swap.to].color }}>{players[swap.to].name}</span> (et inversement) !
+        </span>
+      )}
+      {reveal.modifier === 'swap' && !swap && <span className="opacity-80">🔄 Pas d’échange cette fois (meilleur score déjà en tête ou personne n’a marqué).</span>}
     </div>
   );
 }
@@ -348,7 +382,7 @@ function VoteReveal({ room }: { room: RoomState }) {
                 className="animate-grow absolute inset-y-0 left-0 rounded-xl"
                 style={{ width: `${(c / max) * 100}%`, background: p.color, animationDelay: `${i * 120}ms` }}
               />
-              {!room.settings.anonymousMode && (
+              {!isAnonymous(room) && (
                 <div className="absolute inset-0 flex items-center gap-1 px-2">
                   {votersFor(tid).map((vid) => players[vid] && <Avatar key={vid} player={players[vid]} size={30} />)}
                 </div>
@@ -362,7 +396,7 @@ function VoteReveal({ room }: { room: RoomState }) {
               <div className="flex w-full flex-wrap gap-1.5 pl-[15.5rem]">
                 {commentsFor(tid).map(([vid, r]) => (
                   <span key={vid} className="rounded-2xl rounded-bl-none bg-creme px-3 py-1 text-sm font-semibold text-sapin">
-                    {!room.settings.anonymousMode && players[vid] && <b style={{ color: players[vid].color }}>{players[vid].name} : </b>}
+                    {!isAnonymous(room) && players[vid] && <b style={{ color: players[vid].color }}>{players[vid].name} : </b>}
                     {r.comment}
                   </span>
                 ))}
@@ -463,13 +497,13 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   const heights = ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
   const medals = ['🥈', '🥇', '🥉'];
   const exportSummary = async () => {
-    const text = summaryText(room);
+    // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(summaryText(room));
     } catch { /* presse-papier indisponible */ }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = `soiree-noel-${room.meta.activeMode}.txt`;
+    a.href = URL.createObjectURL(new Blob([summaryHtml(room)], { type: 'text/html' }));
+    a.download = `souvenirs-soiree-noel-${new Date().toISOString().slice(0, 10)}.html`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -506,7 +540,7 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
         <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
       )}
       <div className="flex justify-center gap-4">
-        <button className="btn-ghost px-6 py-3 text-lg" onClick={exportSummary}>📋 Exporter le résumé</button>
+        <button className="btn-ghost px-6 py-3 text-lg" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📸 Exporter le résumé</button>
         <button className="btn-or px-6 py-3 text-lg" onClick={() => actions.backToMenu(true)}>Menu — garder les scores cumulés</button>
         <button className="btn-rouge px-6 py-3 text-lg" onClick={() => actions.backToMenu(false)}>Menu — remettre à 0</button>
       </div>

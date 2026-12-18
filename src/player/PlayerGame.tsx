@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  BASE_POINTS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, MUSIC_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
+  BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, MUSIC_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
   VOTE_POINTS,
 } from '../config/gameConfig';
 import { backend } from '../lib/backend';
@@ -8,6 +8,7 @@ import { serverNow, useServerNow } from '../lib/hooks';
 import { eligibleActiveIds, roomPath, sortedPlayers } from '../lib/room';
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Avatar, PauseOverlay, formatPts } from '../components/ui';
+import { betAmount, wheelEvent } from '../utils/modifiers';
 
 const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string }[] = [
   { id: 'cash', label: 'Cash', desc: 'Sans aide, réponse libre', emoji: '💰' },
@@ -38,7 +39,9 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
   const q = room.currentQuestion!;
   const key = `gsn_diff_${room.meta.questionStartedAt}`;
   // La difficulté choisie est verrouillée (même après rafraîchissement).
-  const [difficulty, setDifficultyState] = useState<Difficulty | null>(() => sessionStorage.getItem(key) as Difficulty | null);
+  const [chosen, setDifficultyState] = useState<Difficulty | null>(() => sessionStorage.getItem(key) as Difficulty | null);
+  // 🎡 Cash Obligatoire : pas de choix, tout le monde répond en Cash.
+  const difficulty: Difficulty | null = q.modifier === 'cash_only' ? 'cash' : chosen;
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
   const choose = (d: Difficulty) => {
@@ -72,7 +75,7 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
   if (difficulty === 'cash') {
     return (
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <div className="text-center text-sm opacity-80">💰 Cash — tape ta réponse</div>
+        <div className="text-center text-sm opacity-80">{q.modifier === 'cash_only' ? '🎡 Cash obligatoire' : '💰 Cash'} — tape ta réponse</div>
         <input
           autoFocus
           className="w-full rounded-2xl bg-creme px-4 py-4 text-2xl font-bold text-sapin outline-none ring-or focus:ring-4"
@@ -285,6 +288,69 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* v2 : Roue du Père Noël et mises de la finale                        */
+/* ------------------------------------------------------------------ */
+
+function PlayerWheel({ room }: { room: RoomState }) {
+  const now = useServerNow(250);
+  const w = room.meta.wheel;
+  if (!w) return <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
+  const ev = wheelEvent(w.segments[w.resultIndex]);
+  if (now < w.spinStartedAt + w.spinMs || !ev)
+    return <Center><div className="animate-spin text-8xl [animation-duration:1.2s]">🎡</div><div className="text-2xl font-bold text-or">La roue du Père Noël tourne…</div><div className="opacity-70">Regarde la TV 📺</div></Center>;
+  return (
+    <Center>
+      <div className="animate-pop text-8xl">{ev.emoji}</div>
+      <div className="font-display text-3xl font-bold" style={{ color: ev.color }}>{ev.label}</div>
+      <div className="text-lg">{ev.desc}</div>
+      <div className="opacity-70">Pour la question {w.target + 1}</div>
+    </Center>
+  );
+}
+
+function PlayerBet({ code, room, playerId, me }: { code: string; room: RoomState; playerId: string; me: Player }) {
+  const bet = room.bets?.[playerId];
+  const [pct, setPct] = useState(50);
+  const hidden = room.settings.hideLeaderboardBeforeFinal;
+  const amount = (p: number) => (hidden ? `${p} %` : `${betAmount(me.score, p)} pts`);
+  if (bet)
+    return (
+      <Center>
+        <div className="text-6xl">🔒</div>
+        <div className="text-2xl font-bold">Mise verrouillée : {bet.pct} %</div>
+        {!hidden && <div className="text-xl text-or">{betAmount(me.score, bet.pct)} pts en jeu</div>}
+        <div className="opacity-70">La dernière question arrive…</div>
+      </Center>
+    );
+  const send = () => {
+    navigator.vibrate?.(30);
+    backend.set(`${roomPath(code)}/bets/${playerId}`, { pct, at: serverNow() });
+  };
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <div className="flex items-center justify-between">
+        <span className="font-display text-2xl font-bold text-or">💣 Tout ou Rien</span>
+        <MiniTimer room={room} />
+      </div>
+      <div className="text-center opacity-90">
+        Combien de ton score mises-tu sur la dernière question ? Bonne réponse : tu gagnes ta mise. Mauvaise : tu la perds !
+      </div>
+      {me.score <= 0 && <div className="text-center text-sm text-or">Ton score est à 0 : ta mise ne rapporte rien… mais elle ne coûte rien non plus !</div>}
+      <div className="grid grid-cols-3 gap-2">
+        {BET_STEPS.map((p) => (
+          <button key={p} className={`min-h-[60px] rounded-2xl text-xl font-bold transition ${pct === p ? 'bg-or text-sapin' : 'bg-white/10'}`} onClick={() => setPct(p)}>
+            {p === 100 ? 'Tapis' : `${p} %`}
+          </button>
+        ))}
+      </div>
+      <input type="range" min={0} max={100} step={5} value={pct} onChange={(e) => setPct(Number(e.target.value))} className="accent-[#e6b85c]" aria-label="Pourcentage misé" />
+      <div className="text-center text-3xl font-black">{pct} % <span className="text-or">· {amount(pct)}</span></div>
+      <button className="btn-or min-h-[64px] text-2xl" onClick={send}>🔒 Valider ma mise</button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Écran de jeu mobile                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -323,6 +389,10 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         {phase === 'LOBBY' && <button className="btn-ghost mt-4 px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>}
       </Center>
     );
+  } else if (phase === 'WHEEL') {
+    body = <PlayerWheel room={room} />;
+  } else if (phase === 'FINALE_BET') {
+    body = <PlayerBet key={room.meta.questionIndex} code={code} room={room} playerId={playerId} me={me} />;
   } else if (phase === 'INTRO_ROUND') {
     body = <Center><div className="font-display text-4xl font-bold text-or">{room.meta.introTitle}</div><div className="text-lg opacity-80">{room.meta.introSubtitle}</div><div className="mt-4 opacity-70">Regarde la TV 📺</div></Center>;
   } else if (phase === 'QUESTION' && q) {
@@ -357,7 +427,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between text-sm opacity-80">
-            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}</span>
+            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
             <MiniTimer room={room} />
           </div>
           {q.audioUrl && <div className="text-center text-lg font-semibold text-or">🎧 Écoute l'extrait sur la TV !</div>}
@@ -407,6 +477,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
               )}
             </>
           )}
+          {myResult.modifierDelta !== 0 && <div className="text-lg">🎡 Roue : <b>{formatPts(myResult.modifierDelta)}</b></div>}
           {joker && (
             <div className="rounded-2xl bg-[#8f5cc2]/40 px-4 py-2">
               {joker.emoji} {joker.label} {myResult.jokerDelta !== 0 && <b>{formatPts(myResult.jokerDelta)}</b>}
@@ -424,12 +495,21 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           </div>
           {myResult.chambrage && <div className="text-lg">Sur une question de TA génération… 😏</div>}
           {!myResult.correct && room.reveal && <div className="opacity-80">La réponse était : <b>{room.reveal.answer}</b></div>}
+          {room.reveal?.swap && [room.reveal.swap.from, room.reveal.swap.to].includes(playerId) && (
+            <div className="rounded-2xl bg-or/30 px-4 py-2 font-bold">🔄 Échange de Noël : ton score a été échangé !</div>
+          )}
           <div className="text-4xl font-black text-or">{formatPts(myResult.points)}</div>
           <div className="text-sm opacity-80">
             {myResult.base > 0 && <>Base {myResult.base}</>}
             {myResult.speedBonus > 0 && <> · ⚡ vitesse +{myResult.speedBonus} (#{(myResult.rank ?? 0) + 1})</>}
             {myResult.contreGen > 0 && <> · 🔀 contre-génération +{myResult.contreGen}</>}
+            {myResult.modifierDelta !== 0 && <> · 🎡 roue {formatPts(myResult.modifierDelta)}</>}
           </div>
+          {myResult.betAmount > 0 && (
+            <div className={`rounded-2xl px-4 py-2 text-xl font-bold ${myResult.betDelta > 0 ? 'bg-or/30' : 'bg-canneberge/50'}`}>
+              💣 Mise {myResult.betDelta > 0 ? 'gagnée' : 'perdue'} : {formatPts(myResult.betDelta)}
+            </div>
+          )}
         </Center>
       );
     }

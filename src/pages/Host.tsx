@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
+import type { RoomState } from '../types';
 import { backend } from '../lib/backend';
 import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
 import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
 import { MODES } from '../config/gameConfig';
 import { PauseOverlay, Snow } from '../components/ui';
-import { useHostEngine } from '../host/useHostEngine';
+import { useHostEngine, wheelTarget } from '../host/useHostEngine';
+import { HostBet, HostWheel } from '../host/HostV2Screens';
+import {
+  BACKUP_EVERY_MS, clearBackup, loadBackup, restoredState, saveBackup, shouldOfferRestore, type HostBackup,
+} from '../lib/hostBackup';
 import { HostLobby, HostMenu } from '../host/HostLobbyMenu';
 import {
   HostFinal, HostIntro, HostLeaderboard, HostQuestion, HostReveal, HostSuspense,
@@ -74,18 +79,72 @@ export default function Host() {
     );
   }
   if (!code) return <div className="grid h-full place-items-center text-3xl">Création de la salle…</div>;
-  return <HostRoom code={code} onNewRoom={async () => {
-    const c = await createRoom(serverNow());
-    saveHostRoom(c);
-    setCode(c);
-  }} />;
+  return <HostRoom
+    code={code}
+    onNewRoom={async () => {
+      const c = await createRoom(serverNow());
+      saveHostRoom(c);
+      setCode(c);
+    }}
+    onSwitchRoom={(c) => {
+      saveHostRoom(c);
+      setCode(c);
+    }}
+  />;
 }
 
-function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) {
+/** Sauvegarde toutes les 5 s + bannière « Reprendre la partie en cours ». */
+function useHostBackup(code: string, room: RoomState | null | undefined) {
+  const [backup, setBackup] = useState<HostBackup | null>(() => loadBackup());
+  const roomRef = useLatestRoom(room);
+  const offer = shouldOfferRestore(backup, code, room);
+
+  const inGame = !!room && !['LOBBY', 'MODE_MENU'].includes(room.meta.phase);
+  // Une partie tourne dans cette salle : l'ancienne sauvegarde n'est plus proposée.
+  if (inGame && backup && offer) setBackup(null);
+
+  useEffect(() => {
+    // Tant que la bannière est proposée, on n'écrase pas la sauvegarde.
+    if (offer) return;
+    const id = setInterval(() => {
+      const r = roomRef.current;
+      if (!r) return;
+      // Retour au menu ou partie terminée : plus rien à reprendre.
+      if (['LOBBY', 'MODE_MENU', 'FINAL_AWARDS'].includes(r.meta.phase)) clearBackup();
+      else saveBackup(code, r, serverNow());
+    }, BACKUP_EVERY_MS);
+    return () => clearInterval(id);
+  }, [code, offer, roomRef]);
+
+  return {
+    offer: offer ? backup : null,
+    dismiss() {
+      clearBackup();
+      setBackup(null);
+    },
+    async restore(onSwitchRoom: (code: string) => void) {
+      if (!backup) return;
+      await backend.set(roomPath(backup.code), JSON.parse(JSON.stringify(restoredState(backup))));
+      setBackup(null);
+      if (backup.code !== code) onSwitchRoom(backup.code);
+    },
+  };
+}
+
+function useLatestRoom<T>(value: T) {
+  const [ref] = useState(() => ({ current: value }));
+  useEffect(() => {
+    ref.current = value;
+  });
+  return ref;
+}
+
+function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: () => void; onSwitchRoom: (code: string) => void }) {
   const room = useRoom(code);
   const actions = useHostEngine(code, room);
   const now = useServerNow(200);
   const sound = useSound();
+  const backup = useHostBackup(code, room);
   useHostSounds(room, now);
 
   // Déblocage automatique du son au premier clic / à la première touche.
@@ -104,6 +163,7 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
       } else if (k === 'p') actions.togglePause();
       else if (k === 'r') actions.revealNow();
       else if (k === 'm') soundManager.toggleMute();
+      else if (k === 'w') actions.spinWheel();
       else if (k === 'f') {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else document.documentElement.requestFullscreen().catch(() => {});
@@ -113,11 +173,17 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
     return () => window.removeEventListener('keydown', onKey);
   }, [actions]);
 
+  const restoreBanner = backup.offer && (
+    <RestoreBanner backup={backup.offer} now={now} onRestore={() => backup.restore(onSwitchRoom)} onDismiss={backup.dismiss} />
+  );
   if (room === undefined) return <div className="grid h-full place-items-center text-3xl">Connexion…</div>;
   if (room === null)
     return (
-      <div className="grid h-full place-items-center">
-        <button className="btn-or px-8 py-4 text-2xl" onClick={onNewRoom}>Créer une nouvelle salle</button>
+      <div className="flex h-full flex-col">
+        {restoreBanner}
+        <div className="grid flex-1 place-items-center">
+          <button className="btn-or px-8 py-4 text-2xl" onClick={onNewRoom}>Créer une nouvelle salle</button>
+        </div>
       </div>
     );
 
@@ -133,11 +199,14 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
           ⚠️ Firebase n’est pas configuré sur ce site : les téléphones ne pourront pas rejoindre la partie (mode démo, un seul navigateur).
         </div>
       )}
+      {restoreBanner}
       <Snow enabled={room.settings.snow} />
       <main className="relative z-10 min-h-0 flex-1">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
         {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
         {phase === 'INTRO_ROUND' && <HostIntro room={room} />}
+        {phase === 'WHEEL' && <HostWheel room={room} />}
+        {phase === 'FINALE_BET' && <HostBet room={room} now={now} />}
         {phase === 'QUESTION' && room.currentQuestion && <HostQuestion room={room} now={now} />}
         {phase === 'LOCKED_SUSPENSE' && <HostSuspense />}
         {phase === 'REVEAL' && <HostReveal room={room} actions={actions} />}
@@ -169,7 +238,12 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
               {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE') && (
                 <button className="btn-ghost px-3 py-1.5" onClick={actions.revealNow}>Révéler <span className="kbd">R</span></button>
               )}
-              {['INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE'].includes(phase) && (
+              {wheelTarget(room) !== null && (
+                <button className="btn-ghost px-3 py-1.5" onClick={actions.spinWheel} title={`Tirer un effet pour la question ${wheelTarget(room)! + 1}`}>
+                  🎡 Roue <span className="kbd">W</span>
+                </button>
+              )}
+              {['INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) && (
                 <button className="btn-or px-3 py-1.5" onClick={actions.next}>Suivant <span className="kbd bg-sapin/20">Espace</span></button>
               )}
               <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>
@@ -207,3 +281,19 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
 }
 
 const backendLabel = () => (backend.kind === 'firebase' ? 'Firebase' : 'Mode local (même navigateur)');
+
+function RestoreBanner({ backup, now, onRestore, onDismiss }: { backup: HostBackup; now: number; onRestore: () => void; onDismiss: () => void }) {
+  const m = backup.room.meta;
+  const mode = MODES.find((x) => x.id === m.activeMode);
+  const players = Object.keys(backup.room.players ?? {}).length;
+  const ago = Math.max(1, Math.round((now - backup.savedAt) / 60000));
+  return (
+    <div className="relative z-40 flex flex-wrap items-center justify-center gap-3 bg-or px-4 py-2 font-bold text-sapin">
+      <span>
+        💾 Partie interrompue (salle {backup.code}{mode ? ` · ${mode.emoji} ${mode.label}` : ''} · question {m.questionIndex + 1}/{m.totalQuestions} · {players} joueurs · il y a {ago} min)
+      </span>
+      <button className="rounded-full bg-sapin px-4 py-1 text-or" onClick={onRestore}>▶ Reprendre la partie en cours</button>
+      <button className="rounded-full px-3 py-1 underline" onClick={onDismiss}>Ignorer</button>
+    </div>
+  );
+}

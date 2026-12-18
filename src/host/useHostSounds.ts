@@ -38,6 +38,9 @@ export function useHostSounds(room: RoomState | null | undefined, now: number) {
       case 'FINAL_AWARDS':
         soundManager.play('fanfare');
         break;
+      case 'FINALE_BET':
+        soundManager.play('bet');
+        break;
     }
   }, [phase]);
 

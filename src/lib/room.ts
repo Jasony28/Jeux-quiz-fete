@@ -21,6 +21,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAdvanceSeconds: 15,
   questionCount: 0,
   perGenerationCount: 3,
+  wheelMode: 'manual',
+  allOrNothingFinale: true,
   snow: true,
 };
 

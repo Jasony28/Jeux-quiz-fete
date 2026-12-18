@@ -86,13 +86,18 @@ npm run deploy
 | `P` | Pause repas |
 | `R` | Révéler tout de suite |
 | `M` | Couper / remettre tout le son |
+| `W` | Lancer la Roue du Père Noël (effet pour la question suivante) |
 | `F` | Plein écran |
 
 Astuces :
 - Un téléphone qui se verrouille ou se recharge **retrouve sa place** tout seul.
 - Un retardataire peut scanner à tout moment : il joue dès la question suivante.
 - Testez la veille avec les boutons **+1 bot / +4 bots** du lobby.
-- Le PC hôte doit rester sur la page : un rafraîchissement reprend la même salle.
+- Le PC hôte doit rester sur la page : un rafraîchissement reprend la même salle. Si la partie a été perdue,
+  un bandeau **▶ Reprendre la partie en cours** la restaure en pause (touche **P** pour repartir).
+- À la fin, **📸 Exporter le résumé** télécharge une page souvenirs à imprimer ou à envoyer à la famille.
+- Les règles Firebase ont changé en v2 (mises de la finale) : republiez-les avec `npm run deploy`
+  (ou collez `database.rules.json` dans Realtime Database > Règles).
 - Cliquez sur **🔊 Activer le son** dans le lobby, puis réglez le volume de la TV (les téléphones restent muets).
 - Si vous avez fait des parties de test, cliquez sur **↺ Réinitialiser l'historique des questions** dans le menu
   juste avant le réveillon : toutes les questions redeviennent « jamais jouées ».

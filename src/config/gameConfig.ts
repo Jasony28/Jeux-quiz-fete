@@ -113,4 +113,27 @@ export const INTENSITIES = [
   { id: "dossiers", label: "Dossiers" },
 ] as const;
 
+/* ---- v2 : Roue du Père Noël & finale Tout ou Rien ---------------- */
+
+export const WHEEL_SPIN_MS = 5500;
+/** Affichage du résultat de la roue avant d'enchaîner (ms). */
+export const WHEEL_RESULT_MS = 4000;
+/** La roue automatique tourne avant les questions 1, 6, 11… */
+export const WHEEL_EVERY = 5;
+export const TURBO_SECONDS = 20;
+export const POISON_STAKE = 200;
+export const BET_SECONDS = 25;
+export const BET_STEPS = [0, 10, 25, 50, 75, 100] as const;
+
+export const WHEEL_EVENTS = [
+  { id: 'double', emoji: '🌟', label: 'Points ×2', short: '×2', color: '#e6b85c', modes: 'all', desc: 'Tous les points gagnés (base + bonus vitesse) sont doublés.' },
+  { id: 'turbo', emoji: '⚡', label: 'Chrono Turbo', short: 'Turbo', color: '#e07a3f', modes: 'all', desc: 'La question ne dure que 20 secondes !' },
+  { id: 'poison', emoji: '🎁', label: 'Cadeau empoisonné', short: 'Cadeau', color: '#8f5cc2', modes: 'quiz', desc: 'Le 1er du classement mise 200 pts sur sa réponse : +200 s’il a juste, −200 sinon.' },
+  { id: 'immunity', emoji: '🧝', label: 'Immunité du Lutin', short: 'Lutin', color: '#3ca374', modes: 'quiz', desc: 'Le dernier du classement marque ses points ×2 s’il répond juste.' },
+  { id: 'cash_only', emoji: '💰', label: 'Cash Obligatoire', short: 'Cash', color: '#d94e4e', modes: 'quiz', desc: 'Carré et Duo désactivés : tout le monde répond sans aide.' },
+  { id: 'anonymous', emoji: '🕶️', label: 'Vote Anonyme', short: 'Anonyme', color: '#2e86ab', modes: 'famille', desc: 'Personne ne voit qui a voté pour qui à la révélation.' },
+  { id: 'swap', emoji: '🔄', label: 'Échange de Noël', short: 'Échange', color: '#d96b9e', modes: 'quiz', desc: 'Le meilleur score de la question échange son total avec le joueur juste devant lui au classement.' },
+  { id: 'normal', emoji: '😮‍💨', label: 'Tour Normal', short: 'Normal', color: '#6c7fd8', modes: 'all', desc: 'Aucun effet spécial — soufflez un peu !' },
+] as const;
+
 export const BOT_NAMES = ["Tonton Bot", "Mamie Bot", "Robo-Lutin", "Bip Noël", "R2-Sapin", "Bot-Bûche", "Cyber-Renne", "Androïde", "Pixel", "Byte", "Kilo", "Méga"];

@@ -3,7 +3,7 @@ import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, SpeedBonusM
 import { fuzzyMatch, isNumericAnswer, normalize } from './fuzzyMatch';
 import { computeRanks, speedBonus } from './speedBonus';
 
-const emptyResult = (): PlayerResult => ({
+export const emptyResult = (): PlayerResult => ({
   points: 0,
   correct: false,
   exact: false,
@@ -28,6 +28,9 @@ const emptyResult = (): PlayerResult => ({
   jokerDelta: 0,
   votesReceived: 0,
   freeText: null,
+  modifierDelta: 0,
+  betAmount: 0,
+  betDelta: 0,
 });
 
 /* ------------------------------------------------------------------ */

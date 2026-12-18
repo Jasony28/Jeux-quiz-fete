@@ -1,11 +1,11 @@
 import { useReducer, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS,
+  GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS, WHEEL_EVERY,
 } from '../config/gameConfig';
 import { DATA } from '../data';
 import { sortedPlayers } from '../lib/room';
-import type { GameMode, Player, RoomState, Settings, SpeedBonusMode } from '../types';
+import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode } from '../types';
 import { Avatar } from '../components/ui';
 import { countUsed, resetHistory } from '../utils/questionHistory';
 import { soundManager, useSound } from '../utils/soundManager';
@@ -245,6 +245,19 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           options={[{ value: 'zero', label: 'Démarre à 0 pt' }, { value: 'average', label: 'Moyenne actuelle' }]}
           onChange={(v) => set({ lateJoinScoreMode: v })}
         />
+        <Choice
+          label="🎡 Roue du Père Noël"
+          value={s.wheelMode ?? 'manual'}
+          options={[
+            { value: 'off' as WheelMode, label: 'Off' },
+            { value: 'manual' as WheelMode, label: 'Manuelle (W)' },
+            { value: 'auto' as WheelMode, label: `Auto / ${WHEEL_EVERY} Q` },
+          ]}
+          onChange={(v) => set({ wheelMode: v })}
+        />
+        {mode !== 'famille' && (
+          <Toggle label="💣 Finale Tout ou Rien (mises)" value={s.allOrNothingFinale ?? true} onChange={(v) => set({ allOrNothingFinale: v })} />
+        )}
         {mode === 'famille' && (
           <>
             <div className="rounded-xl bg-white/5 px-3 py-2">

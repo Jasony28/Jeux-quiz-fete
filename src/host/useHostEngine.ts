@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
-  MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS,
+  AVATARS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
+  WHEEL_SPIN_MS,
 } from '../config/gameConfig';
 import { DATA, getFamilleQuestion, getQuizQuestion } from '../data';
 import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
@@ -11,12 +12,13 @@ import {
   averageScore, eligibleActiveIds, playersOf, roomPath,
 } from '../lib/room';
 import type {
-  Difficulty, GameMode, HistoryEntry, JokerId, Player, PlayerResult, PublicQuestion, RevealData, RoomState, Settings,
-  Submission,
+  Difficulty, GameMode, HistoryEntry, JokerId, Player, PrepState, PublicQuestion, RevealData, RoomState,
+  Settings, Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
-import { applyScores, computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
-import { shuffle } from '../utils/shuffle';
+import { computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
+import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
+import { hashSeed, shuffle } from '../utils/shuffle';
 
 /** Firebase refuse `undefined` : on le retire récursivement. */
 function clean<T>(value: T): T {
@@ -31,6 +33,23 @@ function autoAdvanceAt(r: RoomState): number | null {
 
 const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
 
+/** Quiz : la dernière question est-elle une finale « Tout ou Rien » ? */
+export function isAllOrNothing(r: RoomState, index: number): boolean {
+  return r.meta.activeMode !== 'famille' && !!r.meta.activeMode && r.settings.allOrNothingFinale
+    && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+}
+
+/** Question visée par la roue lancée maintenant par l'hôte (null = impossible). */
+export function wheelTarget(r: RoomState): number | null {
+  if (r.settings.wheelMode === 'off' || !wheelEventsFor(r.meta.activeMode).length) return null;
+  const { phase, questionIndex, totalQuestions } = r.meta;
+  const target = phase === 'INTRO_ROUND' ? questionIndex : phase === 'REVEAL' || phase === 'LEADERBOARD' ? questionIndex + 1 : null;
+  if (target === null || target >= totalQuestions || isAllOrNothing(r, target)) return null;
+  return target;
+}
+
+const freshPrep = (index: number): PrepState => ({ index, wheel: false, intro: false, bet: false });
+
 /* ------------------------------------------------------------------ */
 /* Bots de test                                                        */
 /* ------------------------------------------------------------------ */
@@ -38,7 +57,7 @@ const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.lengt
 function botQuizAnswer(q: PublicQuestion): Submission {
   const full = getQuizQuestion(q.id)!;
   const roll = Math.random();
-  const difficulty: Difficulty = roll < 0.3 ? 'cash' : roll < 0.7 ? 'carre' : 'duo';
+  const difficulty: Difficulty = q.modifier === 'cash_only' ? 'cash' : roll < 0.3 ? 'cash' : roll < 0.7 ? 'carre' : 'duo';
   const pCorrect = { cash: 0.5, carre: 0.65, duo: 0.85 }[difficulty];
   const correct = Math.random() < pCorrect;
   let answerValue: string;
@@ -125,6 +144,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const now = serverNow();
       const eligible: Record<string, true> = {};
       for (const [pid, p] of playersOf(r)) if (p.active) eligible[pid] = true;
+      const pending = r.meta.pendingModifier;
+      const modifier = pending && pending.questionIndex === index && pending.id !== 'normal' ? pending.id : null;
+      const timer = modifier === 'turbo' ? Math.min(TURBO_SECONDS, r.settings.timerSeconds) : r.settings.timerSeconds;
 
       let question: PublicQuestion;
       if (mode === 'famille') {
@@ -149,16 +171,26 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           clipEndSec: q.clipEndSec ?? null,
           // Graine différente à chaque partie : l'ordre des propositions change d'une partie à l'autre.
           ...buildOptions(q, `${code}:${r.meta.roundIndex}:${now}`),
+          allOrNothing: isAllOrNothing(r, index),
         };
+        // Cash Obligatoire : aucune proposition n'est envoyée aux téléphones.
+        if (modifier === 'cash_only') {
+          question.carreOptions = [];
+          question.duoOptions = [];
+        }
       }
+      question.modifier = modifier;
+      question.timerSeconds = timer !== r.settings.timerSeconds ? timer : null;
       update({
         'meta/phase': 'QUESTION',
         'meta/questionIndex': index,
         'meta/questionStartedAt': now,
-        'meta/phaseEndsAt': now + r.settings.timerSeconds * 1000,
+        'meta/phaseEndsAt': now + timer * 1000,
         'meta/paused': false,
         'meta/remainingMsOnPause': null,
         'meta/audioPlaying': !!question.audioUrl,
+        'meta/prep': null,
+        'meta/wheel': null,
         'meta/step': question.kind === 'free_text' ? 'write' : null,
         currentQuestion: question,
         currentSubmissions: null,
@@ -194,14 +226,27 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const now = serverNow();
     update({
       'meta/step': 'vote',
-      'meta/phaseEndsAt': now + r.settings.timerSeconds * 1000,
+      'meta/phaseEndsAt': now + (r.currentQuestion.timerSeconds ?? r.settings.timerSeconds) * 1000,
       'currentQuestion/freeAnswers': answers,
       freeAuthors: authors,
       currentVotes: null,
     });
   }, [roomRef, update, lockQuestion]);
 
-  const computeResults = (r: RoomState, overrides: Record<string, boolean>) => {
+  /** Résultats + effet de la roue + mises de la finale (fonction pure, rejouée après arbitrage). */
+  const computeResults = (r: RoomState, overrides: Record<string, boolean>, scoresBefore: Record<string, number>) => {
+    const q = r.currentQuestion!;
+    const base = computeBaseResults(r, overrides) as ReturnType<typeof computeBaseResults> & {
+      voteCounts?: Record<string, number>; majorityIds?: string[];
+    };
+    const names = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.name]));
+    const { note } = applyModifier(q.modifier, q.kind, base.results, scoresBefore, names);
+    if (q.allOrNothing && q.kind === 'quiz') applyBets(base.results, r.bets ?? {}, scoresBefore);
+    const { scores, swap } = finalScores(scoresBefore, base.results, q.modifier);
+    return { ...base, modifierNote: note, scores, swap };
+  };
+
+  const computeBaseResults = (r: RoomState, overrides: Record<string, boolean>) => {
     const q = r.currentQuestion!;
     const eligibleIds = eligibleActiveIds(r);
     const submissions = r.currentSubmissions ?? {};
@@ -239,9 +284,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     };
   };
 
-  const scorePatch = (scoresBefore: Record<string, number>, results: Record<string, PlayerResult>, r: RoomState) => {
+  const scorePatch = (next: Record<string, number>, r: RoomState) => {
     const patch: Record<string, unknown> = {};
-    const next = applyScores(scoresBefore, results);
     for (const [pid, score] of Object.entries(next)) if (r.players?.[pid]) patch[`players/${pid}/score`] = score;
     return patch;
   };
@@ -255,12 +299,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     if (r.meta.phase !== 'LOCKED_SUSPENSE' || r.reveal?.questionId === q.id) return;
     const overrides = r.hostOverrides ?? {};
     const scoresBefore = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
-    const { results, multiplier, voteCounts, majorityIds } = computeResults(r, overrides) as ReturnType<typeof computeResults> & {
-      voteCounts?: Record<string, number>; majorityIds?: string[];
-    };
+    const { results, multiplier, voteCounts, majorityIds, modifierNote, scores, swap } = computeResults(r, overrides, scoresBefore);
     const answer = q.kind === 'quiz' ? getQuizQuestion(q.id)!.answer : '';
     const reveal: RevealData = {
       questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier,
+      modifier: q.modifier ?? null, modifierNote, swap,
       freeVotes: q.kind === 'free_text' ? r.currentVotes ?? {} : undefined,
       freeAuthors: q.kind === 'free_text' ? r.freeAuthors ?? {} : undefined,
     };
@@ -276,6 +319,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       guesses: q.kind === 'vote_double' ? Object.fromEntries(entries.filter(([, res]) => res.guessId).map(([id, res]) => [id, res.guessId!])) : undefined,
       majorityIds,
       comments: Object.fromEntries(entries.filter(([, res]) => res.comment).map(([id]) => [id, true as const])),
+      commentTexts: Object.fromEntries(entries.filter(([, res]) => res.comment).map(([id, res]) => [id, res.comment!])),
       responseMs: Object.fromEntries(
         entries.filter(([id]) => subs[id]?.submittedAt && r.meta.questionStartedAt)
           .map(([id]) => [id, Math.max(0, subs[id].submittedAt - r.meta.questionStartedAt!)]),
@@ -285,7 +329,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const jokerPatch: Record<string, unknown> = {};
     for (const [id, res] of entries) if (res.jokerUsed && r.players?.[id]) jokerPatch[`players/${id}/jokers/${res.jokerUsed}`] = false;
     update({
-      ...scorePatch(scoresBefore, results, r),
+      ...scorePatch(scores, r),
       ...jokerPatch,
       reveal,
       [`history/q${r.meta.questionIndex}`]: history,
@@ -303,11 +347,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const overrides = { ...(r.hostOverrides ?? {}) };
       if (value === null) delete overrides[pid];
       else overrides[pid] = value;
-      const { results } = computeResults(r, overrides);
+      const { results, scores, swap, modifierNote } = computeResults(r, overrides, r.reveal.scoresBefore);
       update({
-        ...scorePatch(r.reveal.scoresBefore, results, r),
+        ...scorePatch(scores, r),
         [`hostOverrides/${pid}`]: value,
         'reveal/results': results,
+        'reveal/swap': swap,
+        'reveal/modifierNote': modifierNote,
         ...(r.meta.phaseEndsAt ? { 'meta/phaseEndsAt': Math.max(r.meta.phaseEndsAt, autoAdvanceAt(r) ?? 0) } : {}),
         [`history/q${r.meta.questionIndex}/points`]: Object.fromEntries(
           Object.entries(results).map(([id, res]) => [id, res.points]),
@@ -318,8 +364,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   );
 
   const showIntro = useCallback(
-    (index: number, title: string, subtitle: string | null, ms: number) =>
+    (index: number, title: string, subtitle: string | null, ms: number, prep: PrepState) =>
       update({
+        'meta/prep': prep,
         'meta/phase': 'INTRO_ROUND',
         'meta/questionIndex': index,
         'meta/introTitle': title,
@@ -337,24 +384,88 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     [update],
   );
 
-  const goToQuestion = useCallback(
-    (index: number) => {
+  /** Roue du Père Noël : le résultat est tiré tout de suite, la TV anime la roue. */
+  const startWheel = useCallback(
+    (target: number, prep: PrepState) => {
+      const r = roomRef.current;
+      const segments = wheelEventsFor(r?.meta.activeMode);
+      if (!r || !segments.length) return;
+      const now = serverNow();
+      const resultIndex = Math.floor(Math.random() * segments.length);
+      update({
+        'meta/phase': 'WHEEL',
+        'meta/prep': { ...prep, wheel: false },
+        'meta/wheel': { segments, resultIndex, spinStartedAt: now, spinMs: WHEEL_SPIN_MS, target },
+        'meta/pendingModifier': { id: segments[resultIndex], questionIndex: target },
+        'meta/phaseEndsAt': now + WHEEL_SPIN_MS + WHEEL_RESULT_MS,
+        'meta/audioPlaying': false,
+        'meta/step': null,
+        currentQuestion: null,
+        currentSubmissions: null,
+        currentVotes: null,
+        freeAuthors: null,
+        hostOverrides: null,
+        reveal: null,
+      });
+    },
+    [roomRef, update],
+  );
+
+  /** Finale Tout ou Rien : les joueurs misent avant de voir la question. */
+  const startBet = useCallback(
+    (index: number, prep: PrepState) => {
+      const now = serverNow();
+      update({
+        'meta/phase': 'FINALE_BET',
+        'meta/questionIndex': index,
+        'meta/prep': prep,
+        'meta/phaseEndsAt': now + BET_SECONDS * 1000,
+        'meta/audioPlaying': false,
+        'meta/step': null,
+        bets: null,
+        currentQuestion: null,
+        currentSubmissions: null,
+        currentVotes: null,
+        freeAuthors: null,
+        hostOverrides: null,
+        reveal: null,
+      });
+    },
+    [update],
+  );
+
+  /**
+   * Enchaîne les étapes avant la question `index` : roue automatique, bannière
+   * (épreuve du Quiz Musique, finale ×2), mises Tout ou Rien, puis la question.
+   * `done` marque l'étape qui vient de se terminer.
+   */
+  const advanceTo = useCallback(
+    (index: number, done: Partial<Omit<PrepState, 'index'>> = {}) => {
       const r = roomRef.current;
       if (!r) return;
       if (index >= r.meta.totalQuestions) {
-        update({ 'meta/phase': 'FINAL_AWARDS', 'meta/phaseEndsAt': null });
+        update({ 'meta/phase': 'FINAL_AWARDS', 'meta/phaseEndsAt': null, 'meta/prep': null });
         return;
       }
-      const id = r.meta.playlist?.[index];
-      if (r.meta.activeMode === 'musique' && id) {
-        const mt = MUSIC_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
-        if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS);
+      const prep: PrepState = { ...(r.meta.prep?.index === index ? r.meta.prep : freshPrep(index)), ...done };
+      const finale = isAllOrNothing(r, index);
+      if (!prep.wheel && !finale && r.settings.wheelMode === 'auto' && index % WHEEL_EVERY === 0 && wheelEventsFor(r.meta.activeMode).length) {
+        return startWheel(index, prep);
       }
-      const isFinale = r.meta.activeMode === 'famille' && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
-      if (isFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS);
+      if (!prep.intro) {
+        const next = { ...prep, intro: false };
+        const id = r.meta.playlist?.[index];
+        if (r.meta.activeMode === 'musique' && id && !finale) {
+          const mt = MUSIC_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
+          if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS, next);
+        }
+        const famFinale = r.meta.activeMode === 'famille' && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+        if (famFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS, next);
+      }
+      if (!prep.bet && finale) return startBet(index, prep);
       startQuestion(index);
     },
-    [roomRef, startQuestion, showIntro, update],
+    [roomRef, startQuestion, showIntro, startWheel, startBet, update],
   );
 
   /* ---- Actions Hôte ---------------------------------------------- */
@@ -386,6 +497,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/paused': false,
           'meta/remainingMsOnPause': null,
           'meta/step': null,
+          'meta/prep': freshPrep(0),
+          'meta/wheel': null,
+          'meta/pendingModifier': null,
           currentQuestion: null,
           currentSubmissions: null,
           currentVotes: null,
@@ -393,6 +507,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           hostOverrides: null,
           reveal: null,
           history: null,
+          bets: null,
         };
         if (resetScores) for (const [pid] of playersOf(r)) patch[`players/${pid}/score`] = 0;
         update(patch);
@@ -407,7 +522,14 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           case 'LOBBY':
             return update({ 'meta/phase': 'MODE_MENU' });
           case 'INTRO_ROUND':
-            return once(`intro-${questionIndex}-${r.meta.phaseEndsAt}`, () => startQuestion(questionIndex));
+            return once(`intro-${questionIndex}-${r.meta.phaseEndsAt}`, () => advanceTo(questionIndex, { intro: true }));
+          case 'WHEEL': {
+            const w = r.meta.wheel;
+            if (w) once(`wheel-${w.spinStartedAt}`, () => advanceTo(w.target, { wheel: true }));
+            return undefined;
+          }
+          case 'FINALE_BET':
+            return once(`bet-${r.meta.roundIndex}-${questionIndex}`, () => advanceTo(questionIndex, { bet: true }));
           case 'LOCKED_SUSPENSE':
             return once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
           case 'REVEAL': {
@@ -415,10 +537,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             if (last) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/phaseEndsAt': null });
             if (!r.settings.hideLeaderboardBeforeFinal && (questionIndex + 1) % LEADERBOARD_EVERY === 0)
               return update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': autoAdvanceAt(r) });
-            return goToQuestion(questionIndex + 1);
+            return advanceTo(questionIndex + 1);
           }
           case 'LEADERBOARD':
-            return goToQuestion(questionIndex + 1);
+            return advanceTo(questionIndex + 1);
           default:
             return undefined;
         }
@@ -451,6 +573,17 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       },
 
       setOverride,
+
+      /** Lance la Roue du Père Noël pour la prochaine question (bouton / touche W). */
+      spinWheel(): boolean {
+        const r = get();
+        const target = wheelTarget(r);
+        if (target === null) return false;
+        const prep = r.meta.prep?.index === target ? r.meta.prep : freshPrep(target);
+        // Depuis une bannière : elle est considérée comme vue.
+        startWheel(target, { ...prep, intro: prep.intro || r.meta.phase === 'INTRO_ROUND' });
+        return true;
+      },
 
       addBots(count: number) {
         const r = get();
@@ -495,12 +628,16 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/phaseEndsAt': null,
           'meta/audioPlaying': false,
           'meta/step': null,
+          'meta/prep': null,
+          'meta/wheel': null,
+          'meta/pendingModifier': null,
           currentQuestion: null,
           currentSubmissions: null,
           currentVotes: null,
           freeAuthors: null,
           hostOverrides: null,
           reveal: null,
+          bets: null,
         };
         if (!keepScores) for (const [pid] of playersOf(r)) patch[`players/${pid}/score`] = 0;
         update(patch);
@@ -523,7 +660,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         });
       },
     };
-  }, [roomRef, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
+  }, [roomRef, update, lockQuestion, startFreeVote, revealQuestion, advanceTo, startWheel, setOverride]);
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
@@ -540,7 +677,29 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const now = serverNow();
 
       if (m.phase === 'INTRO_ROUND' && m.phaseEndsAt && now >= m.phaseEndsAt) {
-        once(`intro-${m.questionIndex}-${m.phaseEndsAt}`, () => startQuestion(m.questionIndex));
+        once(`intro-${m.questionIndex}-${m.phaseEndsAt}`, () => advanceTo(m.questionIndex, { intro: true }));
+      }
+
+      // Roue : fin de l'animation + affichage du résultat → on enchaîne.
+      if (m.phase === 'WHEEL' && m.wheel && m.phaseEndsAt && now >= m.phaseEndsAt) {
+        const w = m.wheel;
+        once(`wheel-${w.spinStartedAt}`, () => advanceTo(w.target, { wheel: true }));
+      }
+
+      // Finale Tout ou Rien : mises des bots, puis question quand tout le monde a misé (ou fin du temps).
+      if (m.phase === 'FINALE_BET' && m.phaseEndsAt) {
+        const betKey = `${m.roundIndex}-${m.questionIndex}`;
+        const bets = r.bets ?? {};
+        const started = m.phaseEndsAt - BET_SECONDS * 1000;
+        for (const [pid, p] of playersOf(r)) {
+          if (!p.isBot || !p.active || bets[pid]) continue;
+          const delay = 1500 + (hashSeed(pid) % 6000);
+          if (now >= started + delay)
+            once(`botbet-${betKey}-${pid}`, () => backend.set(`${path}/bets/${pid}`, { pct: pick(BET_STEPS), at: now }));
+        }
+        const active = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
+        if ((active.length > 0 && active.every((id) => bets[id])) || now >= m.phaseEndsAt)
+          once(`bet-${betKey}`, () => advanceTo(m.questionIndex, { bet: true }));
       }
 
       if (m.phase === 'QUESTION' && r.currentQuestion && m.questionStartedAt) {
@@ -625,7 +784,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       for (const t of timers) clearTimeout(t);
       timers.clear();
     };
-  }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, actions]);
+  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, revealQuestion, actions]);
 
   return actions;
 }

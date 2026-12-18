@@ -9,7 +9,8 @@ import { useSyncExternalStore } from 'react';
  */
 
 export type Sfx =
-  | 'submit' | 'tick' | 'tickUrgent' | 'correct' | 'wrong' | 'chambrage' | 'reaction' | 'fanfare' | 'intro' | 'whoosh' | 'reveal';
+  | 'submit' | 'tick' | 'tickUrgent' | 'correct' | 'wrong' | 'chambrage' | 'reaction' | 'fanfare' | 'intro' | 'whoosh' | 'reveal'
+  | 'wheelTick' | 'wheelStop' | 'bet';
 
 export type AudioState = 'running' | 'suspended' | 'unavailable';
 
@@ -25,7 +26,7 @@ const VOLUME_KEY = 'gsn_volume';
 /** Délai minimal entre deux occurrences d'un même son (ms) : évite les rafales. */
 const MIN_GAP: Record<Sfx, number> = {
   submit: 90, tick: 500, tickUrgent: 500, correct: 400, wrong: 400, chambrage: 800, reaction: 140,
-  fanfare: 2000, intro: 1000, whoosh: 500, reveal: 400,
+  fanfare: 2000, intro: 1000, whoosh: 500, reveal: 400, wheelTick: 25, wheelStop: 800, bet: 1000,
 };
 /** Nombre maximal de sons simultanés (hors roulement de tambour). */
 const MAX_VOICES = 10;
@@ -291,6 +292,19 @@ class SoundManager {
       case 'chambrage': // « wah wah wah wahhh » contre-génération
         [392, 370, 349.2].forEach((f, i) => this.tone(ctx, out, { freq: f, at: i * 0.32, dur: 0.3, type: 'sawtooth', gain: 0.08, attack: 0.04 }));
         this.tone(ctx, out, { freq: 329.6, at: 0.96, dur: 0.9, type: 'sawtooth', gain: 0.08, attack: 0.04, vibrato: 7, to: 311 });
+        return 1.9;
+      case 'wheelTick': // cliquetis de la roue (languette sur un picot)
+        this.burst(ctx, out, { at: 0, dur: 0.025, gain: 0.3, filter: 'highpass', freq: 3000 });
+        this.tone(ctx, out, { freq: 1800, at: 0, dur: 0.02, type: 'square', gain: 0.03 });
+        return 0.04;
+      case 'wheelStop': // la roue s'arrête : « ding ding »
+        this.tone(ctx, out, { freq: 1568, at: 0, dur: 0.5, gain: 0.18 });
+        this.tone(ctx, out, { freq: 2093, at: 0.15, dur: 0.8, gain: 0.15 });
+        return 1;
+      case 'bet': // ambiance « tout ou rien » : grondement montant
+        this.tone(ctx, out, { freq: 55, at: 0, dur: 1.4, type: 'sawtooth', gain: 0.12, to: 110, attack: 0.3 });
+        this.burst(ctx, out, { at: 0, dur: 1.4, gain: 0.08, filter: 'lowpass', freq: 300, to: 1200 });
+        [C5, G5].forEach((f, i) => this.tone(ctx, out, { freq: f, at: 1.2 + i * 0.12, dur: 0.5, type: 'triangle', gain: 0.15 }));
         return 1.9;
       case 'reaction': // petit « pop » emoji
         this.tone(ctx, out, { freq: 500, at: 0, dur: 0.09, gain: 0.12, to: 1100 });

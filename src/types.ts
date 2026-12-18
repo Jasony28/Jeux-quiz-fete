@@ -6,6 +6,10 @@ export type Phase =
   | 'INTRO_ROUND'
   | 'QUESTION'
   | 'LOCKED_SUSPENSE'
+  /** v2 : Roue du Père Noël (avant une question). */
+  | 'WHEEL'
+  /** v2 : mises de la finale « Tout ou Rien » (avant la dernière question). */
+  | 'FINALE_BET'
   | 'REVEAL'
   | 'LEADERBOARD'
   | 'FINAL_AWARDS';
@@ -19,6 +23,9 @@ export type Difficulty = 'cash' | 'carre' | 'duo';
 export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier';
 export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text'>;
 export type JokerId = 'double' | 'shield' | 'poker';
+/** Événements de la Roue du Père Noël. */
+export type ModifierId = 'double' | 'turbo' | 'poison' | 'immunity' | 'cash_only' | 'anonymous' | 'swap' | 'normal';
+export type WheelMode = 'off' | 'manual' | 'auto';
 /** Étape interne de la phase QUESTION pour la réponse libre. */
 export type QuestionStep = 'write' | 'vote';
 
@@ -88,6 +95,34 @@ export interface Meta {
   introSubtitle?: string | null;
   /** free_text : écriture puis vote. */
   step?: QuestionStep | null;
+  /** Roue en cours (phase WHEEL). */
+  wheel?: WheelSpin | null;
+  /** Effet tiré par la roue, appliqué à la question `questionIndex`. */
+  pendingModifier?: { id: ModifierId; questionIndex: number } | null;
+  /** Étapes déjà franchies avant la question `index` (roue, bannière, mises). */
+  prep?: PrepState | null;
+}
+
+export interface WheelSpin {
+  segments: ModifierId[];
+  resultIndex: number;
+  spinStartedAt: number;
+  spinMs: number;
+  /** Question à laquelle l'effet s'applique. */
+  target: number;
+}
+
+export interface PrepState {
+  index: number;
+  wheel: boolean;
+  intro: boolean;
+  bet: boolean;
+}
+
+/** Mise de la finale « Tout ou Rien » (pourcentage du score). */
+export interface Bet {
+  pct: number;
+  at: number;
 }
 
 export interface Settings {
@@ -109,6 +144,10 @@ export interface Settings {
   questionCount: number;
   /** Questions par génération (Quiz Générations). 0 = partie complète. */
   perGenerationCount: number;
+  /** Roue du Père Noël : désactivée, lancée par l'hôte, ou automatique toutes les 5 questions. */
+  wheelMode: WheelMode;
+  /** Quiz : dernière question en « Tout ou Rien » (mise de 0 à 100 % du score). */
+  allOrNothingFinale: boolean;
   snow: boolean;
 }
 
@@ -144,6 +183,12 @@ export interface PublicQuestion {
   clipStartSec?: number | null;
   clipEndSec?: number | null;
   isFinale?: boolean;
+  /** Effet de la Roue du Père Noël actif sur cette question. */
+  modifier?: ModifierId | null;
+  /** Finale « Tout ou Rien » (quiz). */
+  allOrNothing?: boolean;
+  /** Durée du chrono de cette question (s), si différente du réglage (Chrono Turbo). */
+  timerSeconds?: number | null;
   /** free_text (étape vote) : réponses anonymisées, ordre mélangé. */
   freeAnswers?: { id: string; text: string }[];
   /** Joueurs concernés par cette question (snapshot au démarrage). */
@@ -194,6 +239,11 @@ export interface PlayerResult {
   /** Votes reçus (vote / réponse libre). */
   votesReceived: number;
   freeText: string | null;
+  /** Points ajoutés / retirés par l'effet de la roue. */
+  modifierDelta: number;
+  /** Finale Tout ou Rien : mise (pts) et gain / perte. */
+  betAmount: number;
+  betDelta: number;
 }
 
 export interface RevealData {
@@ -207,6 +257,11 @@ export interface RevealData {
   /** free_text : votant → id de réponse, et id de réponse → auteur. */
   freeVotes?: Record<string, string>;
   freeAuthors?: Record<string, string>;
+  /** Effet de la roue appliqué et son explication. */
+  modifier?: ModifierId | null;
+  modifierNote?: string | null;
+  /** Échange de Noël : joueurs dont les scores totaux ont été échangés. */
+  swap?: { from: string; to: string } | null;
 }
 
 export interface HistoryEntry {
@@ -219,6 +274,8 @@ export interface HistoryEntry {
   majorityIds?: string[];
   /** Joueurs ayant écrit une justification. */
   comments?: Record<string, true>;
+  /** Texte des justifications (pour l'export « Souvenirs »). */
+  commentTexts?: Record<string, string>;
   /** Temps de réponse (ms) depuis le début de la question. */
   responseMs?: Record<string, number>;
   votesReceived?: Record<string, number>;
@@ -243,4 +300,6 @@ export interface RoomState {
   currentVotes?: Record<string, string>;
   freeAuthors?: Record<string, string>;
   reactions?: Record<string, Reaction>;
+  /** Finale Tout ou Rien : mises des joueurs. */
+  bets?: Record<string, Bet>;
 }

@@ -59,6 +59,7 @@ base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel
 | `P` | Pause repas / reprise (le chrono est mis en pause) |
 | `R` | Clore la question et révéler maintenant |
 | `M` | Couper / remettre **tout** le son (effets + extraits), mémorisé d'une partie à l'autre |
+| `W` | Lancer la **Roue du Père Noël** pour la question suivante (bannière, révélation ou classement) |
 | `F` | Plein écran |
 
 Une question se clôt automatiquement dès que **tous les joueurs actifs ont répondu** ou à la fin du chrono
@@ -85,6 +86,39 @@ clic ou à la première touche). Le curseur en bas à droite règle le volume g�
 Extraits du Quiz Musique : boutons **▶ Relancer / ⏸ Pause** ; un extrait introuvable ou qui ne charge pas
 en 8 s fait repasser la question en mode texte, sans bloquer la partie.
 
+### v2.0 : Roue du Père Noël, finale Tout ou Rien, souvenirs, sauvegarde
+
+**🎡 Roue du Père Noël** (menu : *Off* / *Manuelle (W)* / *Auto toutes les 5 questions*). En manuel, l'hôte la lance
+avec **W** ou le bouton 🎡 du bandeau ; en auto, elle tourne avant les questions 1, 6, 11… L'effet tiré s'applique à
+la question suivante (affiché sur la TV et les téléphones). Elle n'est jamais lancée avant la finale Tout ou Rien.
+
+| Effet | Modes | Règle |
+| --- | --- | --- |
+| 🌟 Points ×2 | tous | Les gains de la question sont doublés (les pertes ne le sont pas) |
+| ⚡ Chrono Turbo | tous | 20 s pour répondre (ou le chrono normal s'il est plus court) |
+| 🎁 Cadeau empoisonné | quiz | Le(s) premier(s) au classement mise(nt) 200 pts : +200 si juste, −200 sinon (même sans réponse). Sans effet si tout le monde est à égalité |
+| 🧝 Immunité du Lutin | quiz | Le(s) dernier(s) au classement double(nt) ses points s'il(s) répond(ent) juste |
+| 💰 Cash obligatoire | quiz | Pas de Carré ni de Duo : tout le monde répond en Cash |
+| 🕶️ Vote anonyme | Noël en famille | Les votes et les justifications ne sont pas attribués sur la TV |
+| 🔄 Échange de Noël | quiz | Le meilleur score de la question (départage : le plus rapide) échange son **total** avec le joueur juste devant lui au classement. Rien s'il est déjà premier |
+| 😮‍💨 Tour normal | tous | Rien ne change |
+
+**💣 Finale Tout ou Rien** (quiz, activée par défaut, désactivable dans le menu). Avant la dernière question, chacun
+mise 0, 10, 25, 50, 75 ou 100 % (ou au curseur) de son score **sans voir la question** (25 s ; pas de mise = 0 %).
+La question rapporte ses points habituels, plus la mise si la réponse est juste, ou moins la mise si elle est fausse
+(ou sans réponse) : bonne réponse = mise doublée. La mise est calculée sur le score avant la question ; un score
+nul ou négatif ne met rien en jeu.
+
+**📸 Exporter le résumé** (écran final) : télécharge une page HTML autonome et imprimable (bouton *Imprimer / PDF*)
+avec le podium, le classement et les trophées de chacun, les statistiques des duos (points cumulés, votes identiques)
+et les 3 meilleures justifications (celles qui visaient la personne la plus désignée). Le texte court est aussi copié
+dans le presse-papier.
+
+**💾 Sauvegarde automatique** : pendant une partie, le PC hôte enregistre l'état de la salle toutes les 5 s
+(`localStorage`, clé `gsn_host_backup`). Si la partie a disparu au rechargement (navigateur fermé, nouvelle salle,
+base effacée…), un bandeau **▶ Reprendre la partie en cours** la restaure, **en pause** avec le temps restant :
+les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignorer* efface la sauvegarde.
+
 ## Arborescence
 
 ```
@@ -101,6 +135,7 @@ en 8 s fait repasser la question en mode texte, sans bloquer la partie.
     ├── lib/
     │   ├── backend/             # Firebase RTDB ou mode local (même interface)
     │   ├── room.ts              # création de salle, sessions, helpers joueurs
+    │   ├── hostBackup.ts        # sauvegarde auto de la partie (reprise après rechargement)
     │   └── hooks.ts             # useRoom, heure serveur, Wake Lock
     ├── utils/
     │   ├── speedBonus.ts        # bonus vitesse dynamique + rangs (égalités)
@@ -110,6 +145,8 @@ en 8 s fait repasser la question en mode texte, sans bloquer la partie.
     │   ├── playlist.ts          # construction des parties, options Carré/Duo mélangées
     │   ├── questionHistory.ts   # mémoire des questions déjà jouées (sans répétition)
     │   ├── soundManager.ts      # AudioContext unique : bruitages, volume, coupure
+    │   ├── modifiers.ts         # effets de la roue, mises Tout ou Rien, Échange de Noël
+    │   ├── exportSummary.ts     # page « souvenirs » imprimable
     │   └── shuffle.ts           # mélange Fisher–Yates (déterministe avec graine)
     ├── host/                    # écran TV : moteur (machine à états, bots), écrans, audio
     ├── player/                  # manette mobile : inscription, réponses
