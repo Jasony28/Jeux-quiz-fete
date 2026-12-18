@@ -8,13 +8,14 @@ import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
 import {
-  averageScore, eligibleActiveIds, playersOf, roomPath,
+  averageScore, eligibleActiveIds, isGone, playersOf, roomPath,
 } from '../lib/room';
 import type {
   Difficulty, GameMode, HistoryEntry, JokerId, Player, PlayerResult, PublicQuestion, RevealData, RoomState, Settings,
   Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
+import { markPlayed } from '../utils/questionHistory';
 import { applyScores, computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
 import { shuffle } from '../utils/shuffle';
 
@@ -93,6 +94,34 @@ export function freeVoters(room: RoomState): string[] {
 }
 
 /* ------------------------------------------------------------------ */
+/* Un seul écran Hôte pilote la partie                                 */
+/* ------------------------------------------------------------------ */
+
+/** Un écran Hôte qui ne s'est pas manifesté depuis ce délai perd la main. */
+export const HOST_LEASE_TTL_MS = 6000;
+const HOST_LEASE_REFRESH_MS = 2000;
+
+/** Identifiant de cet onglet (conservé en cas de rafraîchissement de la page). */
+export const hostTabId: string = (() => {
+  const KEY = 'gsn_host_tab';
+  try {
+    const existing = sessionStorage.getItem(KEY);
+    if (existing) return existing;
+    const id = `h_${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem(KEY, id);
+    return id;
+  } catch {
+    return `h_${Math.random().toString(36).slice(2, 10)}`;
+  }
+})();
+
+/** Cet onglet pilote-t-il la partie ? (pas d'autre écran Hôte actif récemment) */
+export function isHostLeader(room: RoomState | null | undefined, now: number): boolean {
+  const lease = room?.hostLease;
+  return !lease || lease.id === hostTabId || now - lease.at > HOST_LEASE_TTL_MS;
+}
+
+/* ------------------------------------------------------------------ */
 /* Moteur Hôte                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -101,7 +130,24 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   const done = useRef(new Set<string>());
   const bots = useRef<{ key: string | null; start: number; plan: Record<string, number> }>({ key: null, start: 0, plan: {} });
   const lastCleanup = useRef(0);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const path = roomPath(code);
+
+  /* Minuteries des bots annulées si l'écran Hôte est fermé / démonté. */
+  useEffect(() => {
+    const set = timers.current;
+    return () => {
+      for (const t of set) clearTimeout(t);
+      set.clear();
+    };
+  }, []);
+  const later = useCallback((fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      fn();
+    }, ms);
+    timers.current.add(t);
+  }, []);
 
   const update = useCallback((patch: Record<string, unknown>) => backend.update(path, clean(patch)), [path]);
 
@@ -121,7 +167,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const id = r.meta.playlist?.[index];
       const mode = r.meta.activeMode;
       if (!id || !mode) return;
+      // Garde-fou : la question est déjà lancée (double déclenchement Espace + horloge).
+      if (r.meta.phase === 'QUESTION' && r.meta.questionIndex === index && r.currentQuestion?.id === id) return;
       const now = serverNow();
+      // Historique « déjà jouée » (localStorage du PC Hôte) : pas de répétition d'une partie à l'autre.
+      markPlayed(mode, [id]);
       const eligible: Record<string, true> = {};
       for (const [pid, p] of playersOf(r)) if (p.active) eligible[pid] = true;
 
@@ -146,7 +196,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           audioUrl,
           clipStartSec: q.clipStartSec ?? null,
           clipEndSec: q.clipEndSec ?? null,
-          ...buildOptions(q, code),
+          ...buildOptions(q),
         };
       }
       update({
@@ -166,18 +216,19 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         reveal: null,
       });
     },
-    [code, roomRef, update],
+    [roomRef, update],
   );
 
   const lockQuestion = useCallback(() => {
+    if (roomRef.current?.meta.phase !== 'QUESTION') return;
     const now = serverNow();
     update({ 'meta/phase': 'LOCKED_SUSPENSE', 'meta/phaseEndsAt': now + SUSPENSE_MS, 'meta/audioPlaying': false });
-  }, [update]);
+  }, [roomRef, update]);
 
   /** free_text : fin de l'écriture, publication anonyme des réponses puis vote. */
   const startFreeVote = useCallback(() => {
     const r = roomRef.current;
-    if (!r?.currentQuestion) return;
+    if (!r?.currentQuestion || r.meta.phase !== 'QUESTION' || r.meta.step !== 'write') return;
     const subs = r.currentSubmissions ?? {};
     const writers = shuffle(eligibleActiveIds(r).filter((id) => subs[id]?.freeText));
     if (writers.length < 2) return lockQuestion();
@@ -246,6 +297,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const r = roomRef.current;
     if (!r?.currentQuestion) return;
     const q = r.currentQuestion;
+    // Idempotence : une seule révélation (donc un seul ajout de points) par question.
+    // Les scores sont de toute façon écrits en valeur absolue (scoresBefore + points).
+    if (r.meta.phase !== 'LOCKED_SUSPENSE' || r.reveal?.questionId === q.id) return;
     const overrides = r.hostOverrides ?? {};
     const scoresBefore = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
     const { results, multiplier, voteCounts, majorityIds } = computeResults(r, overrides) as ReturnType<typeof computeResults> & {
@@ -310,7 +364,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     [roomRef, update],
   );
 
-  const showIntro = (index: number, title: string, subtitle: string | null, ms: number) =>
+  const showIntro = useCallback((index: number, title: string, subtitle: string | null, ms: number) =>
     update({
       'meta/phase': 'INTRO_ROUND',
       'meta/questionIndex': index,
@@ -320,7 +374,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       currentQuestion: null,
       currentSubmissions: null,
       reveal: null,
-    });
+    }), [update]);
 
   const goToQuestion = useCallback(
     (index: number) => {
@@ -339,7 +393,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (isFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS);
       startQuestion(index);
     },
-    [roomRef, startQuestion, update],
+    [roomRef, startQuestion, showIntro, update],
   );
 
   /* ---- Actions Hôte ---------------------------------------------- */
@@ -470,7 +524,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         if (p) update({ [`players/${pid}/active`]: !p.active });
       },
 
-      removePlayer: (pid: string) => update({ [`players/${pid}`]: null, [`currentSubmissions/${pid}`]: null }),
+      removePlayer: (pid: string) =>
+        update({ [`players/${pid}`]: null, [`currentSubmissions/${pid}`]: null, [`currentVotes/${pid}`]: null, [`presence/${pid}`]: null }),
+
+      /** Reprend la main si un autre écran Hôte pilotait la partie. */
+      takeOver: () => update({ hostLease: { id: hostTabId, at: serverNow() } }),
 
       backToMenu(keepScores: boolean) {
         const r = get();
@@ -491,9 +549,12 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         update(patch);
       },
 
-      setAudioPlaying: (playing: boolean) => update({ 'meta/audioPlaying': playing }),
+      setAudioPlaying: (playing: boolean) => {
+        const r = roomRef.current;
+        if (r && !!r.meta.audioPlaying !== playing) update({ 'meta/audioPlaying': playing });
+      },
     };
-  }, [update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
+  }, [roomRef, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, goToQuestion, setOverride]);
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
@@ -505,9 +566,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   useEffect(() => {
     const tick = () => {
       const r = roomRef.current;
-      if (!r || r.meta.paused) return;
-      const m = r.meta;
+      if (!r) return;
       const now = serverNow();
+      // Deux onglets / PC Hôte ouverts : un seul fait avancer la partie (sinon bots et transitions en double).
+      if (!isHostLeader(r, now)) return;
+      if (r.hostLease?.id !== hostTabId || now - (r.hostLease?.at ?? 0) > HOST_LEASE_REFRESH_MS) {
+        update({ hostLease: { id: hostTabId, at: now } });
+      }
+      if (r.meta.paused) return;
+      const m = r.meta;
 
       if (m.phase === 'INTRO_ROUND' && m.phaseEndsAt && now >= m.phaseEndsAt) {
         once(`intro-${m.questionIndex}-${m.phaseEndsAt}`, () => startQuestion(m.questionIndex));
@@ -544,15 +611,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           });
         }
         const timeUp = !!m.phaseEndsAt && now >= m.phaseEndsAt;
+        // On n'attend pas un téléphone déconnecté depuis plus de 10 s (batterie vide, appli fermée…).
+        const allDone = (ids: string[], answers: Record<string, unknown>) =>
+          ids.length > 0 && ids.filter((id) => !isGone(r, id, now)).every((id) => answers[id]);
         if (step === 'write') {
-          const ids = eligibleActiveIds(r);
-          if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`vote-${m.questionStartedAt}`, startFreeVote);
+          if (allDone(eligibleActiveIds(r), subs) || timeUp) once(`vote-${m.questionStartedAt}`, startFreeVote);
         } else if (step === 'vote') {
-          const voters = freeVoters(r);
-          if ((voters.length > 0 && voters.every((id) => votes[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
+          if (allDone(freeVoters(r), votes) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
         } else {
-          const ids = eligibleActiveIds(r);
-          if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
+          if (allDone(eligibleActiveIds(r), subs) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
         }
       }
 
@@ -562,7 +629,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           if (!p.isBot) continue;
           once(`react-${m.questionStartedAt}-${pid}`, () => {
             if (Math.random() < 0.35)
-              setTimeout(() => backend.set(`${path}/reactions/r_${serverNow()}_${pid}`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() }), Math.random() * 3000);
+              later(() => backend.set(`${path}/reactions/r_${serverNow()}_${pid}`, { playerId: pid, emoji: pick(REACTION_EMOJIS), ts: serverNow() }), Math.random() * 3000);
           });
         }
       }
@@ -585,7 +652,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     };
     const id = setInterval(tick, 200);
     return () => clearInterval(id);
-  }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, actions]);
+  }, [roomRef, path, update, startQuestion, lockQuestion, startFreeVote, revealQuestion, actions, later]);
 
   return actions;
 }

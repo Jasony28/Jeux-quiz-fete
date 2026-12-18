@@ -58,12 +58,35 @@ base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel
 | `Espace` | Suivant (lobby → menu, révélation → question suivante…). Par défaut, le jeu enchaîne tout seul 15 s après la réponse (réglage « Après la réponse » : Auto 10/15/20 s ou Manuel) |
 | `P` | Pause repas / reprise (le chrono est mis en pause) |
 | `R` | Clore la question et révéler maintenant |
-| `M` | Couper / remettre le son des extraits |
+| `M` | Couper / remettre **tout** le son (bruitages + extraits), mémorisé sur le PC |
 | `F` | Plein écran |
 
 Une question se clôt automatiquement dès que **tous les joueurs actifs ont répondu** ou à la fin du chrono
 (30 / 45 / 60 / 90 s). Après la révélation d'un quiz, l'hôte peut cliquer **✓ Accepter quand même** /
 **✗ Refuser** sur les réponses Cash : les bonus vitesse et contre-génération de toute la question sont recalculés.
+
+**Son (PC hôte uniquement, rien ne sort des téléphones)** : les navigateurs bloquent le son tant qu'on n'a pas cliqué.
+Cliquez sur **🔈 Activer le son** dans la barre du bas (ou n'importe où sur la page : le son se débloque au premier clic).
+Bruitages synthétisés (Web Audio API, aucun fichier) : validation d'un joueur, tic-tac des 10 dernières secondes,
+roulement de tambour, bonne / mauvaise réponse, chambrage contre-génération, réactions emoji, fanfare du podium.
+Le curseur de la barre du bas règle le volume global (bruitages + extraits).
+
+**Fiabilité le jour J** :
+- Chaque téléphone signale sa présence. Un téléphone déconnecté apparaît avec 📵 sur la TV ; au bout de 10 s,
+  il n'est plus attendu pour clore la question (batterie vide, appli fermée…). Il revient tout seul en rouvrant la page.
+- Sur le téléphone, un bandeau « Connexion perdue… » s'affiche si le réseau décroche ; une réponse refusée par le
+  serveur peut être renvoyée.
+- Un seul écran Hôte pilote la partie : un 2ᵉ onglet `/host` (ou un 2ᵉ PC) passe en lecture seule, avec un bouton
+  « Prendre la main ici ». Un rafraîchissement du PC Hôte reprend la main immédiatement.
+
+**Ambiance** : musique de fond en clochettes (« Jingle Bells », domaine public) dans le lobby, le menu et pendant la
+pause repas (bouton 🎶 de la barre du bas). Confettis quand quelqu'un trouve, flèches ▲▼ de progression au classement,
+podium dévoilé marche par marche (3ᵉ, 2ᵉ, puis le vainqueur couronné sous les projecteurs avec fanfare).
+
+**Pas de répétition** : le PC hôte mémorise les questions déjà jouées (`localStorage`, clé `usedQuestionIds_{mode}`).
+Une question ne revient qu'une fois toutes les autres du paquet posées ; ensuite un nouveau cycle commence
+automatiquement, re-mélangé. Le bouton **↺ Réinitialiser l'historique des questions** du menu remet tout à zéro.
+Les propositions Carré / Duo sont re-mélangées à chaque question.
 
 ## Arborescence
 
@@ -88,7 +111,9 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
     │   ├── scoring.ts           # résultats quiz / vote, recalcul après arbitrage
     │   ├── musicOrder.ts        # alternance artiste → titre → paroles → année
     │   ├── playlist.ts          # construction des parties, options Carré/Duo mélangées
-    │   └── shuffle.ts           # mélange (déterministe avec graine)
+    │   ├── questionHistory.ts   # historique « déjà jouée » + tirage sans répétition
+    │   ├── soundManager.ts      # bruitages Web Audio, mute / volume, déblocage du son
+    │   └── shuffle.ts           # mélange Fisher–Yates (déterministe avec graine)
     ├── host/                    # écran TV : moteur (machine à états, bots), écrans, audio
     ├── player/                  # manette mobile : inscription, réponses
     ├── components/ui.tsx        # avatar, chrono, neige, confettis, pause
@@ -110,6 +135,7 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
   "duoWrongOption": "1991",             // mauvaise réponse pour le Duo
   "numeric": true,                      // facultatif : déduit si la réponse est un nombre
   "hint": "…",                          // indice affiché (facultatif)
+  "group": "like-a-prayer",             // facultatif : 2 questions du même groupe (même chanson…) jamais dans la même partie
 
   "generation": "gen_80_90",            // generations.json uniquement
 
@@ -186,4 +212,6 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
 
 ## Feuille de route
 
-- **Phase 3** : bruitages Web Audio API, import des vrais fichiers JSON complets, test grandeur nature Wi-Fi / 4G.
+- ~~Bruitages Web Audio API~~ (fait), ~~banque de questions enrichie~~ (fait : 66 cartes famille, 56 Générations,
+  53 Culture G, 51 Musique).
+- Test grandeur nature Wi-Fi / 4G.

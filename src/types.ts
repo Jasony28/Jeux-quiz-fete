@@ -42,6 +42,8 @@ export interface QuizQuestion {
   /** Réponse numérique : pas de tolérance Levenshtein. Déduit automatiquement si la réponse est un nombre. */
   numeric?: boolean;
   hint?: string;
+  /** Sujet commun (ex. même chanson) : deux questions du même groupe ne tombent jamais dans la même partie. */
+  group?: string;
   /* Quiz Générations */
   generation?: GenerationId;
   /* Quiz Musique */
@@ -224,6 +226,19 @@ export interface HistoryEntry {
   votesReceived?: Record<string, number>;
 }
 
+/** Présence d'un téléphone (rooms/{CODE}/presence/{playerId}). */
+export interface Presence {
+  online: boolean;
+  /** Heure serveur de la déconnexion. */
+  at?: number;
+}
+
+/** Écran Hôte qui pilote la partie (un seul à la fois, même si deux onglets / PC sont ouverts). */
+export interface HostLease {
+  id: string;
+  at: number;
+}
+
 export interface Reaction {
   playerId: string;
   emoji: string;
@@ -243,4 +258,6 @@ export interface RoomState {
   currentVotes?: Record<string, string>;
   freeAuthors?: Record<string, string>;
   reactions?: Record<string, Reaction>;
+  presence?: Record<string, Presence>;
+  hostLease?: HostLease | null;
 }
