@@ -9,6 +9,7 @@ import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode }
 import { Avatar } from '../components/ui';
 import { countUsed, resetHistory } from '../utils/questionHistory';
 import { soundManager, useSound } from '../utils/soundManager';
+import { narrateWelcome } from './narrator/useNarrator';
 import type { HostActions } from './useHostEngine';
 
 export const playUrl = () => `${location.host}${import.meta.env.BASE_URL}play`;
@@ -98,6 +99,14 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
   );
 }
 
+/** Premier clic de la soirée : débloque le son et lance l'accueil du narrateur. */
+function startEvening() {
+  narrateWelcome();
+  soundManager.unlock().then((state) => {
+    if (state === 'running') soundManager.play('intro');
+  });
+}
+
 /** Bandeau « Activer le son » (les navigateurs bloquent l'audio avant un premier clic). */
 function SoundCheck() {
   const sound = useSound();
@@ -109,6 +118,7 @@ function SoundCheck() {
       <div className="flex items-center gap-3 rounded-2xl bg-white/5 px-4 py-2 text-sm">
         <span>{sound.muted ? '🔇 Son coupé' : '🔊 Son activé'}</span>
         <button className="btn-ghost px-3 py-1" onClick={() => soundManager.play('correct')} disabled={sound.muted}>Tester</button>
+        <button className="btn-ghost px-3 py-1" onClick={narrateWelcome} disabled={sound.muted}>🎙️ Accueil</button>
         <span className="opacity-60">Touche <span className="kbd">M</span> pour couper / remettre</span>
       </div>
     );
@@ -116,12 +126,15 @@ function SoundCheck() {
   return (
     <button
       className="btn-or flex items-center justify-center gap-3 px-6 py-3 text-xl"
-      onClick={async () => {
-        if ((await soundManager.unlock()) === 'running') soundManager.play('intro');
+      // pointerdown : le déblocage automatique du son (premier clic) retire ce bouton
+      // avant l'événement click ; on agit donc dès l'appui (clic clavier : click).
+      onPointerDown={startEvening}
+      onClick={(e) => {
+        if (e.detail === 0) startEvening();
       }}
     >
-      🔊 Activer le son
-      <span className="text-sm font-normal">(effets sur la TV, extraits du Quiz Musique)</span>
+      🎄 Démarrer la soirée
+      <span className="text-sm font-normal">(active le son et le narrateur sur la TV)</span>
     </button>
   );
 }

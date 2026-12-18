@@ -18,6 +18,9 @@ import { HostAudio } from '../host/HostAudio';
 import { ReactionsOverlay } from '../host/Reactions';
 import { useHostSounds } from '../host/useHostSounds';
 import { soundManager, useSound } from '../utils/soundManager';
+import { narrator, useNarratorState } from '../host/narrator/narrator';
+import { useNarrator } from '../host/narrator/useNarrator';
+import { NarratorPanel } from '../host/narrator/NarratorPanel';
 
 let pendingRoom: Promise<string> | null = null;
 /** Une seule résolution même si l'effet est rejoué (React StrictMode). */
@@ -146,16 +149,20 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   const sound = useSound();
   const backup = useHostBackup(code, room);
   useHostSounds(room, now);
+  useNarrator(room);
+  const voice = useNarratorState();
+  const [narratorPanel, setNarratorPanel] = useState(false);
 
   // Déblocage automatique du son au premier clic / à la première touche.
   useEffect(() => soundManager.installAutoUnlock(), []);
 
-  // Raccourcis clavier : Espace, P, R, M, F.
+  // Raccourcis clavier : Espace, P, R, M, N, W, F. Le narrateur se tait sur Espace, R, P, M et N.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       const k = e.key.toLowerCase();
+      if (e.code === 'Space' || ['p', 'r', 'm', 'n'].includes(k)) narrator.stop();
       if (e.code === 'Space') {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
@@ -163,6 +170,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       } else if (k === 'p') actions.togglePause();
       else if (k === 'r') actions.revealNow();
       else if (k === 'm') soundManager.toggleMute();
+      else if (k === 'n') narrator.toggle();
       else if (k === 'w') actions.spinWheel();
       else if (k === 'f') {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -249,6 +257,13 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
               <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>
             </>
           )}
+          <button
+            className="btn-ghost px-3 py-1.5"
+            title="Réglages du narrateur (voix, vitesse, lecture des questions)"
+            onClick={() => setNarratorPanel((v) => !v)}
+          >
+            {voice.settings.enabled ? '🎙️' : '🤐'} Narrateur <span className="kbd">N</span>
+          </button>
           {sound.state === 'suspended' && (
             <button className="btn-or px-3 py-1.5" onClick={() => soundManager.unlock()}>🔊 Activer le son</button>
           )}
@@ -274,6 +289,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
           {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={onNewRoom}>Nouvelle salle</button>}
         </div>
       </footer>
+      {narratorPanel && <NarratorPanel onClose={() => setNarratorPanel(false)} />}
       {inGame && <ReactionsOverlay room={room} />}
       {room.meta.paused && <PauseOverlay big onResume={actions.togglePause} />}
     </div>

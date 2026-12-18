@@ -22,7 +22,11 @@ function Center({ children }: { children: React.ReactNode }) {
 
 function MiniTimer({ room }: { room: RoomState }) {
   const now = useServerNow(250);
-  const left = room.meta.paused ? room.meta.remainingMsOnPause ?? 0 : Math.max(0, (room.meta.phaseEndsAt ?? now) - now);
+  const raw = room.meta.paused ? room.meta.remainingMsOnPause ?? 0 : Math.max(0, (room.meta.phaseEndsAt ?? now) - now);
+  // Lecture de la question par le narrateur : le chrono reste plein en attendant.
+  const q = room.currentQuestion;
+  const total = room.meta.phase === 'QUESTION' && q ? (q.timerSeconds ?? room.settings.timerSeconds) * 1000 : Infinity;
+  const left = Math.min(total, raw);
   const secs = Math.ceil(left / 1000);
   return (
     <div className={`font-mono text-2xl font-black tabular-nums ${secs <= 5 ? 'text-canneberge' : secs <= 10 ? 'text-orange-400' : 'text-or'}`}>

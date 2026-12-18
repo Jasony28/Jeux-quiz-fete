@@ -22,7 +22,8 @@ export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player
 export function TimerBar({ endsAt, totalMs, now, paused, remaining }: {
   endsAt: number | null; totalMs: number; now: number; paused: boolean; remaining: number | null;
 }) {
-  const left = Math.max(0, paused ? remaining ?? 0 : (endsAt ?? now) - now);
+  // Pendant la lecture du narrateur, le chrono reste plein.
+  const left = Math.min(totalMs, Math.max(0, paused ? remaining ?? 0 : (endsAt ?? now) - now));
   const secs = Math.ceil(left / 1000);
   const pct = Math.min(100, (left / totalMs) * 100);
   const color = secs <= 5 ? 'bg-canneberge' : secs <= 10 ? 'bg-orange-400' : 'bg-or';

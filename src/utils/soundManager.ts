@@ -140,14 +140,16 @@ class SoundManager {
   installAutoUnlock() {
     if (this.autoUnlockInstalled || typeof window === 'undefined') return;
     this.autoUnlockInstalled = true;
-    const handler = () => {
+    // Décalé d'un tour : le bouton cliqué (ex. « Démarrer la soirée ») agit d'abord,
+    // avant que le déblocage ne le retire de l'écran. L'activation reste acquise.
+    const handler = () => setTimeout(() => {
       this.unlock().then((s) => {
         if (s !== 'suspended') {
           window.removeEventListener('pointerdown', handler, true);
           window.removeEventListener('keydown', handler, true);
         }
       });
-    };
+    }, 0);
     window.addEventListener('pointerdown', handler, true);
     window.addEventListener('keydown', handler, true);
   }

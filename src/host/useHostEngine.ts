@@ -19,6 +19,7 @@ import { buildOptions, buildPlaylist } from '../utils/playlist';
 import { computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
 import { hashSeed, shuffle } from '../utils/shuffle';
+import { narrator } from './narrator/narrator';
 
 /** Firebase refuse `undefined` : on le retire récursivement. */
 function clean<T>(value: T): T {
@@ -181,11 +182,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       }
       question.modifier = modifier;
       question.timerSeconds = timer !== r.settings.timerSeconds ? timer : null;
+      // Narrateur : le chrono démarre après la lecture de la question (10 s max.).
+      const readingMs = narrator.readingDelayMs(question);
       update({
         'meta/phase': 'QUESTION',
         'meta/questionIndex': index,
         'meta/questionStartedAt': now,
-        'meta/phaseEndsAt': now + timer * 1000,
+        'meta/phaseEndsAt': now + readingMs + timer * 1000,
         'meta/paused': false,
         'meta/remainingMsOnPause': null,
         'meta/audioPlaying': !!question.audioUrl,

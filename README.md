@@ -60,6 +60,7 @@ base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel
 | `R` | Clore la question et révéler maintenant |
 | `M` | Couper / remettre **tout** le son (effets + extraits), mémorisé d'une partie à l'autre |
 | `W` | Lancer la **Roue du Père Noël** pour la question suivante (bannière, révélation ou classement) |
+| `N` | **Narrateur** ON / OFF (indépendant de `M`) |
 | `F` | Plein écran |
 
 Une question se clôt automatiquement dès que **tous les joueurs actifs ont répondu** ou à la fin du chrono
@@ -85,6 +86,23 @@ tant qu'on n'a pas cliqué : bouton **🔊 Activer le son** dans le lobby (le so
 clic ou à la première touche). Le curseur en bas à droite règle le volume général (effets + extraits).
 Extraits du Quiz Musique : boutons **▶ Relancer / ⏸ Pause** ; un extrait introuvable ou qui ne charge pas
 en 8 s fait repasser la question en mode texte, sans bloquer la partie.
+
+### 🎙️ Narrateur vocal (PC Hôte uniquement)
+
+Un présentateur lit les questions, annonce les manches, commente les résultats et appelle les joueurs par leur
+prénom (accueil des nouveaux joueurs, plus rapide félicité, chambrage contre-génération, leader, podium).
+
+- **Voix du navigateur** (Web Speech API) : la voix française la plus naturelle est présélectionnée
+  (Chrome / Edge sous Windows : « Microsoft Denise Online (Natural) » ou « Google français »).
+- **Panneau 🎙️ Narrateur** (bas de l'écran, mémorisé) : ON / OFF (touche `N`), choix de la voix, vitesse,
+  *Tester la voix*, *Lire les questions*, *Attendre la fin de la lecture avant le chrono* (10 s max. ; le chrono
+  reste plein sur la TV et les téléphones pendant la lecture).
+- **Zéro cacophonie** : la voix se coupe à chaque changement de phase et sur `Espace`, `R`, `P`, `M`, `N` ; elle
+  ne parle jamais pendant un extrait du Quiz Musique ni quand le son est coupé.
+- Bouton **🎄 Démarrer la soirée** dans le lobby : débloque le son et lance l'accueil.
+- Répliques : `src/config/narratorLines.ts` (5 à 8 variantes par moment). Enregistrements MP3 facultatifs :
+  `public/audio/narrator/` + déclaration dans `src/host/narrator/audioManifest.ts`.
+- Le code du narrateur est chargé uniquement par `/host` : les téléphones (`/play`) ne le téléchargent jamais.
 
 ### v2.0 : Roue du Père Noël, finale Tout ou Rien, souvenirs, sauvegarde
 
@@ -245,4 +263,5 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
 
 ## Feuille de route
 
-- **Phase 3** : bruitages Web Audio API, import des vrais fichiers JSON complets, test grandeur nature Wi-Fi / 4G.
+- Fait : bruitages Web Audio API, narrateur vocal.
+- Reste : test grandeur nature Wi-Fi / 4G.

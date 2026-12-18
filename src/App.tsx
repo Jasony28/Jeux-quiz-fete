@@ -1,17 +1,24 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Home from './pages/Home';
-import Host from './pages/Host';
-import Play from './pages/Play';
+
+// Chargement séparé : l'écran TV (moteur, sons, narrateur) n'est jamais téléchargé par les téléphones.
+const Host = lazy(() => import('./pages/Host'));
+const Play = lazy(() => import('./pages/Play'));
+
+const Loading = () => <div className="grid h-full place-items-center text-3xl">Chargement…</div>;
 
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/host" element={<Host />} />
-        <Route path="/play" element={<Play />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/host" element={<Host />} />
+          <Route path="/play" element={<Play />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
