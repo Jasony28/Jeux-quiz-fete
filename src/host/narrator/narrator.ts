@@ -104,6 +104,11 @@ export function questionText(q: PublicQuestion): string {
 }
 
 /** Note la qualité d'une voix française (plus haut = plus naturelle). */
+/** Voix neuronale « naturelle » (Edge : « Online (Natural) », Safari : « Premium/Améliorée », Chrome : Google). */
+export function isNaturalVoice(name: string): boolean {
+  return /natural|neural|online|premium|enhanced|améliorée|siri|google/i.test(name);
+}
+
 export function voiceScore(v: { name: string; lang: string; localService?: boolean }): number {
   let s = 0;
   const lang = v.lang.toLowerCase().replace('_', '-');
@@ -113,7 +118,7 @@ export function voiceScore(v: { name: string; lang: string; localService?: boole
   if (/premium|enhanced|améliorée|siri/i.test(v.name)) s += 40;
   if (/google/i.test(v.name)) s += 30;
   if (/denise|henri|vivienne|remy|eloise|amélie|amelie|thomas|audrey|aurélie|marie/i.test(v.name)) s += 10;
-  if (/compact|espeak/i.test(v.name)) s -= 30;
+  if (/compact|espeak|desktop|hortense|julie|paul/i.test(v.name) && !isNaturalVoice(v.name)) s -= 30;
   return s;
 }
 

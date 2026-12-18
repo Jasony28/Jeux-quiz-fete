@@ -1,9 +1,11 @@
-import { narrator, useNarratorState } from './narrator';
+import { isNaturalVoice, narrator, useNarratorState } from './narrator';
 
 /** Panneau de réglage du narrateur (PC Hôte), mémorisé dans le localStorage. */
 export function NarratorPanel({ onClose }: { onClose: () => void }) {
   const { settings: s, voices, activeVoice, supported } = useNarratorState();
   const set = narrator.setSettings.bind(narrator);
+  const current = voices.find((v) => v.uri === (s.voiceURI ?? activeVoice));
+  const hasNatural = voices.some((v) => isNaturalVoice(v.name));
   return (
     <div className="card absolute bottom-14 right-4 z-40 w-[26rem] p-5 text-base" style={{ background: "#123a2b" }} onKeyDown={(e) => e.stopPropagation()}>
       <div className="mb-3 flex items-center justify-between">
@@ -31,9 +33,16 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
         >
           <option value="" className="text-black">Automatique (la plus naturelle{activeVoice && !s.voiceURI ? ` : ${voices.find((v) => v.uri === activeVoice)?.name ?? ''}` : ''})</option>
           {voices.map((v) => (
-            <option key={v.uri} value={v.uri} className="text-black">{v.name} ({v.lang})</option>
+            <option key={v.uri} value={v.uri} className="text-black">{isNaturalVoice(v.name) ? '⭐ ' : ''}{v.name} ({v.lang})</option>
           ))}
         </select>
+        {supported && current && !isNaturalVoice(current.name) && (
+          <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">
+            {hasNatural
+              ? '💡 Choisissez une voix ⭐ : elles sonnent beaucoup plus naturel.'
+              : '💡 Voix « robot » détectée. Pour une vraie voix de présentateur, ouvrez cette page dans Microsoft Edge (voix « Denise », « Vivienne » ou « Henri » Online Natural, gratuites).'}
+          </span>
+        )}
       </label>
       <label className="mb-3 block">
         <span className="mb-1 block text-sm opacity-80">Vitesse : {s.rate.toFixed(2).replace('.', ',')}</span>
