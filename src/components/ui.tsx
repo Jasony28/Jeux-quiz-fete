@@ -81,14 +81,14 @@ export function Snow({ enabled, count = 40 }: { enabled: boolean; count?: number
   );
 }
 
-export function Confetti({ count = 120 }: { count?: number }) {
+export function Confetti({ count = 120, delayMs = 0 }: { count?: number; delayMs?: number }) {
   const [pieces] = useState(() =>
       Array.from({ length: count }, (_, i) => ({
         key: i,
         left: Math.random() * 100,
         color: ['#e6b85c', '#d94e4e', '#3ca374', '#fdf7ea', '#2e86ab'][i % 5],
         duration: 3 + Math.random() * 4,
-        delay: Math.random() * 2.5,
+        delay: delayMs / 1000 + Math.random() * 2.5,
       })),
   );
   return (

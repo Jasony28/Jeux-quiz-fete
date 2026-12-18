@@ -50,6 +50,24 @@ export function useWakeLock() {
   }, []);
 }
 
+/** Connexion au serveur, avec un délai de grâce pour ne pas afficher d'alerte au chargement. */
+export function useConnected(graceMs = 2500): boolean {
+  const [connected, setConnected] = useState(true);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsub = backend.subscribeConnected((c) => {
+      clearTimeout(timer);
+      if (c) setConnected(true);
+      else timer = setTimeout(() => setConnected(false), graceMs);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
+  }, [graceMs]);
+  return connected;
+}
+
 export function useLatest<T>(value: T) {
   const ref = useRef(value);
   ref.current = value;

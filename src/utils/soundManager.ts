@@ -29,6 +29,8 @@ export interface SoundState {
   muted: boolean;
   /** Volume global 0 → 1. */
   volume: number;
+  /** Musique d'ambiance (lobby, menu, pause repas) activée. */
+  ambient: boolean;
 }
 
 /** Délai minimal (ms) entre deux occurrences d'un même son. */
@@ -47,6 +49,20 @@ const MIN_GAP: Record<SfxName, number> = {
 
 const MUTE_KEY = 'gsn_sound_muted';
 const VOLUME_KEY = 'gsn_sound_volume';
+const AMBIENT_KEY = 'gsn_sound_ambient';
+
+/* Musique d'ambiance : « Jingle Bells » (J. Pierpont, 1857, domaine public), en clochettes douces. */
+const BPM = 112;
+type Step = [semitonesFromA4: number | null, beats: number];
+const MELODY: Step[] = [
+  [7, 1], [7, 1], [7, 2], [7, 1], [7, 1], [7, 2], [7, 1], [10, 1], [3, 1.5], [5, 0.5], [7, 4],
+  [8, 1], [8, 1], [8, 1.5], [8, 0.5], [8, 1], [7, 1], [7, 1], [7, 0.5], [7, 0.5], [7, 1], [5, 1], [5, 1], [7, 1], [5, 2], [10, 2],
+  [7, 1], [7, 1], [7, 2], [7, 1], [7, 1], [7, 2], [7, 1], [10, 1], [3, 1.5], [5, 0.5], [7, 4],
+  [8, 1], [8, 1], [8, 1], [8, 1], [8, 1], [7, 1], [7, 1], [7, 0.5], [7, 0.5], [10, 1], [10, 1], [8, 1], [5, 1], [3, 4],
+  [null, 4],
+];
+/** Basse : une note par mesure (4 temps). */
+const BASS = [-21, -21, -16, -21, -16, -21, -19, -14, -21, -21, -16, -21, -16, -21, -14, -21, null];
 
 function readStorage(key: string): string | null {
   try {
@@ -82,6 +98,7 @@ class SoundManager {
       unlocked: false,
       muted: readStorage(MUTE_KEY) === '1',
       volume: Number.isFinite(v) && readStorage(VOLUME_KEY) !== null ? Math.min(1, Math.max(0, v)) : 0.8,
+      ambient: readStorage(AMBIENT_KEY) !== '0',
     };
   }
 
@@ -98,9 +115,13 @@ class SoundManager {
 
   private setState(patch: Partial<SoundState>) {
     const next = { ...this.state, ...patch };
-    if (next.unlocked === this.state.unlocked && next.muted === this.state.muted && next.volume === this.state.volume) return;
+    if (
+      next.unlocked === this.state.unlocked && next.muted === this.state.muted &&
+      next.volume === this.state.volume && next.ambient === this.state.ambient
+    ) return;
     this.state = next;
     this.applyOutput();
+    this.syncAmbient();
     for (const l of this.listeners) l();
   }
 
@@ -167,6 +188,74 @@ class SoundManager {
     const v = Math.min(1, Math.max(0, volume));
     writeStorage(VOLUME_KEY, String(v));
     this.setState({ volume: v });
+  }
+
+  /* ---- Musique d'ambiance --------------------------------------- */
+
+  private ambientWanted = false;
+  private ambientTimer: ReturnType<typeof setInterval> | null = null;
+  private ambientBus: GainNode | null = null;
+  private ambientCursor = { step: 0, at: 0, beat: 0 };
+
+  setAmbientEnabled(on: boolean) {
+    writeStorage(AMBIENT_KEY, on ? '1' : '0');
+    this.setState({ ambient: on });
+  }
+
+  /** L'écran courant souhaite une musique d'ambiance (lobby, menu, pause repas). */
+  setAmbientWanted(wanted: boolean) {
+    this.ambientWanted = wanted;
+    this.syncAmbient();
+  }
+
+  private syncAmbient() {
+    const play = this.ambientWanted && this.state.ambient && this.state.unlocked && !this.state.muted;
+    if (play && !this.ambientTimer) this.startAmbient();
+    if (!play && this.ambientTimer) this.stopAmbient();
+  }
+
+  private startAmbient() {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    bus.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 1.5);
+    bus.connect(this.master);
+    this.ambientBus = bus;
+    this.ambientCursor = { step: 0, at: ctx.currentTime + 0.2, beat: 0 };
+    const beat = 60 / BPM;
+    const schedule = () => {
+      // Planification avec 0,5 s d'avance (pas de décalage même si le minuteur est irrégulier).
+      const c = this.ambientCursor;
+      while (c.at < ctx.currentTime + 0.5) {
+        const [note, beats] = MELODY[c.step];
+        if (note !== null) bell(ctx, bus, c.at, NOTE(note), beats * beat);
+        if (c.beat % 4 === 0) {
+          const b = BASS[Math.floor(c.beat / 4) % BASS.length];
+          if (b !== null && b !== undefined) tone(ctx, bus, c.at, NOTE(b), 4 * beat * 0.9, { type: 'triangle', gain: 0.07, attack: 0.02 });
+        }
+        c.at += beats * beat;
+        c.beat += beats;
+        c.step = (c.step + 1) % MELODY.length;
+        if (c.step === 0) c.beat = 0;
+      }
+    };
+    schedule();
+    this.ambientTimer = setInterval(schedule, 150);
+  }
+
+  private stopAmbient() {
+    if (this.ambientTimer) clearInterval(this.ambientTimer);
+    this.ambientTimer = null;
+    const bus = this.ambientBus;
+    this.ambientBus = null;
+    if (bus && this.ctx) {
+      const t = this.ctx.currentTime;
+      bus.gain.cancelScheduledValues(t);
+      bus.gain.setValueAtTime(bus.gain.value, t);
+      bus.gain.linearRampToValueAtTime(0, t + 0.6);
+      setTimeout(() => bus.disconnect(), 800);
+    }
   }
 
   /** Lecteur <audio> soumis au mute et au volume global. Renvoie la fonction de désinscription. */
@@ -296,6 +385,13 @@ function noiseHit(sm: SoundManager, ctx: AudioContext, out: AudioNode, t: number
 }
 
 const NOTE = (semitonesFromA4: number) => 440 * 2 ** (semitonesFromA4 / 12);
+
+/** Clochette : fondamentale + partiel aigu qui s'éteint vite. */
+function bell(ctx: AudioContext, out: AudioNode, t: number, freq: number, dur: number) {
+  const d = Math.min(1.2, Math.max(0.35, dur));
+  tone(ctx, out, t, freq, d, { gain: 0.12 });
+  tone(ctx, out, t, freq * 2.76, d * 0.35, { gain: 0.035 });
+}
 const C5 = NOTE(3), E5 = NOTE(7), G5 = NOTE(10), C6 = NOTE(15), A5 = NOTE(12), F5 = NOTE(8);
 
 const SYNTHS: Record<SfxName, Synth> = {

@@ -93,6 +93,18 @@ export function firstFreeColor(room: RoomState | null, exceptId?: string): strin
 
 export const newPlayerId = () => `p_${Math.random().toString(36).slice(2, 8)}`;
 
+/** Un téléphone hors ligne depuis plus de ce délai n'est plus attendu pour clore la question. */
+export const OFFLINE_GRACE_MS = 10000;
+
+/** Téléphone déconnecté depuis plus de OFFLINE_GRACE_MS (bots et joueurs sans info : en ligne). */
+export function isGone(room: RoomState | null, pid: string, now: number): boolean {
+  const p = room?.presence?.[pid];
+  return !!p && p.online === false && typeof p.at === 'number' && now - p.at > OFFLINE_GRACE_MS;
+}
+
+/** Déconnecté (même brièvement). */
+export const isOffline = (room: RoomState | null, pid: string) => room?.presence?.[pid]?.online === false;
+
 /** Joueurs actifs concernés par la question courante (= activeCount). */
 export function eligibleActiveIds(room: RoomState | null): string[] {
   const eligible = room?.currentQuestion?.eligible ?? {};

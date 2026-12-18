@@ -8,7 +8,7 @@ import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
 import {
-  averageScore, eligibleActiveIds, playersOf, roomPath,
+  averageScore, eligibleActiveIds, isGone, playersOf, roomPath,
 } from '../lib/room';
 import type {
   Difficulty, GameMode, HistoryEntry, JokerId, Player, PlayerResult, PublicQuestion, RevealData, RoomState, Settings,
@@ -91,6 +91,34 @@ export function freeVoters(room: RoomState): string[] {
   const authors = room.freeAuthors ?? {};
   const answers = room.currentQuestion?.freeAnswers ?? [];
   return eligibleActiveIds(room).filter((id) => answers.some((a) => authors[a.id] !== id));
+}
+
+/* ------------------------------------------------------------------ */
+/* Un seul écran Hôte pilote la partie                                 */
+/* ------------------------------------------------------------------ */
+
+/** Un écran Hôte qui ne s'est pas manifesté depuis ce délai perd la main. */
+export const HOST_LEASE_TTL_MS = 6000;
+const HOST_LEASE_REFRESH_MS = 2000;
+
+/** Identifiant de cet onglet (conservé en cas de rafraîchissement de la page). */
+export const hostTabId: string = (() => {
+  const KEY = 'gsn_host_tab';
+  try {
+    const existing = sessionStorage.getItem(KEY);
+    if (existing) return existing;
+    const id = `h_${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem(KEY, id);
+    return id;
+  } catch {
+    return `h_${Math.random().toString(36).slice(2, 10)}`;
+  }
+})();
+
+/** Cet onglet pilote-t-il la partie ? (pas d'autre écran Hôte actif récemment) */
+export function isHostLeader(room: RoomState | null | undefined, now: number): boolean {
+  const lease = room?.hostLease;
+  return !lease || lease.id === hostTabId || now - lease.at > HOST_LEASE_TTL_MS;
 }
 
 /* ------------------------------------------------------------------ */
@@ -496,7 +524,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         if (p) update({ [`players/${pid}/active`]: !p.active });
       },
 
-      removePlayer: (pid: string) => update({ [`players/${pid}`]: null, [`currentSubmissions/${pid}`]: null }),
+      removePlayer: (pid: string) =>
+        update({ [`players/${pid}`]: null, [`currentSubmissions/${pid}`]: null, [`currentVotes/${pid}`]: null, [`presence/${pid}`]: null }),
+
+      /** Reprend la main si un autre écran Hôte pilotait la partie. */
+      takeOver: () => update({ hostLease: { id: hostTabId, at: serverNow() } }),
 
       backToMenu(keepScores: boolean) {
         const r = get();
@@ -534,9 +566,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   useEffect(() => {
     const tick = () => {
       const r = roomRef.current;
-      if (!r || r.meta.paused) return;
-      const m = r.meta;
+      if (!r) return;
       const now = serverNow();
+      // Deux onglets / PC Hôte ouverts : un seul fait avancer la partie (sinon bots et transitions en double).
+      if (!isHostLeader(r, now)) return;
+      if (r.hostLease?.id !== hostTabId || now - (r.hostLease?.at ?? 0) > HOST_LEASE_REFRESH_MS) {
+        update({ hostLease: { id: hostTabId, at: now } });
+      }
+      if (r.meta.paused) return;
+      const m = r.meta;
 
       if (m.phase === 'INTRO_ROUND' && m.phaseEndsAt && now >= m.phaseEndsAt) {
         once(`intro-${m.questionIndex}-${m.phaseEndsAt}`, () => startQuestion(m.questionIndex));
@@ -573,15 +611,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           });
         }
         const timeUp = !!m.phaseEndsAt && now >= m.phaseEndsAt;
+        // On n'attend pas un téléphone déconnecté depuis plus de 10 s (batterie vide, appli fermée…).
+        const allDone = (ids: string[], answers: Record<string, unknown>) =>
+          ids.length > 0 && ids.filter((id) => !isGone(r, id, now)).every((id) => answers[id]);
         if (step === 'write') {
-          const ids = eligibleActiveIds(r);
-          if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`vote-${m.questionStartedAt}`, startFreeVote);
+          if (allDone(eligibleActiveIds(r), subs) || timeUp) once(`vote-${m.questionStartedAt}`, startFreeVote);
         } else if (step === 'vote') {
-          const voters = freeVoters(r);
-          if ((voters.length > 0 && voters.every((id) => votes[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
+          if (allDone(freeVoters(r), votes) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
         } else {
-          const ids = eligibleActiveIds(r);
-          if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
+          if (allDone(eligibleActiveIds(r), subs) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
         }
       }
 

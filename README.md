@@ -71,6 +71,18 @@ Bruitages synthétisés (Web Audio API, aucun fichier) : validation d'un joueur,
 roulement de tambour, bonne / mauvaise réponse, chambrage contre-génération, réactions emoji, fanfare du podium.
 Le curseur de la barre du bas règle le volume global (bruitages + extraits).
 
+**Fiabilité le jour J** :
+- Chaque téléphone signale sa présence. Un téléphone déconnecté apparaît avec 📵 sur la TV ; au bout de 10 s,
+  il n'est plus attendu pour clore la question (batterie vide, appli fermée…). Il revient tout seul en rouvrant la page.
+- Sur le téléphone, un bandeau « Connexion perdue… » s'affiche si le réseau décroche ; une réponse refusée par le
+  serveur peut être renvoyée.
+- Un seul écran Hôte pilote la partie : un 2ᵉ onglet `/host` (ou un 2ᵉ PC) passe en lecture seule, avec un bouton
+  « Prendre la main ici ». Un rafraîchissement du PC Hôte reprend la main immédiatement.
+
+**Ambiance** : musique de fond en clochettes (« Jingle Bells », domaine public) dans le lobby, le menu et pendant la
+pause repas (bouton 🎶 de la barre du bas). Confettis quand quelqu'un trouve, flèches ▲▼ de progression au classement,
+podium dévoilé marche par marche (3ᵉ, 2ᵉ, puis le vainqueur couronné sous les projecteurs avec fanfare).
+
 **Pas de répétition** : le PC hôte mémorise les questions déjà jouées (`localStorage`, clé `usedQuestionIds_{mode}`).
 Une question ne revient qu'une fois toutes les autres du paquet posées ; ensuite un nouveau cycle commence
 automatiquement, re-mélangé. Le bouton **↺ Réinitialiser l'historique des questions** du menu remet tout à zéro.

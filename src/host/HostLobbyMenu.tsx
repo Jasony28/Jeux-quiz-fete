@@ -4,7 +4,7 @@ import {
   GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS,
 } from '../config/gameConfig';
 import { DATA } from '../data';
-import { sortedPlayers } from '../lib/room';
+import { isOffline, sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode } from '../types';
 import { Avatar, useShortScreen } from '../components/ui';
 import { playedCount, resetHistory } from '../utils/questionHistory';
@@ -18,7 +18,7 @@ const genLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.label ?? 
 /* Cartes joueurs (avec gestion individuelle)                          */
 /* ------------------------------------------------------------------ */
 
-export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions: HostActions }) {
+export function PlayerCard({ id, p, actions, offline = false }: { id: string; p: Player; actions: HostActions; offline?: boolean }) {
   return (
     <div className={`card flex items-center gap-3 p-3 animate-pop short:py-2 ${p.active ? '' : 'opacity-50'}`}>
       <Avatar player={p} size={44} />
@@ -28,6 +28,7 @@ export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions:
         </div>
         <div className="truncate text-xs opacity-70">
           {p.isBot && <span className="mr-1 rounded bg-white/15 px-1 font-bold">BOT</span>}
+          {offline && <span className="mr-1 rounded bg-canneberge/60 px-1 font-bold" title="Téléphone déconnecté">📵 hors ligne</span>}
           {genLabel(p.generation)}{p.duoId && p.duoId !== 'Solo' ? ` · ${p.duoId}` : ''}
         </div>
       </div>
@@ -77,7 +78,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
           </div>
         </div>
         <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto 2xl:grid-cols-3">
-          {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} />)}
+          {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} offline={isOffline(room, id)} />)}
           {!players.length && (
             <div className="col-span-full py-16 text-center text-2xl opacity-60">
               En attente des joueurs… 📱 Scannez le QR code !

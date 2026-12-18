@@ -4,7 +4,7 @@ import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
 import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
 import { MODES } from '../config/gameConfig';
 import { PauseOverlay, Snow } from '../components/ui';
-import { useHostEngine } from '../host/useHostEngine';
+import { isHostLeader, useHostEngine } from '../host/useHostEngine';
 import { HostLobby, HostMenu } from '../host/HostLobbyMenu';
 import {
   HostFinal, HostIntro, HostLeaderboard, HostQuestion, HostReveal, HostSuspense,
@@ -140,6 +140,12 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
           ⚠️ Firebase n’est pas configuré sur ce site : les téléphones ne pourront pas rejoindre la partie (mode démo, un seul navigateur).
         </div>
       )}
+      {!isHostLeader(room, now) && (
+        <div className="relative z-30 flex items-center justify-center gap-4 bg-orange-500/90 px-4 py-2 font-bold text-sapin">
+          🖥️ Un autre écran Hôte pilote déjà cette partie (2ᵉ onglet ou autre PC). Celui-ci est en lecture seule.
+          <button className="btn-ghost bg-sapin/80 px-3 py-1 text-creme" onClick={actions.takeOver}>Prendre la main ici</button>
+        </div>
+      )}
       <Snow enabled={room.settings.snow} />
       <main className="relative z-10 min-h-0 flex-1">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
@@ -181,6 +187,13 @@ function HostRoom({ code, onNewRoom }: { code: string; onNewRoom: () => void }) 
           {!sound.unlocked && (
             <button className="btn-or animate-pulse px-3 py-1.5" onClick={() => void soundManager.unlock()}>🔈 Activer le son</button>
           )}
+          <button
+            className={`btn-ghost px-3 py-1.5 ${sound.ambient ? '' : 'opacity-50'}`}
+            title="Musique d'ambiance (lobby, menu, pause repas)"
+            onClick={() => soundManager.setAmbientEnabled(!sound.ambient)}
+          >
+            🎶 {sound.ambient ? 'On' : 'Off'}
+          </button>
           <button
             className="btn-ghost px-3 py-1.5"
             title={sound.muted ? 'Remettre le son (bruitages + extraits)' : 'Couper le son (bruitages + extraits)'}

@@ -15,6 +15,8 @@ const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string }[] = 
   { id: 'duo', label: 'Duo', desc: '2 propositions', emoji: '✌️' },
 ];
 
+type Submit = (s: Omit<Submission, 'submittedAt'>) => Promise<void>;
+
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>;
 }
@@ -34,7 +36,7 @@ function MiniTimer({ room }: { room: RoomState }) {
 /* Saisie d'une réponse : Cash / Carré / Duo                           */
 /* ------------------------------------------------------------------ */
 
-function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+function QuizAnswer({ room, submit }: { room: RoomState; submit: Submit }) {
   const q = room.currentQuestion!;
   const key = `gsn_diff_${room.meta.questionStartedAt}`;
   // La difficulté choisie est verrouillée (même après rafraîchissement).
@@ -48,7 +50,7 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
   const send = (answerValue: string) => {
     if (sent || !difficulty || !answerValue.trim()) return;
     setSent(true);
-    submit({ difficulty, answerValue: answerValue.trim() });
+    submit({ difficulty, answerValue: answerValue.trim() }).catch(() => setSent(false));
   };
 
   if (!difficulty) {
@@ -143,7 +145,7 @@ function JokerPicker({ me, enabled, value, onChange }: { me: Player; enabled: bo
 }
 
 /** vote_classic, dossier, vote_double : choix → (pronostic) → justification + joker → Valider. */
-function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Player; playerId: string; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Player; playerId: string; submit: Submit }) {
   const q = room.currentQuestion!;
   const [target, setTarget] = useState<string | null>(null);
   const [guess, setGuess] = useState<string | null>(null);
@@ -200,7 +202,7 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
         disabled={sent}
         onClick={() => {
           setSent(true);
-          submit({ targetId: target, guessId: guess, comment: comment.trim() || null, jokerUsed: joker });
+          submit({ targetId: target, guessId: guess, comment: comment.trim() || null, jokerUsed: joker }).catch(() => setSent(false));
         }}
       >
         Valider
@@ -210,12 +212,12 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
 }
 
 /** free_text, étape 1 : écrire sa réponse. */
-function FreeTextWrite({ room, me, submit }: { room: RoomState; me: Player; submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+function FreeTextWrite({ room, me, submit }: { room: RoomState; me: Player; submit: Submit }) {
   const [text, setText] = useState('');
   const [joker, setJoker] = useState<JokerId | null>(null);
   const [sent, setSent] = useState(false);
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!text.trim() || sent) return; setSent(true); submit({ freeText: text.trim(), jokerUsed: joker }); }}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!text.trim() || sent) return; setSent(true); submit({ freeText: text.trim(), jokerUsed: joker }).catch(() => setSent(false)); }}>
       <div>
         <textarea
           autoFocus
@@ -243,7 +245,7 @@ function FreeTextVote({ room, playerId, code }: { room: RoomState; playerId: str
     if (sent) return;
     setSent(true);
     navigator.vibrate?.(30);
-    backend.set(`${roomPath(code)}/currentVotes/${playerId}`, aid);
+    backend.set(`${roomPath(code)}/currentVotes/${playerId}`, aid).catch(() => setSent(false));
   };
   return (
     <div className="flex flex-col gap-2">
@@ -297,9 +299,16 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   const ranking = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const myRank = ranking.findIndex(([id]) => id === playerId) + 1;
 
-  const submit = (s: Omit<Submission, 'submittedAt'>) => {
+  const [sendError, setSendError] = useState(false);
+  const submit: Submit = (s) => {
     navigator.vibrate?.(30);
-    backend.set(`${roomPath(code)}/currentSubmissions/${playerId}`, JSON.parse(JSON.stringify({ ...s, submittedAt: serverNow() })));
+    setSendError(false);
+    return backend
+      .set(`${roomPath(code)}/currentSubmissions/${playerId}`, JSON.parse(JSON.stringify({ ...s, submittedAt: serverNow() })))
+      .catch((e: unknown) => {
+        setSendError(true);
+        throw e;
+      });
   };
 
   // Nettoie les anciennes difficultés mémorisées.
@@ -451,6 +460,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <div className="font-mono text-sm opacity-60">{code}</div>
         <div className="font-bold tabular-nums text-or">{room.settings.hideLeaderboardBeforeFinal && phase !== 'FINAL_AWARDS' ? '•••' : `${me.score} pts`}</div>
       </header>
+      {sendError && (
+        <div className="bg-canneberge px-3 py-2 text-center text-sm font-bold">⚠️ Réponse non envoyée, réessaie !</div>
+      )}
       <main className="flex-1">{body}</main>
       {me.active && phase !== 'LOBBY' && phase !== 'MODE_MENU' && <ReactionBar code={code} playerId={playerId} />}
       {room.meta.paused && <PauseOverlay />}

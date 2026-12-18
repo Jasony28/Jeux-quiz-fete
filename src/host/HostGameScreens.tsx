@@ -1,11 +1,12 @@
 import { FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
-import { eligibleActiveIds, sortedPlayers } from '../lib/room';
+import { eligibleActiveIds, isOffline, sortedPlayers } from '../lib/room';
 import { useServerNow } from '../lib/hooks';
 import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
 import { freeVoters } from './useHostEngine';
 import { Avatar, Confetti, TimerBar, formatPts, useShortScreen } from '../components/ui';
 import type { HostActions } from './useHostEngine';
+import { PODIUM_DELAYS_MS } from './useHostSounds';
 
 const genLabel = (id?: string | null) => GENERATIONS.find((g) => g.id === id)?.label;
 const DIFF_LABEL = { cash: '💰 Cash', carre: '🟦 Carré', duo: '✌️ Duo' } as const;
@@ -55,7 +56,11 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
                 {room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}
               </div>
             </div>
-            {done && <div className="ml-auto text-xl">✅</div>}
+            {done ? (
+              <div className="ml-auto text-xl">✅</div>
+            ) : isOffline(room, id) ? (
+              <div className="ml-auto text-xl" title="Téléphone déconnecté : il ne sera plus attendu au bout de 10 s">📵</div>
+            ) : null}
           </div>
         );
       })}
@@ -290,9 +295,11 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
   const rows = Object.entries(reveal.results)
     .filter(([id]) => players[id])
     .sort((a, b) => b[1].points - a[1].points);
+  const someoneRight = q.kind === 'quiz' && rows.some(([, r]) => r.correct);
 
   return (
     <div className="flex h-full flex-col gap-5 p-8 short:gap-2 short:p-5">
+      {someoneRight && <Confetti key={reveal.questionId} count={45} />}
       <QuestionHeader room={room} />
       <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90 short:text-2xl">{q.prompt}</h2>
       {q.kind === 'quiz' ? (
@@ -301,7 +308,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
             {q.lyrics ? (
               <div className="inline-block"><Lyrics text={q.lyrics} answer={reveal.answer} /></div>
             ) : (
-              <div className="inline-block rounded-3xl bg-or px-10 py-4 font-display text-6xl font-black text-sapin animate-pop short:py-2 short:text-4xl">
+              <div className="animate-pop animate-shine inline-block rounded-3xl bg-or px-10 py-4 font-display text-6xl font-black text-sapin short:py-2 short:text-4xl">
                 {reveal.answer}
               </div>
             )}
@@ -409,9 +416,16 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 /* LEADERBOARD & FINAL_AWARDS                                          */
 /* ------------------------------------------------------------------ */
 
-export function Ranking({ room, limit }: { room: RoomState; limit?: number }) {
+export function Ranking({ room, limit, showMoves = false }: { room: RoomState; limit?: number; showMoves?: boolean }) {
   const short = useShortScreen();
   const players = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score).slice(0, limit);
+  // Classement avant la dernière question, pour afficher les montées ▲ / descentes ▼.
+  const before = room.reveal?.scoresBefore ?? {};
+  const prevRank = new Map(
+    sortedPlayers(room)
+      .sort((a, b) => (before[b[0]] ?? b[1].score) - (before[a[0]] ?? a[1].score))
+      .map(([id], i) => [id, i]),
+  );
   const max = Math.max(1, ...players.map(([, p]) => p.score));
   const lastPoints = room.reveal?.results ?? {};
   return (
@@ -419,6 +433,7 @@ export function Ranking({ room, limit }: { room: RoomState; limit?: number }) {
       {players.map(([id, p], i) => (
         <div key={id} className="flex items-center gap-4 rounded-2xl bg-white/5 px-4 py-2 short:py-0.5">
           <div className="w-10 text-center text-3xl font-black text-or short:text-2xl">{i + 1}</div>
+          {showMoves && <RankMove delta={(prevRank.get(id) ?? i) - i} />}
           <Avatar player={p} size={short ? 34 : 48} />
           <div className="w-44 truncate text-2xl font-bold short:text-xl" style={{ color: p.color }}>{p.name}</div>
           <div className="relative h-8 flex-1 overflow-hidden rounded-xl bg-white/5">
@@ -432,11 +447,20 @@ export function Ranking({ room, limit }: { room: RoomState; limit?: number }) {
   );
 }
 
+function RankMove({ delta }: { delta: number }) {
+  if (!delta) return <div className="w-12 text-center text-lg opacity-40">=</div>;
+  return (
+    <div className={`animate-pop w-12 text-center text-lg font-black ${delta > 0 ? 'text-[#5fd39a]' : 'text-canneberge'}`}>
+      {delta > 0 ? `▲${delta}` : `▼${-delta}`}
+    </div>
+  );
+}
+
 export function HostLeaderboard({ room }: { room: RoomState }) {
   return (
     <div className="flex h-full flex-col gap-6 p-8 short:gap-3 short:p-5">
       <h1 className="text-center font-display text-6xl font-bold text-or short:text-4xl">🏆 Classement</h1>
-      <div className="min-h-0 flex-1 overflow-auto"><Ranking room={room} /></div>
+      <div className="min-h-0 flex-1 overflow-auto"><Ranking room={room} showMoves /></div>
       <NextCountdown room={room} label="Question suivante" />
     </div>
   );
@@ -466,6 +490,9 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   const podium = [top[1], top[0], top[2]];
   const heights = short ? ['h-20', 'h-28', 'h-14'] : ['h-40', 'h-56', 'h-28'];
   const medals = ['🥈', '🥇', '🥉'];
+  // Ordre d'apparition : 3ᵉ, puis 2ᵉ, puis le vainqueur (synchronisé avec les sons).
+  const delays = [PODIUM_DELAYS_MS[1], PODIUM_DELAYS_MS[2], PODIUM_DELAYS_MS[0]];
+  const trophiesAt = PODIUM_DELAYS_MS[2] + 900;
   const exportSummary = async () => {
     const text = summaryText(room);
     try {
@@ -478,12 +505,18 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   };
   return (
     <div className="flex h-full flex-col gap-6 p-8 short:gap-2 short:p-4">
-      <Confetti />
+      <Confetti key="final" delayMs={PODIUM_DELAYS_MS[2]} />
       <h1 className="text-center font-display text-6xl font-bold text-or short:text-4xl">🎉 Bravo à tous !</h1>
       <div className="flex items-end justify-center gap-6">
         {podium.map((entry, i) =>
           entry ? (
-            <div key={entry[0]} className="flex w-56 flex-col items-center gap-2 animate-pop short:gap-0.5" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
+            <div key={entry[0]} className="relative flex w-56 flex-col items-center gap-2 animate-pop short:gap-0.5" style={{ animationDelay: `${delays[i]}ms` }}>
+              {i === 1 && (
+                <>
+                  <div className="animate-spotlight pointer-events-none absolute -inset-x-16 -top-10 bottom-0 -z-10 rounded-full" style={{ animationDelay: `${delays[i]}ms` }} />
+                  <div className="animate-crown text-5xl short:text-3xl" style={{ animationDelay: `${delays[i] + 300}ms` }}>👑</div>
+                </>
+              )}
               <Avatar player={entry[1]} size={short ? (i === 1 ? 72 : 56) : i === 1 ? 110 : 84} />
               <div className="max-w-full truncate text-2xl font-bold short:text-xl" style={{ color: entry[1].color }}>{entry[1].name}</div>
               <div className="text-xl tabular-nums short:text-base">{entry[1].score} pts</div>
@@ -495,7 +528,7 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
       {trophies.length > 0 ? (
         <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-4 gap-3 overflow-auto short:gap-2">
           {trophies.map((t, i) => (
-            <div key={t.id} className="card animate-pop flex items-center gap-3 p-3 short:py-2" style={{ animationDelay: `${1200 + i * 250}ms` }}>
+            <div key={t.id} className="card animate-pop flex items-center gap-3 p-3 short:py-2" style={{ animationDelay: `${trophiesAt + i * 250}ms` }}>
               <div className="text-5xl short:text-3xl">{t.emoji}</div>
               <div className="min-w-0">
                 <div className="font-display text-lg font-bold text-or">{t.title}</div>

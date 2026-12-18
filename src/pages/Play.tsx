@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MAX_PLAYERS } from '../config/gameConfig';
-import { useRoom, useWakeLock } from '../lib/hooks';
-import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode } from '../lib/room';
+import { backend } from '../lib/backend';
+import { useConnected, useRoom, useWakeLock } from '../lib/hooks';
+import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode, roomPath } from '../lib/room';
 import { JoinForm } from '../player/JoinForm';
 import { PlayerGame } from '../player/PlayerGame';
 
@@ -49,6 +50,14 @@ function PlayRoom({ code }: { code: string }) {
   const [removed, setRemoved] = useState(false);
 
   const me = playerId ? room?.players?.[playerId] : undefined;
+  const registered = !!me;
+  const connected = useConnected();
+
+  // Présence : la TV sait si ce téléphone est connecté (et n'attend pas indéfiniment un joueur parti).
+  useEffect(() => {
+    if (!playerId || !registered) return;
+    return backend.trackPresence(`${roomPath(code)}/presence/${playerId}`);
+  }, [code, playerId, registered]);
 
   // Retiré par l'hôte (ou salle réinitialisée) : on repasse par l'inscription.
   useEffect(() => {
@@ -72,7 +81,16 @@ function PlayRoom({ code }: { code: string }) {
     );
 
   if (playerId && me && !editing) {
-    return <PlayerGame code={code} room={room} playerId={playerId} me={me} onEdit={() => setEditing(true)} />;
+    return (
+      <>
+        {!connected && (
+          <div className="sticky top-0 z-50 bg-canneberge px-3 py-2 text-center text-sm font-bold">
+            📶 Connexion perdue… reconnexion automatique en cours (garde la page ouverte)
+          </div>
+        )}
+        <PlayerGame code={code} room={room} playerId={playerId} me={me} onEdit={() => setEditing(true)} />
+      </>
+    );
   }
   if (playerId && me && editing) {
     return <JoinForm code={code} room={room} existingId={playerId} onDone={() => setEditing(false)} />;

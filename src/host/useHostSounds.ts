@@ -2,6 +2,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RoomState } from '../types';
 import { soundManager } from '../utils/soundManager';
 
+/** Apparition des marches du podium (ms après l'arrivée sur l'écran final) : 3ᵉ, 2ᵉ, 1ᵉʳ. */
+export const PODIUM_DELAYS_MS = [600, 2000, 3600] as const;
+
 /** État du son (débloqué, mute, volume) pour l'interface. */
 export function useSoundState() {
   return useSyncExternalStore(soundManager.subscribe, soundManager.getState);
@@ -27,9 +30,19 @@ export function useHostSounds(room: RoomState | null | undefined, now: number) {
     const list = timers.current;
     return () => {
       soundManager.stop('drumroll');
+      soundManager.setAmbientWanted(false);
       for (const id of list) clearTimeout(id);
     };
   }, []);
+
+  // Musique d'ambiance douce : lobby, choix du jeu et pause repas.
+  const phase = room?.meta.phase;
+  const paused = !!room?.meta.paused;
+  useEffect(() => {
+    soundManager.setAmbientWanted(phase === 'LOBBY' || phase === 'MODE_MENU' || paused);
+  }, [phase, paused]);
+
+  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
 
   // Événements (phases, réponses, votes, réactions).
   useEffect(() => {
@@ -45,12 +58,21 @@ export function useHostSounds(room: RoomState | null | undefined, now: number) {
     if (p.phase !== m.phase) {
       if (p.phase === 'LOCKED_SUSPENSE') soundManager.stop('drumroll');
       if (m.phase === 'LOCKED_SUSPENSE') soundManager.play('drumroll');
-      if (m.phase === 'FINAL_AWARDS') soundManager.play('fanfare');
+      if (m.phase === 'FINAL_AWARDS') {
+        // Podium dévoilé marche par marche : roulement, 3ᵉ, 2ᵉ… puis fanfare pour le vainqueur.
+        soundManager.play('drumroll');
+        later(() => soundManager.play('reveal'), PODIUM_DELAYS_MS[0]);
+        later(() => soundManager.play('submit'), PODIUM_DELAYS_MS[1]);
+        later(() => {
+          soundManager.stop('drumroll');
+          soundManager.play('fanfare');
+        }, PODIUM_DELAYS_MS[2]);
+      }
       if (m.phase === 'REVEAL' && room.reveal) {
         const results = Object.values(room.reveal.results ?? {});
         if (room.currentQuestion?.kind === 'quiz') {
           soundManager.play(results.some((r) => r.correct) ? 'correct' : 'wrong');
-          if (results.some((r) => r.chambrage)) timers.current.push(window.setTimeout(() => soundManager.play('chambrage'), 900));
+          if (results.some((r) => r.chambrage)) later(() => soundManager.play('chambrage'), 900);
         } else {
           soundManager.play('reveal');
         }

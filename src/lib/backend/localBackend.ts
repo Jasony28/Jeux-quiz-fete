@@ -108,5 +108,23 @@ export function createLocalBackend(): Backend {
       queueMicrotask(() => cb(0));
       return () => {};
     },
+    subscribeConnected(cb) {
+      queueMicrotask(() => cb(true));
+      return () => {};
+    },
+    trackPresence(path) {
+      const parts = split(path);
+      const goOffline = () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(setAt(read(), parts, { online: false, at: Date.now() })));
+        channel?.postMessage('changed');
+      };
+      void write((t) => setAt(t, parts, { online: true }));
+      if (typeof window !== 'undefined') window.addEventListener('pagehide', goOffline);
+      return () => {
+        if (typeof window !== 'undefined') window.removeEventListener('pagehide', goOffline);
+        goOffline();
+        notify();
+      };
+    },
   };
 }
