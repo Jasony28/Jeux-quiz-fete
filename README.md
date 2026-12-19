@@ -95,7 +95,10 @@ prénom (accueil des nouveaux joueurs, plus rapide félicité, chambrage contre-
 - **Voix premium « Fred »** (ElevenLabs, par défaut quand elle est en ligne) : la clé reste sur le serveur, dans une
   fonction Firebase (`functions/index.js`) ; le PC Hôte n'envoie que le texte. Mise en service et garde-fous :
   [`docs/VOIX_FRED.md`](docs/VOIX_FRED.md).
-- **Vannes** : Fred chambre gentiment les joueurs qui se trompent, par leur prénom (erreur seule ou en groupe, série
+- **Ce que dit le présentateur** (panneau 🎙️, économie de crédits ElevenLabs) : *Seulement les questions* (par défaut :
+  aucune annonce ni vanne, ≈ 900 crédits par partie de 12 questions), *Fred lit les questions et la voix gratuite dit
+  le reste*, ou *Fred dit tout* (≈ 3 000 crédits par partie).
+- **Vannes** (modes « reste » et « tout ») : Fred chambre gentiment les joueurs qui se trompent, par leur prénom (erreur seule ou en groupe, série
   de 3 erreurs, poker perdu, joker double gâché, sa propre génération ratée, joueur endormi, lanterne rouge).
   Jusqu'à 30 variantes par situation, tirées sans répétition.
 - **Voix naturelle intégrée** (secours gratuit) : synthèse neuronale Piper, voix française « Siwis », calculée

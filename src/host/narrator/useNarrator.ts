@@ -206,7 +206,7 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       const last = m.totalQuestions > 1 && m.questionIndex === m.totalQuestions - 1;
       const lead = narrator.line(last ? 'questionLast' : 'question', { n: m.questionIndex + 1, total: m.totalQuestions });
       const text = narrator.settings.readQuestions ? questionText(q) : '';
-      narrator.enqueue(text ? [lead, text] : [lead]);
+      narrator.enqueue(text ? [lead, { text, question: true }] : [lead]);
       return;
     }
     case 'LOCKED_SUSPENSE':

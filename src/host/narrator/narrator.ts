@@ -26,6 +26,13 @@ export interface NarratorSettings {
   rate: number;
   /** Lire les questions à voix haute. */
   readQuestions: boolean;
+  /**
+   * Ce que dit le narrateur (économie de crédits ElevenLabs) :
+   * - 'questions' : uniquement l'énoncé des questions, rien d'autre ;
+   * - 'mixed' : Fred lit les questions, la voix gratuite dit le reste (annonces, vannes…) ;
+   * - 'all' : Fred dit tout.
+   */
+  scope: NarratorScope;
   /** Attendre la fin de la lecture avant de lancer le chrono (10 s max). */
   waitForReading: boolean;
 }
@@ -50,7 +57,9 @@ export interface NarratorSnapshot {
 }
 
 export type Vars = Record<string, string | number>;
-type Item = { text: string; audio?: string };
+export type NarratorScope = 'questions' | 'mixed' | 'all';
+/** `question` : énoncé d'une question ; `force` : toujours dit (bouton « Tester la voix »). */
+type Item = { text: string; audio?: string; question?: boolean; force?: boolean };
 
 const STORAGE_KEY = 'gsn_narrator';
 export const MAX_READING_MS = 10000;
@@ -64,6 +73,7 @@ export const DEFAULT_NARRATOR_SETTINGS: NarratorSettings = {
   voiceURI: null,
   rate: 1.05,
   readQuestions: true,
+  scope: 'questions',
   waitForReading: true,
 };
 
@@ -243,6 +253,17 @@ class Narrator {
     return (uri === null || uri === PREMIUM_VOICE_URI) && premiumVoice.available();
   }
 
+  /** Cette réplique est-elle pour Fred ? (en mode 'mixed', seulement les questions et le test). */
+  private premiumFor(item: Item): boolean {
+    if (!this.wantsPremium()) return false;
+    return this.settings.scope !== 'mixed' || !!item.question || !!item.force;
+  }
+
+  /** « Tester la voix » : toujours dit, quel que soit le mode. */
+  sayTest() {
+    this.enqueue([{ ...this.line('test'), force: true }]);
+  }
+
   /** Code de la partie (exigé par le serveur de la voix premium). */
   setRoom(code: string | null) {
     premiumVoice.setRoom(code);
@@ -320,12 +341,14 @@ class Narrator {
   enqueue(items: (Item | string)[]) {
     if (!this.canSpeak()) return;
     for (const it of items) {
-      const item = typeof it === 'string' ? { text: it } : it;
+      const item: Item = typeof it === 'string' ? { text: it } : it;
+      // Mode « questions seulement » : annonces, vannes et commentaires sont ignorés.
+      if (this.settings.scope === 'questions' && !item.question && !item.force) continue;
       const text = cleanSpeech(item.text);
       if (text || item.audio) this.queue.push({ ...item, text });
       // Voix naturelle : on prépare l'audio pendant que la réplique précédente est lue.
       if (text && !item.audio) {
-        if (this.wantsPremium()) premiumVoice.synthesize(text, this.settings.rate).catch(() => {});
+        if (this.premiumFor(item)) premiumVoice.synthesize(text, this.settings.rate).catch(() => {});
         else if (this.piperReady()) piperVoice.synthesize(text, this.settings.rate).catch(() => {});
       }
     }
@@ -414,7 +437,7 @@ class Narrator {
         /* on retombe sur la voix */
       }
     }
-    if (item.text && this.wantsPremium()) {
+    if (item.text && this.premiumFor(item)) {
       this.speakBlob(premiumVoice.synthesize(item.text, this.settings.rate), item.text, vol, done, token, () =>
         this.speakLocal(item, vol, done, token),
       );

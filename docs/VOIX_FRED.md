@@ -44,7 +44,8 @@ C'est tout : le jeu trouve la fonction tout seul
 - plafonds : 12 000 caractères par partie et 20 000 par jour (compteurs dans
   `ttsUsage/` de la base, invisibles des joueurs).
 
-Une partie de 12 questions consomme environ 3 000 crédits ElevenLabs ; chaque phrase
+Par défaut le présentateur ne lit que les questions : environ 900 crédits ElevenLabs par
+partie de 12 questions (environ 3 000 en mode « Fred dit tout », réglable dans le panneau 🎙️ Narrateur) ; chaque phrase
 déjà dite est gardée sur le PC Hôte (Cache Storage) et sur le serveur, donc jamais
 payée deux fois.
 

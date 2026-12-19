@@ -4,6 +4,7 @@ import {
   MAX_READING_MS, cleanSpeech, estimateSpeechMs, fillLine, joinNames, narrator, questionText, voiceScore,
 } from '../../host/narrator/narrator';
 import { pickTease, updateStreaks } from '../../host/narrator/useNarrator';
+import { DEFAULT_NARRATOR_SETTINGS } from '../../host/narrator/narrator';
 import type { PlayerResult } from '../../types';
 
 const res = (p: Partial<PlayerResult>) => ({ correct: false, asleep: false, chambrage: false, jokerUsed: null, ...p }) as PlayerResult;
@@ -110,5 +111,11 @@ describe('vannes du narrateur', () => {
   it('rien si tout le monde a juste ; personne n’a trouvé = réplique dédiée', () => {
     expect(pickTease({ a: res({ correct: true }), b: res({ correct: true }) }, NAMES)).toBeNull();
     expect(pickTease({ a: res({}), b: res({}) }, NAMES)).toBeNull();
+  });
+});
+
+describe('économie de crédits', () => {
+  it('par défaut, le présentateur ne lit que les questions', () => {
+    expect(DEFAULT_NARRATOR_SETTINGS.scope).toBe('questions');
   });
 });

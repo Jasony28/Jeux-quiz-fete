@@ -1,4 +1,4 @@
-import { isNaturalVoice, narrator, useNarratorState } from './narrator';
+import { isNaturalVoice, narrator, useNarratorState, type NarratorScope } from './narrator';
 import { PIPER_VOICE_NAME, PIPER_VOICE_URI, piperSupported } from './piperVoice';
 import { PREMIUM_VOICE_NAME, PREMIUM_VOICE_URI, premiumUrl } from './premiumVoice';
 
@@ -79,6 +79,18 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
           className="w-full accent-[#e6b85c]"
         />
       </label>
+      <label className="mb-3 block">
+        <span className="mb-1 block text-sm opacity-80">Ce que dit le présentateur</span>
+        <select
+          className="w-full rounded-xl bg-white/10 px-3 py-2 text-creme"
+          value={s.scope}
+          onChange={(e) => set({ scope: e.target.value as NarratorScope })}
+        >
+          <option value="questions" className="text-black">Seulement les questions (le plus économique)</option>
+          <option value="mixed" className="text-black">Fred lit les questions, la voix gratuite dit le reste (vannes…)</option>
+          <option value="all" className="text-black">Fred dit tout : questions, annonces et vannes</option>
+        </select>
+      </label>
       <label className="mb-2 flex items-center justify-between gap-3">
         <span>Lire les questions</span>
         <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={s.readQuestions} onChange={(e) => set({ readQuestions: e.target.checked })} />
@@ -93,7 +105,7 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
         onClick={() => {
           narrator.stop();
           if (!narrator.settings.enabled) narrator.setSettings({ enabled: true });
-          narrator.say('test');
+          narrator.sayTest();
         }}
       >
         🔊 Tester la voix
