@@ -32,6 +32,6 @@ export function getBetisierQuestion(id: string): BetisierQuestion | undefined {
 }
 
 /** Modes à bonnes réponses (Cash / Carré / Duo). */
-export const isQuizMode = (mode: GameMode) => mode !== 'famille' && mode !== 'betisier';
+export const isQuizMode = (mode: GameMode) => mode !== 'famille' && mode !== 'betisier' && mode !== 'photos';
 /** Modes sans bonne réponse : votes entre joueurs. */
-export const isPartyMode = (mode: GameMode | null | undefined) => mode === 'famille' || mode === 'betisier';
+export const isPartyMode = (mode: GameMode | null | undefined) => mode === 'famille' || mode === 'betisier' || mode === 'photos';

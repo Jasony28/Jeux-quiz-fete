@@ -119,6 +119,7 @@ const INSTRUCTIONS = {
   dossier: '📁 Dossier ouvert : désignez le coupable sur vos téléphones !',
   vote_double: '🔮 Votez… puis pronostiquez qui aura la majorité !',
   free_text: '✍️ Écrivez la réponse la plus drôle (60 caractères max)',
+  whose: '📱 Devinez sur vos téléphones à qui appartient cette photo !',
 } as const;
 
 /** Grille des réponses libres : 2 colonnes (≤ 6) ou 3 colonnes (≤ 12). */
@@ -281,9 +282,14 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
   return (
     <div className="flex h-full flex-col gap-6 p-8">
       <QuestionHeader room={room} />
-      <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 text-center">
         {q.audioUrl && <Equalizer playing={!!room.meta.audioPlaying} />}
-        {betisier ? (
+        {q.kind === 'whose' && q.image ? (
+          <div className="flex w-full max-w-7xl flex-col items-center gap-3">
+            <BetisierImage src={q.image} className="max-h-[40vh] max-w-full" />
+            <h1 className="font-display text-4xl font-bold leading-tight">{q.prompt}</h1>
+          </div>
+        ) : betisier ? (
           <div className={`flex w-full items-center justify-center gap-10 ${voteStep ? 'max-w-6xl' : 'max-w-7xl'}`}>
             {q.image && <BetisierImage src={q.image} className={voteStep ? 'max-h-[24vh] w-[22%]' : 'max-h-[50vh] w-[45%]'} />}
             <h1 className={`font-display font-bold leading-tight ${voteStep ? 'text-4xl' : q.image ? 'text-5xl' : 'text-6xl'} ${q.image ? 'flex-1 text-left' : ''}`}>
@@ -404,7 +410,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
   return (
     <div className="flex h-full flex-col gap-5 p-8 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4">
       <QuestionHeader room={room} />
-      <div className="flex items-center justify-center gap-6">
+      <div className={`flex items-center justify-center gap-6 ${q.kind === 'whose' ? 'hidden' : ''}`}>
         {q.mode === 'betisier' && q.image && <BetisierImage src={q.image} className="max-h-[16vh] w-40" />}
         <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90 [@media(max-height:820px)]:text-3xl">
           {q.mode === 'betisier' ? <BlankPrompt prompt={q.prompt} /> : q.prompt}
@@ -425,6 +431,8 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
             {rows.map(([id, r]) => <QuizRevealRow key={id} id={id} p={players[id]} r={r} actions={actions} compact={rows.length > 6} />)}
           </div>
         </>
+      ) : q.kind === 'whose' ? (
+        <WhoseReveal room={room} />
       ) : q.kind === 'free_text' ? (
         <div className="flex-1 overflow-auto"><FreeAnswersGrid room={room} reveal /></div>
       ) : (
@@ -461,6 +469,101 @@ function ModifierBanner({ room }: { room: RoomState }) {
         </span>
       )}
       {reveal.modifier === 'swap' && !swap && <span className="opacity-80">🔄 Pas d’échange cette fois (meilleur score déjà en tête ou personne n’a marqué).</span>}
+    </div>
+  );
+}
+
+/** « À qui la photo ? » : propriétaire, puis le choix de chacun. */
+function WhoseReveal({ room }: { room: RoomState }) {
+  const reveal = room.reveal!;
+  const q = room.currentQuestion!;
+  const players = room.players ?? {};
+  const owner = reveal.ownerId ? players[reveal.ownerId] : null;
+  const ownerRes = reveal.ownerId ? reveal.results[reveal.ownerId] : null;
+  const rows = Object.entries(reveal.results)
+    .filter(([id]) => players[id] && id !== reveal.ownerId)
+    .sort((a, b) => Number(b[1].correct) - Number(a[1].correct) || (a[1].submittedAt ?? 0) - (b[1].submittedAt ?? 0));
+  const anonymous = isAnonymous(room);
+  return (
+    <div className="flex min-h-0 flex-1 gap-8">
+      <div className="flex w-[42%] flex-col items-center justify-center gap-4">
+        {q.image && <BetisierImage src={q.image} className="max-h-[50vh] max-w-full" />}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
+        <div className="animate-pop flex items-center gap-4 rounded-3xl bg-or px-6 py-4 text-sapin">
+          {owner && <Avatar player={owner} size={72} />}
+          <div>
+            <div className="text-2xl font-semibold">C'était la photo de…</div>
+            <div className="font-display text-6xl font-black">{owner?.name ?? '???'}</div>
+          </div>
+          {ownerRes && (
+            <div className="ml-auto text-right">
+              <div className="text-xl">🤫 {ownerRes.votesReceived} piégé{ownerRes.votesReceived > 1 ? 's' : ''}</div>
+              <div className="text-3xl font-black">{formatPts(ownerRes.points)}</div>
+            </div>
+          )}
+        </div>
+        <div className={`grid gap-2 overflow-auto ${rows.length > 6 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {rows.map(([id, r], i) => {
+            const target = r.targetId ? players[r.targetId] : null;
+            return (
+              <div
+                key={id}
+                className={`animate-pop flex items-center gap-3 rounded-2xl px-4 py-2 ${r.correct ? 'bg-[#3ca374]/25 ring-2 ring-[#3ca374]' : 'bg-white/5'}`}
+                style={{ animationDelay: `${i * 70}ms` }}
+              >
+                <Avatar player={players[id]} size={40} />
+                <span className="w-32 truncate font-bold" style={{ color: players[id].color }}>{players[id].name}</span>
+                <span className="min-w-0 flex-1 truncate text-lg">
+                  {r.asleep ? '😴 Endormi' : anonymous ? (r.correct ? '✅ Trouvé' : '❌ Raté') : <>→ {target?.name ?? '—'} {r.correct ? '✅' : '❌'}</>}
+                </span>
+                <span className={`text-2xl font-black tabular-nums ${r.points > 0 ? 'text-or' : 'opacity-50'}`}>{formatPts(r.points)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** « À qui la photo ? » : dépôt des photos depuis les téléphones. */
+export function HostPhotoDrop({ room, now, per }: { room: RoomState; now: number; per: number }) {
+  const players = sortedPlayers(room).filter(([, p]) => p.active);
+  const counts = room.photoCounts ?? {};
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const senders = players.filter(([id]) => (counts[id] ?? 0) > 0).length;
+  const left = room.meta.paused ? room.meta.remainingMsOnPause ?? 0 : Math.max(0, (room.meta.phaseEndsAt ?? now) - now);
+  return (
+    <div className="flex h-full flex-col items-center gap-8 p-10 text-center">
+      <div className="font-display text-7xl font-bold text-or">📸 Envoyez vos photos !</div>
+      <div className="max-w-5xl text-3xl leading-snug">
+        Sur votre téléphone, choisissez <b className="text-or">{per} photo{per > 1 ? 's' : ''}</b> de votre galerie.
+        <br />
+        <span className="opacity-80">Chut 🤫 personne ne doit savoir lesquelles sont les vôtres !</span>
+      </div>
+      <div className={`grid w-full max-w-6xl gap-3 ${players.length > 6 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        {players.map(([id, p]) => {
+          const n = Math.min(per, counts[id] ?? 0);
+          const done = n >= per;
+          return (
+            <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-white/5'}`}>
+              <Avatar player={p} size={48} dim={!done} />
+              <span className="truncate text-xl font-bold" style={{ color: p.color }}>{p.name}</span>
+              <span className="ml-auto text-2xl font-black tabular-nums">{done ? '✅' : `${n}/${per}`}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-auto text-2xl">
+        <b className="text-or">{total}</b> photo{total > 1 ? 's' : ''} reçue{total > 1 ? 's' : ''} ·
+        {' '}début dans <b className="tabular-nums">{Math.ceil(left / 1000)} s</b>
+        <span className="opacity-60"> · </span>
+        {senders >= 2
+          ? <span className="opacity-80"><span className="kbd">Espace</span> pour commencer sans attendre</span>
+          : <span className="opacity-80">il faut les photos d'au moins 2 joueurs</span>}
+      </div>
+      <div className="text-base opacity-60">Les photos passent par le serveur quelques secondes, puis restent seulement sur ce PC.</div>
     </div>
   );
 }

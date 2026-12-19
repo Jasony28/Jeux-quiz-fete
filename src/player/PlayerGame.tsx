@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, MUSIC_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
-  BETISIER_UNANIMITY_BONUS, VOTE_POINTS,
+  BETISIER_UNANIMITY_BONUS, GUESS_FOOLED_POINTS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_POINTS, VOTE_POINTS,
 } from '../config/gameConfig';
 import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/betisier';
+import { GUESS_PREFIX, shrinkImage } from '../lib/photoStore';
 import { backend } from '../lib/backend';
 import { serverNow, useServerNow } from '../lib/hooks';
 import { eligibleActiveIds, roomPath, sortedPlayers } from '../lib/room';
@@ -211,6 +212,156 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
       >
         Valider
       </button>
+    </div>
+  );
+}
+
+/* ---- À qui la photo ? -------------------------------------------- */
+
+const myPhotosKey = (code: string, pid: string) => `gsn_my_photos_${code}_${pid}`;
+/** Photos envoyées depuis ce téléphone (pour reconnaître les siennes pendant le jeu). */
+function myPhotoIds(code: string, pid: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(myPhotosKey(code, pid)) || '[]');
+  } catch {
+    return [];
+  }
+}
+function rememberPhoto(code: string, pid: string, id: string) {
+  localStorage.setItem(myPhotosKey(code, pid), JSON.stringify([...myPhotoIds(code, pid), id].slice(-30)));
+}
+const blobToDataUrl = (b: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result));
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(b);
+  });
+
+/** Dépôt : choisir ses photos dans la galerie, les vérifier, puis les envoyer. */
+function PlayerPhotoDrop({ code, room, playerId, per }: { code: string; room: RoomState; playerId: string; per: number }) {
+  const confirmed = room.photoCounts?.[playerId] ?? 0;
+  const [picked, setPicked] = useState<{ file: File; url: string }[]>([]);
+  const [sent, setSent] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const done = Math.max(confirmed, sent);
+  const remaining = Math.max(0, per - done);
+  // Libère les aperçus quand l'écran disparaît.
+  const previews = useRef<string[]>([]);
+  useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const choose = (files: FileList | null) => {
+    if (!files) return;
+    const slots = remaining - picked.length;
+    const next = [...files].filter((f) => f.type.startsWith('image/')).slice(0, Math.max(0, slots));
+    const added = next.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    previews.current.push(...added.map((a) => a.url));
+    setPicked((list) => [...list, ...added]);
+    setError(null);
+  };
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    let ok = 0;
+    for (const { file } of picked) {
+      try {
+        const data = await blobToDataUrl(await shrinkImage(file, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY));
+        const id = `${GUESS_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+        rememberPhoto(code, playerId, id);
+        await backend.set(`${roomPath(code)}/photoUploads/${playerId}/${id}`, { data, at: serverNow() });
+        ok++;
+      } catch {
+        setError('Une photo n’a pas pu être envoyée (format non pris en charge ?). Essaie une autre photo.');
+      }
+    }
+    navigator.vibrate?.(30);
+    setSent((n) => Math.max(n, done) + ok);
+    setPicked([]);
+    setBusy(false);
+  };
+
+  if (remaining === 0) {
+    return (
+      <Center>
+        <div className="text-6xl">🤫</div>
+        <div className="text-2xl font-bold">Tes {per} photo{per > 1 ? 's sont envoyées' : ' est envoyée'} !</div>
+        <div className="opacity-70">Ne dis rien à personne… Regarde la TV, on attend les autres.</div>
+      </Center>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <div className="text-center font-display text-3xl font-bold text-or">📸 Choisis {remaining} photo{remaining > 1 ? 's' : ''}</div>
+      <div className="rounded-2xl bg-white/5 p-3 text-sm leading-snug">
+        😏 Prends des photos <b>surprenantes</b> : chaque joueur qui ne devine pas qu’elles sont à toi te rapporte des points.
+        <br />🔒 Évite les photos trop privées : elles s’afficheront en grand sur la TV.
+      </div>
+      {picked.length > 0 && (
+        <div className="grid grid-cols-3 gap-2">
+          {picked.map((p, i) => (
+            <div key={p.url} className="relative aspect-square overflow-hidden rounded-xl bg-black/30">
+              <img src={p.url} alt="" className="h-full w-full object-cover" />
+              <button
+                className="absolute right-1 top-1 h-7 w-7 rounded-full bg-canneberge text-sm font-bold"
+                onClick={() => setPicked((list) => list.filter((_, j) => j !== i))}
+                disabled={busy}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {picked.length < remaining && (
+        <label className={`btn-ghost flex min-h-[60px] cursor-pointer items-center justify-center text-xl ${busy ? 'opacity-50' : ''}`}>
+          🖼️ {picked.length ? 'Ajouter une photo' : 'Choisir dans ma galerie'}
+          <input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { choose(e.target.files); e.target.value = ''; }} />
+        </label>
+      )}
+      {error && <div className="text-center text-sm text-canneberge">{error}</div>}
+      <button className="btn-or min-h-[60px] text-2xl" disabled={busy || picked.length === 0} onClick={() => void send()}>
+        {busy ? 'Envoi…' : `Envoyer ${picked.length || ''} photo${picked.length > 1 ? 's' : ''}`}
+      </button>
+      {done > 0 && <div className="text-center text-sm opacity-70">✅ {done} déjà envoyée{done > 1 ? 's' : ''}</div>}
+    </div>
+  );
+}
+
+/** Deviner le propriétaire (ou faire semblant si c'est sa propre photo). */
+function WhoseAnswer({ room, playerId, code, submit }: {
+  room: RoomState; playerId: string; code: string; submit: (s: Omit<Submission, 'submittedAt'>) => void;
+}) {
+  const q = room.currentQuestion!;
+  const [sent, setSent] = useState(false);
+  const mine = myPhotoIds(code, playerId).includes(q.id);
+  const others = sortedPlayers(room).filter(([id, p]) => id !== playerId && p.active && q.eligible[id]);
+  return (
+    <div className="flex flex-col gap-2">
+      {mine ? (
+        <div className="rounded-2xl bg-or/25 p-3 text-center">
+          <div className="text-xl font-bold">🤫 C’est TA photo !</div>
+          <div className="text-sm">Fais semblant de chercher : choisis quelqu’un pour brouiller les pistes (ça ne compte pas).</div>
+        </div>
+      ) : (
+        <div className="text-center text-sm opacity-80">À qui est cette photo ? (+{GUESS_POINTS} si tu trouves)</div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        {others.map(([id, p]) => (
+          <button
+            key={id}
+            disabled={sent}
+            className="btn-ghost flex min-h-[64px] items-center gap-2 px-3 py-2 text-left"
+            onClick={() => {
+              setSent(true);
+              submit({ targetId: id });
+            }}
+          >
+            <Avatar player={p} size={36} />
+            <span className="truncate text-lg font-bold" style={{ color: p.color }}>{p.name}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -433,6 +584,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         {phase === 'LOBBY' && <button className="btn-ghost mt-4 px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>}
       </Center>
     );
+  } else if (phase === 'PHOTO_DROP') {
+    const per = Math.max(1, Math.min(5, room.settings.photoGuessCount ?? 3));
+    body = <PlayerPhotoDrop key={room.meta.roundIndex} code={code} room={room} playerId={playerId} per={per} />;
   } else if (phase === 'WHEEL') {
     body = <PlayerWheel room={room} />;
   } else if (phase === 'FINALE_BET') {
@@ -492,6 +646,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
             <MiniTimer room={room} />
           </div>
           {q.audioUrl && <div className="text-center text-lg font-semibold text-or">🎧 Écoute l'extrait sur la TV !</div>}
+          {q.kind === 'whose' && <div className="text-center text-lg font-semibold text-or">📺 Regarde la photo sur la TV !</div>}
           {betisier && q.image && (isPhotoId(q.image)
             ? <div className="text-center text-lg font-semibold text-or">📺 Regarde la photo sur la TV !</div>
             : <img src={`${import.meta.env.BASE_URL}${q.image}`} alt="" className="mx-auto max-h-48 rounded-2xl" />)}
@@ -504,7 +659,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
             </div>
           )}
           {q.hint && <div className="text-center text-or">💡 {q.hint}</div>}
-          {q.kind === 'quiz' ? (
+          {q.kind === 'whose' ? (
+            <WhoseAnswer key={room.meta.questionStartedAt} room={room} playerId={playerId} code={code} submit={submit} />
+          ) : q.kind === 'quiz' ? (
             <QuizAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
           ) : q.kind === 'free_text' ? (
             voteStep
@@ -521,7 +678,24 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'REVEAL') {
     if (!myResult) body = <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
     else if (myResult.asleep) body = <Center><div className="text-7xl">😴</div><div className="text-2xl font-bold">Endormi !</div><div className="opacity-70">Pas de réponse cette fois.</div></Center>;
-    else if (q && q.kind !== 'quiz') {
+    else if (q?.kind === 'whose') {
+      const ownerName = room.reveal?.answer || '???';
+      const isOwner = room.reveal?.ownerId === playerId;
+      body = (
+        <Center>
+          <div className="text-7xl">{isOwner ? '🤫' : myResult.correct ? '🎉' : '❌'}</div>
+          <div className="text-2xl font-bold">
+            {isOwner ? 'C’était ta photo !' : myResult.correct ? 'Bien vu !' : 'Raté !'}
+          </div>
+          <div className="text-lg">
+            {isOwner
+              ? `${myResult.votesReceived} joueur${myResult.votesReceived > 1 ? 's' : ''} piégé${myResult.votesReceived > 1 ? 's' : ''} (+${GUESS_FOOLED_POINTS} chacun)`
+              : <>C’était la photo de <b>{ownerName}</b></>}
+          </div>
+          <div className="text-4xl font-black text-or">{formatPts(myResult.points)}</div>
+        </Center>
+      );
+    } else if (q && q.kind !== 'quiz') {
       const joker = JOKERS.find((j) => j.id === myResult.jokerUsed);
       body = (
         <Center>

@@ -16,7 +16,9 @@ const IDLE_PHASES = ['LOBBY', 'MODE_MENU'];
 export function saveBackup(code: string, room: RoomState, now = Date.now(), storage: Storage = localStorage) {
   try {
     if (IDLE_PHASES.includes(room.meta.phase)) return;
-    storage.setItem(BACKUP_KEY, JSON.stringify({ code, savedAt: now, room } satisfies HostBackup));
+    // Les photos en transit (« À qui la photo ? ») sont lourdes et éphémères : pas dans la sauvegarde.
+    const { photoUploads: _uploads, ...light } = room;
+    storage.setItem(BACKUP_KEY, JSON.stringify({ code, savedAt: now, room: light } satisfies HostBackup));
   } catch {
     /* quota / navigation privée : tant pis */
   }

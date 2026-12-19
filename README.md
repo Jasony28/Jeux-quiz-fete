@@ -281,6 +281,23 @@ Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
   (IndexedDB du navigateur) : rien n'est mis en ligne, les téléphones reçoivent seulement l'énoncé.
 - Fichier : `src/data/betisier.json` — `{ "id", "type": "phrase", "theme", "prompt" (avec « ______ »), "ideas": [2 pistes], "spicy"? }`.
 
+## 📸 À qui la photo ? : déroulé
+
+1. **Dépôt** : au lancement, chaque joueur choisit 1 à 5 photos de sa galerie (réglage « Photos par joueur »,
+   3 par défaut). Le téléphone montre un aperçu (✕ pour retirer), réduit les photos (1024 px, JPEG) puis les envoie.
+   La TV affiche qui a fini (✅) ; la partie démarre quand tout le monde a envoyé ses photos, au bout de 2 minutes,
+   ou avec `Espace` (photos d'au moins 2 joueurs).
+2. **Jeu** : les photos passent sur la TV dans un **ordre 100 % aléatoire**. Chacun choisit sur son téléphone à
+   qui appartient la photo. Le propriétaire voit « 🤫 C'est TA photo » et choisit quelqu'un pour brouiller les
+   pistes (son choix ne compte pas) : personne ne peut deviner en regardant qui a répondu.
+3. **Révélation** après chaque photo : « C'était la photo de… », puis le choix de chaque joueur.
+
+- **Points** : +100 pour le bon propriétaire ; le propriétaire gagne **+50 par joueur piégé** (tout ×2 en finale).
+- **Vie privée** : une photo transite par la Realtime Database (`rooms/CODE/photoUploads`) quelques secondes ;
+  le PC hôte la récupère (IndexedDB, base `gsn-guess-photos`) et l'efface aussitôt du serveur. Les photos de la
+  partie précédente sont effacées du PC au lancement suivant. Le propriétaire de chaque photo n'est jamais
+  écrit sur le serveur avant la révélation.
+
 ## Barème
 
 | | Cash | Carré | Duo |
@@ -308,6 +325,7 @@ Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
 | Coup de Poker dans la majorité / hors majorité | ×2 / −75 | ×2 / −150 |
 | Abstention | 0 (badge Endormi) | 0 |
 
+- **À qui la photo ?** : +100 pour le bon propriétaire ; +50 au propriétaire par joueur piégé (×2 en finale).
 - **Grand Bêtisier** : **+100 par vote reçu** (+200 en finale) ; **🏆 Carton plein +200** (+400 en finale) quand
   tous les autres votants ont choisi la même réponse (2 votants minimum).
 

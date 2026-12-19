@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snow: true,
   betisierSpicy: false,
   betisierPhotos: true,
+  photoGuessCount: 3,
 };
 
 export function initialMeta(now: number): Meta {

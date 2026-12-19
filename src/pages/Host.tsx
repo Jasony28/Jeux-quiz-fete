@@ -5,14 +5,14 @@ import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
 import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
 import { MODES } from '../config/gameConfig';
 import { PauseOverlay, Snow } from '../components/ui';
-import { useHostEngine, wheelTarget } from '../host/useHostEngine';
+import { photosPerPlayer, useHostEngine, wheelTarget } from '../host/useHostEngine';
 import { HostBet, HostWheel } from '../host/HostV2Screens';
 import {
   BACKUP_EVERY_MS, clearBackup, loadBackup, restoredState, saveBackup, shouldOfferRestore, type HostBackup,
 } from '../lib/hostBackup';
 import { HostLobby, HostMenu } from '../host/HostLobbyMenu';
 import {
-  HostFinal, HostIntro, HostLeaderboard, HostQuestion, HostReveal, HostSuspense,
+  HostFinal, HostIntro, HostLeaderboard, HostPhotoDrop, HostQuestion, HostReveal, HostSuspense,
 } from '../host/HostGameScreens';
 import { HostAudio } from '../host/HostAudio';
 import { ReactionsOverlay } from '../host/Reactions';
@@ -212,6 +212,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       <main className="relative z-10 min-h-0 flex-1">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
         {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
+        {phase === 'PHOTO_DROP' && <HostPhotoDrop room={room} now={now} per={photosPerPlayer(room)} />}
         {phase === 'INTRO_ROUND' && <HostIntro room={room} />}
         {phase === 'WHEEL' && <HostWheel room={room} />}
         {phase === 'FINALE_BET' && <HostBet room={room} now={now} />}
@@ -251,7 +252,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
                   🎡 Roue <span className="kbd">W</span>
                 </button>
               )}
-              {['INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) && (
+              {['PHOTO_DROP', 'INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) && (
                 <button className="btn-or px-3 py-1.5" onClick={actions.next}>Suivant <span className="kbd bg-sapin/20">Espace</span></button>
               )}
               <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>

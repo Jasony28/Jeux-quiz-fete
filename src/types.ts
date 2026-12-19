@@ -3,6 +3,8 @@ import type { AVATARS, GENERATIONS, MODES, MUSIC_TYPES, INTENSITIES } from './co
 export type Phase =
   | 'LOBBY'
   | 'MODE_MENU'
+  /** « À qui la photo ? » : les joueurs envoient leurs photos depuis leur téléphone. */
+  | 'PHOTO_DROP'
   | 'INTRO_ROUND'
   | 'QUESTION'
   | 'LOCKED_SUSPENSE'
@@ -20,8 +22,8 @@ export type AvatarId = (typeof AVATARS)[number]['id'];
 export type MusicType = (typeof MUSIC_TYPES)[number]['id'];
 export type Intensity = (typeof INTENSITIES)[number]['id'];
 export type Difficulty = 'cash' | 'carre' | 'duo';
-export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier';
-export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text'>;
+export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier' | 'whose';
+export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text' | 'whose'>;
 export type JokerId = 'double' | 'shield' | 'poker';
 /** Événements de la Roue du Père Noël. */
 export type ModifierId = 'double' | 'turbo' | 'poison' | 'immunity' | 'cash_only' | 'anonymous' | 'swap' | 'normal';
@@ -174,6 +176,8 @@ export interface Settings {
   betisierSpicy?: boolean;
   /** Bêtisier : ajouter les photos chargées par l'hôte. */
   betisierPhotos?: boolean;
+  /** « À qui la photo ? » : photos à envoyer par joueur. */
+  photoGuessCount?: number;
 }
 
 export interface Player {
@@ -291,6 +295,8 @@ export interface RevealData {
   /** Effet de la roue appliqué et son explication. */
   modifier?: ModifierId | null;
   modifierNote?: string | null;
+  /** « À qui la photo ? » : propriétaire de la photo. */
+  ownerId?: string | null;
   /** Échange de Noël : joueurs dont les scores totaux ont été échangés. */
   swap?: { from: string; to: string } | null;
 }
@@ -333,4 +339,16 @@ export interface RoomState {
   reactions?: Record<string, Reaction>;
   /** Finale Tout ou Rien : mises des joueurs. */
   bets?: Record<string, Bet>;
+  /**
+   * « À qui la photo ? » : photos en transit (joueur → id → image JPEG en data URL).
+   * L'hôte les récupère et les efface aussitôt.
+   */
+  photoUploads?: Record<string, Record<string, PhotoUpload>>;
+  /** Nombre de photos reçues par joueur (confirmé par l'hôte). */
+  photoCounts?: Record<string, number>;
+}
+
+export interface PhotoUpload {
+  data: string;
+  at: number;
 }

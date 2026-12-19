@@ -61,6 +61,7 @@ export const FAMILLE_KINDS = {
   vote_double: { emoji: "🔮", label: "Double Vote" },
   free_text: { emoji: "✍️", label: "Réponse libre" },
   dossier: { emoji: "📁", label: "Dossier" },
+  whose: { emoji: "📸", label: "À qui la photo ?" },
 } as const;
 
 export const GENERATIONS = [
@@ -101,6 +102,25 @@ export const MODES = [
   { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
   { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre, paroles et année en alternance." },
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
+  { id: "photos", emoji: "📸", label: "À qui la photo ?", desc: "Chacun envoie des photos de sa galerie… devinez à qui elles sont !" },
+] as const;
+
+/* ---- À qui la photo ? -------------------------------------------- */
+
+/** Bonne personne trouvée. */
+export const GUESS_POINTS = 100;
+/** Pour le propriétaire, par joueur qui s'est trompé. */
+export const GUESS_FOOLED_POINTS = 50;
+export const PHOTO_DROP_SECONDS = 120;
+export const PHOTO_GUESS_DEFAULT = 3;
+/** Photos envoyées par les téléphones : petites (transit par le serveur). */
+export const GUESS_PHOTO_MAX_SIDE = 1024;
+export const GUESS_PHOTO_QUALITY = 0.72;
+export const GUESS_PROMPTS = [
+  "À qui appartient cette photo ?",
+  "Cette photo sort de la galerie de qui ?",
+  "Qui a cette photo dans son téléphone ?",
+  "À votre avis, c'est la photo de qui ?",
 ] as const;
 
 /* ---- Le Grand Bêtisier ------------------------------------------- */

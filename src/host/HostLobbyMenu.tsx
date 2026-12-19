@@ -174,9 +174,9 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
   );
 }
 
-const poolSize = (mode: GameMode) => DATA[mode].length;
+const poolSize = (mode: GameMode) => (mode === 'photos' ? 0 : DATA[mode].length);
 
-const playedCount = (mode: GameMode) => countUsed(mode, DATA[mode]);
+const playedCount = (mode: GameMode) => (mode === 'photos' ? 0 : countUsed(mode, DATA[mode]));
 
 function PhotoThumb({ id }: { id: string }) {
   const url = useImageUrl(id);
@@ -245,7 +245,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         <h1 className="font-display text-5xl font-bold text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
       </div>
-      <div className="grid grid-cols-5 gap-4 [@media(max-height:820px)]:gap-3">
+      <div className="grid grid-cols-3 gap-3 xl:grid-cols-6 [@media(max-height:820px)]:gap-2">
         {MODES.map((m) => (
           <button
             key={m.id}
@@ -260,7 +260,9 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             </div>
             <div className="mt-1 text-sm opacity-80">{m.desc}</div>
             <div className="mt-2 text-xs opacity-60">
-              {poolSize(m.id)} {m.id === 'betisier' ? 'manches' : 'questions'} · {poolSize(m.id) - playedCount(m.id)} jamais jouées
+              {m.id === 'photos'
+                ? 'Vos propres photos · de 1 à 5 par joueur'
+                : `${poolSize(m.id)} ${m.id === 'betisier' ? 'manches' : 'questions'} · ${poolSize(m.id) - playedCount(m.id)} jamais jouées`}
             </div>
           </button>
         ))}
@@ -273,7 +275,14 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           options={TIMER_OPTIONS.map((t) => ({ value: t, label: `${t}s` }))}
           onChange={(v) => set({ timerSeconds: v })}
         />
-        {mode === 'generations' ? (
+        {mode === 'photos' ? (
+          <Choice
+            label="Photos par joueur"
+            value={s.photoGuessCount ?? 3}
+            options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
+            onChange={(v) => set({ photoGuessCount: v })}
+          />
+        ) : mode === 'generations' ? (
           <Choice
             label="Questions par génération"
             value={s.perGenerationCount}
@@ -345,6 +354,16 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             <Toggle label="Jokers actifs (3 par joueur)" value={s.jokersEnabled} onChange={(v) => set({ jokersEnabled: v })} />
             <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <Toggle label="Bonus rapidité (majorité)" value={s.voteSpeedBonus} onChange={(v) => set({ voteSpeedBonus: v })} />
+          </>
+        )}
+        {mode === 'photos' && (
+          <>
+            <Toggle label="Mode anonyme (on ne voit pas qui a voté qui)" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
+            <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
+            <div className="col-span-full rounded-xl bg-white/5 px-3 py-2 text-sm opacity-80">
+              📸 Au lancement, chacun envoie ses photos depuis son téléphone (2 min max., <span className="kbd">Espace</span> pour commencer plus tôt).
+              Les photos de la partie précédente sont effacées de ce PC. +100 si tu trouves le bon propriétaire ; le propriétaire gagne +50 par joueur piégé.
+            </div>
           </>
         )}
         {mode === 'betisier' && (

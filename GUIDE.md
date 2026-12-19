@@ -112,6 +112,12 @@ Avant la soirée, sur l'ordinateur qui affiche la TV : menu → **🤡 Le Grand 
 (photos de famille, de soirées, d'animaux…). Elles restent sur cet ordinateur et ne sont jamais mises en ligne.
 Survolez une miniature puis ✕ pour en retirer une.
 
+## À qui la photo ?
+
+Menu → **📸 À qui la photo ?** → Lancer. Chacun choisit ses photos sur son téléphone (bouton « Choisir dans ma
+galerie »). Conseil à donner aux joueurs : des photos surprenantes (elles rapportent des points si personne ne
+devine), mais pas trop privées : elles s'affichent en grand sur la TV.
+
 ## Ajouter vos propres questions
 
 Remplacez les fichiers de `src/data/` (`culture_g.json`, `generations.json`, `musique.json`,

@@ -64,6 +64,10 @@ export function buildPlaylist(mode: GameMode, settings: Settings, storage?: Hist
       return out.map((q) => q.id);
     }
 
+    case 'photos':
+      // Les photos sont envoyées par les téléphones pendant la partie (voir le moteur).
+      return [];
+
     case 'betisier':
       // Les photos de l'hôte sont ajoutées par le moteur (elles sont sur l'appareil Hôte).
       return buildBetisierPlaylist(settings, [], storage);

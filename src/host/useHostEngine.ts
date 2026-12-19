@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, PHOTO_DROP_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
 import { DATA, getBetisierQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
-import { photoIds } from '../lib/photoStore';
+import { GUESS_PREFIX, guessPhotos, photoIds, shrinkImage } from '../lib/photoStore';
 import { buildBetisierPlaylist, fillPlayers, isPhotoId, photoQuestion } from '../utils/betisier';
 import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
@@ -18,7 +18,7 @@ import type {
   Settings, Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
-import { computeFreeTextResults, computeQuizResults, computeVoteResults } from '../utils/scoring';
+import { computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
 import { hashSeed, shuffle } from '../utils/shuffle';
 import { normalize } from '../utils/fuzzyMatch';
@@ -117,6 +117,33 @@ export function dossierAnswerId(room: RoomState): string | null {
   return eligibleActiveIds(room).find((id) => normalize(room.players?.[id]?.name ?? '') === target) ?? null;
 }
 
+/** « À qui la photo ? » : image de test pour les bots (couleur + prénom). */
+async function botPhoto(name: string, n: number): Promise<Blob> {
+  const c = document.createElement('canvas');
+  c.width = 800;
+  c.height = 600;
+  const g = c.getContext('2d')!;
+  g.fillStyle = PLAYER_COLORS[(hashSeed(name) + n) % PLAYER_COLORS.length];
+  g.fillRect(0, 0, 800, 600);
+  g.fillStyle = '#fff';
+  g.font = 'bold 64px sans-serif';
+  g.textAlign = 'center';
+  g.fillText(`📷 ${name}`, 400, 280);
+  g.fillText(`n° ${n + 1}`, 400, 370);
+  return new Promise((resolve) => c.toBlob((b) => resolve(b!), 'image/jpeg', 0.8));
+}
+
+/** Photos par joueur (réglage, 1 à 5). */
+export const photosPerPlayer = (r: RoomState) => Math.max(1, Math.min(5, r.settings.photoGuessCount ?? PHOTO_GUESS_DEFAULT));
+
+/** Propriétaire d'une photo de la partie (connu de l'hôte seulement). */
+export function photoOwnerId(r: RoomState): string | null {
+  const q = r.currentQuestion;
+  if (!q || q.kind !== 'whose') return null;
+  const owner = guessPhotos.owner(q.id);
+  return owner && r.players?.[owner] ? owner : null;
+}
+
 function botFreeText(): Submission {
   return { freeText: pick(BOT_FREE_TEXTS), submittedAt: 0 };
 }
@@ -167,7 +194,12 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       const partyFinale = r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
       let question: PublicQuestion;
-      if (mode === 'betisier') {
+      if (mode === 'photos') {
+        question = {
+          id, mode, kind: 'whose', eligible, image: id, isFinale: partyFinale,
+          prompt: GUESS_PROMPTS[hashSeed(`${code}:${id}`) % GUESS_PROMPTS.length],
+        };
+      } else if (mode === 'betisier') {
         const bq = isPhotoId(id) ? photoQuestion(id, `${code}:${r.meta.roundIndex}`) : getBetisierQuestion(id);
         if (!bq) return;
         const names = playersOf(r).filter(([, p]) => p.active).map(([, p]) => p.name);
@@ -300,6 +332,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const submissions = r.currentSubmissions ?? {};
     const multiplier = q.isFinale ? 2 : 1;
     const jokersEnabled = r.settings.jokersEnabled;
+    if (q.kind === 'whose') {
+      return { multiplier, ...computeWhoseResults({ submissions, eligibleIds, ownerId: photoOwnerId(r), multiplier }) };
+    }
     if (q.kind === 'free_text') {
       return {
         multiplier,
@@ -352,16 +387,20 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const scoresBefore = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
     const { results, multiplier, voteCounts, majorityIds, modifierNote, scores, swap } = computeResults(r, overrides, scoresBefore);
     const dossierId = q.kind === 'dossier' ? dossierAnswerId(r) : null;
-    const answer = q.kind === 'quiz' ? getQuizQuestion(q.id)!.answer : dossierId ? r.players?.[dossierId]?.name ?? '' : '';
+    const ownerId = q.kind === 'whose' ? photoOwnerId(r) : null;
+    const answer = q.kind === 'quiz'
+      ? getQuizQuestion(q.id)!.answer
+      : dossierId ? r.players?.[dossierId]?.name ?? ''
+      : ownerId ? r.players?.[ownerId]?.name ?? '' : '';
     const reveal: RevealData = {
       questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier,
-      modifier: q.modifier ?? null, modifierNote, swap,
+      modifier: q.modifier ?? null, modifierNote, swap, ownerId,
       freeVotes: q.kind === 'free_text' ? r.currentVotes ?? {} : undefined,
       freeAuthors: q.kind === 'free_text' ? r.freeAuthors ?? {} : undefined,
     };
     const entries = Object.entries(results);
     const subs = r.currentSubmissions ?? {};
-    const isVote = q.kind === 'vote_classic' || q.kind === 'vote_double' || q.kind === 'dossier';
+    const isVote = q.kind === 'vote_classic' || q.kind === 'vote_double' || q.kind === 'dossier' || q.kind === 'whose';
     const history: HistoryEntry = {
       questionId: q.id,
       mode: q.mode,
@@ -520,6 +559,105 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     [roomRef, startQuestion, showIntro, startWheel, startBet, update],
   );
 
+  /** Début d'une partie : bannière du mode puis question 1. */
+  const roundPatch = (r: RoomState, mode: GameMode, playlist: string[]): Record<string, unknown> => {
+    const m = MODES.find((x) => x.id === mode)!;
+    const unit = mode === 'betisier' ? 'manche' : mode === 'photos' ? 'photo' : 'question';
+    return {
+      'meta/phase': 'INTRO_ROUND',
+      'meta/activeMode': mode,
+      'meta/playlist': playlist,
+      'meta/totalQuestions': playlist.length,
+      'meta/questionIndex': 0,
+      'meta/roundIndex': r.meta.roundIndex + 1,
+      'meta/introTitle': `${m.emoji} ${m.label}`,
+      'meta/introSubtitle': `${playlist.length} ${unit}${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
+      'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
+      'meta/paused': false,
+      'meta/remainingMsOnPause': null,
+      'meta/step': null,
+      'meta/prep': freshPrep(0),
+      'meta/wheel': null,
+      'meta/pendingModifier': null,
+      currentQuestion: null,
+      currentSubmissions: null,
+      currentVotes: null,
+      freeAuthors: null,
+      hostOverrides: null,
+      reveal: null,
+      history: null,
+      bets: null,
+    };
+  };
+
+  /* ---- À qui la photo ? : dépôt des photos ------------------------ */
+
+  /** Les photos reçues sont traitées une par une (pas de dépassement du quota). */
+  const ingestChain = useRef<Promise<void>>(Promise.resolve());
+  const ingesting = useRef(0);
+
+  const ownedCount = (pid: string) => guessPhotos.ids().filter((id) => guessPhotos.owner(id) === pid).length;
+
+  /** Récupère une photo envoyée par un téléphone, la garde sur ce PC et l'efface du serveur. */
+  const ingestPhoto = useCallback(
+    (pid: string, photoId: string, data: string) => {
+      ingesting.current++;
+      ingestChain.current = ingestChain.current.then(async () => {
+        const r = roomRef.current;
+        try {
+          const ok = !!r?.players?.[pid] && r.meta.phase === 'PHOTO_DROP' && photoId.startsWith(GUESS_PREFIX)
+            && typeof data === 'string' && data.startsWith('data:image/') && ownedCount(pid) < photosPerPlayer(r);
+          if (ok) {
+            const raw = await (await fetch(data)).blob();
+            // Re-compression : vérifie que c'est bien une image et limite sa taille.
+            await guessPhotos.put(photoId, await shrinkImage(raw, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY), pid);
+          }
+        } catch {
+          /* image illisible : ignorée */
+        }
+        await backend.update(path, { [`photoUploads/${pid}/${photoId}`]: null, [`photoCounts/${pid}`]: ownedCount(pid) });
+      }).finally(() => {
+        ingesting.current--;
+      });
+    },
+    [roomRef, path],
+  );
+
+  /** Bots de test : images générées directement sur le PC hôte. */
+  const botPhotos = useCallback(
+    (pid: string, name: string, round: number, per: number) => {
+      ingesting.current++;
+      ingestChain.current = ingestChain.current.then(async () => {
+        for (let n = ownedCount(pid); n < per; n++) await guessPhotos.put(`${GUESS_PREFIX}b${round}${pid}${n}`, await botPhoto(name, n), pid);
+        await backend.update(path, { [`photoCounts/${pid}`]: ownedCount(pid) });
+      }).finally(() => {
+        ingesting.current--;
+      });
+    },
+    [path],
+  );
+
+  /** Photos utilisables : celles des joueurs encore dans la partie. */
+  const usablePhotos = (r: RoomState) => guessPhotos.ids().filter((id) => {
+    const o = guessPhotos.owner(id);
+    return !!o && !!r.players?.[o];
+  });
+  /** Il faut les photos d'au moins 2 joueurs. */
+  const dropReady = (r: RoomState) => ingesting.current === 0 && new Set(usablePhotos(r).map(guessPhotos.owner)).size >= 2;
+
+  /** Fin du dépôt : ordre 100 % aléatoire, puis bannière et première photo. */
+  const finishDrop = useCallback(() => {
+    const r = roomRef.current;
+    if (!r || r.meta.phase !== 'PHOTO_DROP') return;
+    if (!dropReady(r)) {
+      // Temps écoulé sans assez de photos : retour au menu.
+      update({ 'meta/phase': 'MODE_MENU', 'meta/phaseEndsAt': null, photoUploads: null, photoCounts: null });
+      return;
+    }
+    update({ ...roundPatch(r, 'photos', shuffle(usablePhotos(r))), 'meta/roundIndex': r.meta.roundIndex, photoUploads: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomRef, update]);
+
   /* ---- Actions Hôte ---------------------------------------------- */
 
   const actions = useMemo(() => {
@@ -532,37 +670,28 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       startMode(mode: GameMode, resetScores: boolean): string | null {
         const r = get();
+        const scores: Record<string, unknown> = {};
+        if (resetScores) for (const [pid] of playersOf(r)) scores[`players/${pid}/score`] = 0;
+        if (mode === 'photos') {
+          // Dépôt des photos d'abord ; la partie démarre quand tout le monde a envoyé les siennes.
+          const patch = {
+            ...roundPatch(r, mode, []),
+            ...scores,
+            'meta/phase': 'PHOTO_DROP',
+            'meta/introTitle': null,
+            'meta/introSubtitle': null,
+            'meta/phaseEndsAt': serverNow() + PHOTO_DROP_SECONDS * 1000,
+            'meta/prep': null,
+            photoUploads: null,
+            photoCounts: null,
+          };
+          void guessPhotos.clear().then(() => update(patch));
+          return null;
+        }
         const playlist = mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
         if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
         prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
-        const m = MODES.find((x) => x.id === mode)!;
-        const patch: Record<string, unknown> = {
-          'meta/phase': 'INTRO_ROUND',
-          'meta/activeMode': mode,
-          'meta/playlist': playlist,
-          'meta/totalQuestions': playlist.length,
-          'meta/questionIndex': 0,
-          'meta/roundIndex': r.meta.roundIndex + 1,
-          'meta/introTitle': `${m.emoji} ${m.label}`,
-          'meta/introSubtitle': `${playlist.length} ${mode === 'betisier' ? 'manche' : 'question'}${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
-          'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
-          'meta/paused': false,
-          'meta/remainingMsOnPause': null,
-          'meta/step': null,
-          'meta/prep': freshPrep(0),
-          'meta/wheel': null,
-          'meta/pendingModifier': null,
-          currentQuestion: null,
-          currentSubmissions: null,
-          currentVotes: null,
-          freeAuthors: null,
-          hostOverrides: null,
-          reveal: null,
-          history: null,
-          bets: null,
-        };
-        if (resetScores) for (const [pid] of playersOf(r)) patch[`players/${pid}/score`] = 0;
-        update(patch);
+        update({ ...roundPatch(r, mode, playlist), ...scores });
         return null;
       },
 
@@ -573,6 +702,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         switch (phase) {
           case 'LOBBY':
             return update({ 'meta/phase': 'MODE_MENU' });
+          case 'PHOTO_DROP':
+            // Espace : on commence avec les photos déjà reçues (2 joueurs minimum).
+            if (dropReady(r)) once(`drop-${r.meta.roundIndex}`, finishDrop);
+            return undefined;
           case 'INTRO_ROUND':
             return once(`intro-${questionIndex}-${r.meta.phaseEndsAt}`, () => advanceTo(questionIndex, { intro: true }));
           case 'WHEEL': {
@@ -713,7 +846,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         });
       },
     };
-  }, [roomRef, update, lockQuestion, startFreeVote, startVoting, revealQuestion, advanceTo, startWheel, setOverride]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomRef, update, lockQuestion, startFreeVote, startVoting, revealQuestion, advanceTo, startWheel, setOverride, finishDrop]);
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
@@ -728,6 +862,21 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (!r || r.meta.paused) return;
       const m = r.meta;
       const now = serverNow();
+
+      // « À qui la photo ? » : récupération des photos, bots, fin du dépôt.
+      if (m.phase === 'PHOTO_DROP') {
+        const per = photosPerPlayer(r);
+        for (const [pid, list] of Object.entries(r.photoUploads ?? {}))
+          for (const [photoId, up] of Object.entries(list ?? {}))
+            if (up) once(`ingest-${photoId}-${up.at}`, () => ingestPhoto(pid, photoId, up.data));
+        for (const [pid, p] of playersOf(r))
+          if (p.isBot && p.active) once(`botphotos-${m.roundIndex}-${pid}`, () => botPhotos(pid, p.name, m.roundIndex, per));
+        const counts = r.photoCounts ?? {};
+        const active = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
+        const allSent = active.length >= 2 && active.every((id) => (counts[id] ?? 0) >= per);
+        const timeUp = !!m.phaseEndsAt && now >= m.phaseEndsAt;
+        if ((allSent && dropReady(r)) || (timeUp && ingesting.current === 0)) once(`drop-${m.roundIndex}`, finishDrop);
+      }
 
       if (m.phase === 'INTRO_ROUND' && m.phaseEndsAt && now >= m.phaseEndsAt) {
         once(`intro-${m.questionIndex}-${m.phaseEndsAt}`, () => advanceTo(m.questionIndex, { intro: true }));
@@ -781,7 +930,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           }
           if (subs[pid]) continue;
           once(`bot-${stepKey}-${pid}`, () => {
-            const sub = q.kind === 'quiz' ? botQuizAnswer(q) : q.kind === 'free_text' ? botFreeText() : botVote(pid, r);
+            const sub = q.kind === 'quiz' ? botQuizAnswer(q)
+              : q.kind === 'free_text' ? botFreeText()
+              : q.kind === 'whose' ? { targetId: pick(eligibleActiveIds(r).filter((id) => id !== pid)) ?? null, submittedAt: 0 }
+              : botVote(pid, r);
             backend.set(`${path}/currentSubmissions/${pid}`, clean({ ...sub, submittedAt: now }));
           });
         }
@@ -839,7 +991,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       for (const t of timers) clearTimeout(t);
       timers.clear();
     };
-  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, startVoting, revealQuestion, actions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, startVoting, revealQuestion, actions, ingestPhoto, botPhotos, finishDrop]);
 
   return actions;
 }

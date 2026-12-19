@@ -194,6 +194,9 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       }, delay));
       return;
     }
+    case 'PHOTO_DROP':
+      narrator.say('photoDrop');
+      return;
     case 'FINALE_BET':
       narrator.say('finaleBet');
       return;
@@ -238,6 +241,15 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
         const tease = pickTease(results, names, wrongStreaks);
         if (tease) items.push(narrator.line(tease.key, tease.vars));
         narrator.enqueue(items);
+        return;
+      }
+      if (q.kind === 'whose') {
+        const owner = rev.ownerId ? names[rev.ownerId] : null;
+        if (!owner) return;
+        const guessers = ids.filter((id) => id !== rev.ownerId && !results[id].asleep);
+        const found = guessers.filter((id) => results[id].correct);
+        const key = guessers.length >= 2 && !found.length ? 'photoNobody' : guessers.length >= 2 && found.length === guessers.length ? 'photoEveryone' : 'photoOwner';
+        narrator.say(key, { name: owner });
         return;
       }
       const majority = rev.majorityIds ?? [];

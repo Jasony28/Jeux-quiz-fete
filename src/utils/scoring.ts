@@ -1,4 +1,4 @@
-import { BASE_POINTS, CONTRE_GENERATION_BONUS, VOTE_POINTS } from '../config/gameConfig';
+import { BASE_POINTS, CONTRE_GENERATION_BONUS, GUESS_FOOLED_POINTS, GUESS_POINTS, VOTE_POINTS } from '../config/gameConfig';
 import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, SpeedBonusMode, Submission, VoteKind } from '../types';
 import { fuzzyMatch, isNumericAnswer, normalize } from './fuzzyMatch';
 import { computeRanks, speedBonus } from './speedBonus';
@@ -293,4 +293,55 @@ export function applyScores(
   const out: Record<string, number> = {};
   for (const [pid, before] of Object.entries(scoresBefore)) out[pid] = before + (results[pid]?.points ?? 0);
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* À qui la photo ?                                                    */
+/* ------------------------------------------------------------------ */
+
+export interface WhoseScoringInput {
+  submissions: Record<string, Submission>;
+  eligibleIds: string[];
+  /** Propriétaire de la photo (null : inconnu, personne ne marque). */
+  ownerId: string | null;
+  multiplier: number;
+}
+
+/**
+ * +100 pour chaque joueur qui trouve le propriétaire ; le propriétaire gagne +50
+ * par joueur qui s'est trompé (son propre choix, pour brouiller les pistes, ne compte pas).
+ * `votesReceived` = nombre de joueurs piégés pour le propriétaire.
+ */
+export function computeWhoseResults(input: WhoseScoringInput): {
+  results: Record<string, PlayerResult>;
+  voteCounts: Record<string, number>;
+} {
+  const { submissions, eligibleIds, ownerId, multiplier } = input;
+  const results: Record<string, PlayerResult> = {};
+  const voteCounts: Record<string, number> = {};
+  let fooled = 0;
+  for (const pid of eligibleIds) {
+    const r = emptyResult();
+    results[pid] = r;
+    const sub = submissions[pid];
+    r.targetId = sub?.targetId ?? null;
+    r.submittedAt = sub?.submittedAt ?? null;
+    if (pid === ownerId) continue;
+    if (!r.targetId) {
+      r.asleep = true;
+      continue;
+    }
+    voteCounts[r.targetId] = (voteCounts[r.targetId] ?? 0) + 1;
+    if (ownerId && r.targetId === ownerId) {
+      r.correct = r.exact = r.inMajority = true;
+      r.base = GUESS_POINTS * multiplier;
+    } else if (ownerId) fooled++;
+    r.points = r.base;
+  }
+  const owner = ownerId ? results[ownerId] : undefined;
+  if (owner) {
+    owner.votesReceived = fooled;
+    owner.base = owner.points = fooled * GUESS_FOOLED_POINTS * multiplier;
+  }
+  return { results, voteCounts };
 }
