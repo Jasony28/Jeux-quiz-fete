@@ -190,6 +190,8 @@ class Narrator {
   getSnapshot = () => this.snapshot;
   private emit(patch: Partial<NarratorSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
+    // La musique et les effets baissent pendant que le narrateur parle.
+    if (patch.speaking !== undefined) soundManager.setVoiceDucked(patch.speaking);
     for (const l of this.listeners) l();
   }
 

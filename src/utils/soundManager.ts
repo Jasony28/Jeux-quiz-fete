@@ -18,9 +18,13 @@ export interface SoundSnapshot {
   muted: boolean;
   volume: number;
   state: AudioState;
+  /** Le narrateur parle : effets et extraits musicaux baissés. */
+  voiceDucked: boolean;
 }
 
 const MUTE_KEY = 'gsn_muted';
+/** Niveau des effets / de la musique pendant que le narrateur parle. */
+export const VOICE_DUCK = 0.25;
 const VOLUME_KEY = 'gsn_volume';
 
 /** Délai minimal entre deux occurrences d'un même son (ms) : évite les rafales. */
@@ -51,6 +55,7 @@ const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v))
 class SoundManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private fx: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private drum: GainNode | null = null;
   private drumTimer: ReturnType<typeof setTimeout> | null = null;
@@ -66,6 +71,7 @@ class SoundManager {
       muted: readStorage(MUTE_KEY) === '1',
       volume: stored === null ? 0.8 : clamp01(Number(stored)),
       state: typeof window !== 'undefined' && this.AudioCtor() ? 'suspended' : 'unavailable',
+      voiceDucked: false,
     };
   }
 
@@ -78,7 +84,12 @@ class SoundManager {
   getSnapshot = () => this.snapshot;
   private emit(patch: Partial<SoundSnapshot>) {
     const next = { ...this.snapshot, ...patch };
-    if (next.muted === this.snapshot.muted && next.volume === this.snapshot.volume && next.state === this.snapshot.state) return;
+    if (
+      next.muted === this.snapshot.muted &&
+      next.volume === this.snapshot.volume &&
+      next.state === this.snapshot.state &&
+      next.voiceDucked === this.snapshot.voiceDucked
+    ) return;
     this.snapshot = next;
     for (const l of this.listeners) l();
   }
@@ -108,8 +119,13 @@ class SoundManager {
       compressor.connect(ctx.destination);
       const master = ctx.createGain();
       master.connect(compressor);
+      // Bus des effets, baissé pendant que le narrateur parle.
+      const fx = ctx.createGain();
+      fx.gain.value = this.snapshot.voiceDucked ? VOICE_DUCK : 1;
+      fx.connect(master);
       this.ctx = ctx;
       this.master = master;
+      this.fx = fx;
       this.applyGain();
       ctx.onstatechange = () => this.emit({ state: ctx.state === 'running' ? 'running' : 'suspended' });
       this.emit({ state: ctx.state === 'running' ? 'running' : 'suspended' });
@@ -163,6 +179,17 @@ class SoundManager {
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(target, t, 0.015);
   }
+
+  /** Baisse (narrateur qui parle) ou remonte en douceur les effets et la musique. */
+  setVoiceDucked = (on: boolean) => {
+    if (on === this.snapshot.voiceDucked) return;
+    this.emit({ voiceDucked: on });
+    if (!this.ctx || !this.fx) return;
+    const t = this.ctx.currentTime;
+    this.fx.gain.cancelScheduledValues(t);
+    // Baisse rapide avant la voix, remontée lente après.
+    this.fx.gain.setTargetAtTime(on ? VOICE_DUCK : 1, t, on ? 0.05 : 0.35);
+  };
 
   setMuted = (muted: boolean) => {
     writeStorage(MUTE_KEY, muted ? '1' : '0');
@@ -256,7 +283,7 @@ class SoundManager {
 
     // Chaque effet a son propre bus, libéré à la fin (compte des voix).
     const bus = ctx.createGain();
-    bus.connect(this.master!);
+    bus.connect(this.fx!);
     const length = this.render(ctx, bus, name);
     this.voices++;
     setTimeout(() => {
@@ -337,7 +364,7 @@ class SoundManager {
     if (!ctx) return;
     const dur = Math.max(0.3, Math.min(10, durationMs / 1000));
     const bus = ctx.createGain();
-    bus.connect(this.master!);
+    bus.connect(this.fx!);
     const t0 = ctx.currentTime;
     bus.gain.setValueAtTime(0.35, t0);
     bus.gain.linearRampToValueAtTime(1, t0 + dur);

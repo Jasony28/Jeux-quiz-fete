@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PublicQuestion } from '../types';
-import { useSound } from '../utils/soundManager';
+import { useSound, VOICE_DUCK } from '../utils/soundManager';
 
 const LOAD_TIMEOUT_MS = 8000;
 
@@ -9,7 +9,7 @@ const LOAD_TIMEOUT_MS = 8000;
  * À monter avec `key={question.id}` : chaque question repart d'un lecteur neuf.
  * - respecte clipStartSec / clipEndSec ;
  * - suit le volume général et la coupure (M) du soundManager ;
- * - baisse le volume pendant le suspense (`ducked`) ;
+ * - baisse le volume pendant le suspense (`ducked`) et quand le narrateur parle ;
  * - fichier absent / illisible : `onError` → la question repasse en mode texte, sans plantage.
  */
 export function HostAudio({ question, paused, ducked, onPlayingChange, onError }: {
@@ -20,7 +20,7 @@ export function HostAudio({ question, paused, ducked, onPlayingChange, onError }
   onError: () => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
-  const { muted, volume } = useSound();
+  const { muted, volume, voiceDucked } = useSound();
   const [failed, setFailed] = useState(false);
   const url = question.audioUrl ?? null;
   const start = Math.max(0, question.clipStartSec ?? 0);
@@ -65,8 +65,8 @@ export function HostAudio({ question, paused, ducked, onPlayingChange, onError }
     const a = audio.current;
     if (!a) return;
     a.muted = muted;
-    a.volume = Math.min(1, Math.max(0, volume * (ducked ? 0.35 : 1)));
-  }, [muted, volume, ducked]);
+    a.volume = Math.min(1, Math.max(0, volume * (ducked ? 0.35 : 1) * (voiceDucked ? VOICE_DUCK : 1)));
+  }, [muted, volume, ducked, voiceDucked]);
 
   // Lancement automatique, pause repas et reprise.
   useEffect(() => {
