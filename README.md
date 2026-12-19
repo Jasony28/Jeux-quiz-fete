@@ -92,7 +92,13 @@ en 8 s fait repasser la question en mode texte, sans bloquer la partie.
 Un présentateur lit les questions, annonce les manches, commente les résultats et appelle les joueurs par leur
 prénom (accueil des nouveaux joueurs, plus rapide félicité, chambrage contre-génération, leader, podium).
 
-- **Voix naturelle intégrée** (par défaut) : synthèse neuronale Piper, voix française « Siwis », calculée
+- **Voix premium « Fred »** (ElevenLabs, par défaut quand elle est en ligne) : la clé reste sur le serveur, dans une
+  fonction Firebase (`functions/index.js`) ; le PC Hôte n'envoie que le texte. Mise en service et garde-fous :
+  [`docs/VOIX_FRED.md`](docs/VOIX_FRED.md).
+- **Vannes** : Fred chambre gentiment les joueurs qui se trompent, par leur prénom (erreur seule ou en groupe, série
+  de 3 erreurs, poker perdu, joker double gâché, sa propre génération ratée, joueur endormi, lanterne rouge).
+  Jusqu'à 30 variantes par situation, tirées sans répétition.
+- **Voix naturelle intégrée** (secours gratuit) : synthèse neuronale Piper, voix française « Siwis », calculée
   directement dans le navigateur du PC Hôte (WebAssembly + onnxruntime-web), sans compte ni clé. Le modèle
   (≈ 60-70 Mo) est téléchargé une seule fois à l'ouverture de `/host` puis gardé dans le Cache Storage :
   d'abord la version récente sur Hugging Face, sinon la copie locale `public/tts/` (crédits et licences :

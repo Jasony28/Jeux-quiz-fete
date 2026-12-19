@@ -1,9 +1,11 @@
 import { isNaturalVoice, narrator, useNarratorState } from './narrator';
 import { PIPER_VOICE_NAME, PIPER_VOICE_URI, piperSupported } from './piperVoice';
+import { PREMIUM_VOICE_NAME, PREMIUM_VOICE_URI, premiumUrl } from './premiumVoice';
 
 /** Panneau de réglage du narrateur (PC Hôte), mémorisé dans le localStorage. */
 export function NarratorPanel({ onClose }: { onClose: () => void }) {
-  const { settings: s, voices, activeVoice, supported, piper } = useNarratorState();
+  const { settings: s, voices, activeVoice, supported, piper, premium } = useNarratorState();
+  const usingPremium = activeVoice === PREMIUM_VOICE_URI;
   const usingPiper = activeVoice === PIPER_VOICE_URI;
   const set = narrator.setSettings.bind(narrator);
   const current = usingPiper ? undefined : voices.find((v) => v.uri === (s.voiceURI ?? activeVoice));
@@ -33,12 +35,21 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
           value={s.voiceURI ?? ''}
           onChange={(e) => set({ voiceURI: e.target.value || null })}
         >
-          <option value="" className="text-black">Automatique (recommandé : voix naturelle du jeu)</option>
+          <option value="" className="text-black">Automatique (recommandé : Fred, sinon voix naturelle du jeu)</option>
+          {premiumUrl() && <option value={PREMIUM_VOICE_URI} className="text-black">⭐ {PREMIUM_VOICE_NAME}</option>}
           {piperSupported() && <option value={PIPER_VOICE_URI} className="text-black">⭐ {PIPER_VOICE_NAME}</option>}
           {voices.map((v) => (
             <option key={v.uri} value={v.uri} className="text-black">{isNaturalVoice(v.name) ? '⭐ ' : ''}{v.name} ({v.lang})</option>
           ))}
         </select>
+        {usingPremium && (
+          <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">
+            🎙️ Fred (ElevenLabs) {premium === 'ok' ? 'est en ligne ✅' : 'sera utilisé dès la première phrase'}.
+          </span>
+        )}
+        {premium === 'error' && (s.voiceURI === null || s.voiceURI === PREMIUM_VOICE_URI) && (
+          <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">⚠️ Fred est indisponible pour le moment : voix naturelle du jeu utilisée.</span>
+        )}
         {usingPiper && piper.status === 'loading' && (
           <span className="mt-2 block rounded-xl bg-white/10 p-2 text-sm">
             ⏳ Téléchargement de la voix naturelle : {Math.round(piper.progress * 100)} % (une seule fois, ≈ 70 Mo). En attendant, la voix du système prend le relais.

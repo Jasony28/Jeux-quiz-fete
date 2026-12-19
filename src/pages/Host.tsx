@@ -149,7 +149,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   const sound = useSound();
   const backup = useHostBackup(code, room);
   useHostSounds(room, now);
-  useNarrator(room);
+  useNarrator(room, code);
   const voice = useNarratorState();
   const [narratorPanel, setNarratorPanel] = useState(false);
 

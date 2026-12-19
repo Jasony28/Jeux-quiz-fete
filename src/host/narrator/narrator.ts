@@ -4,12 +4,14 @@ import type { PublicQuestion } from '../../types';
 import { soundManager } from '../../utils/soundManager';
 import { NARRATOR_AUDIO } from './audioManifest';
 import { PIPER_VOICE_URI, piperSupported, piperVoice, type PiperStatus } from './piperVoice';
+import { PREMIUM_VOICE_URI, premiumVoice, type PremiumStatus } from './premiumVoice';
 
 /**
  * Narrateur vocal façon présentateur télé — EXCLUSIVEMENT sur le PC Hôte.
  * Ce module n'est importé que par l'écran /host (jamais par /play).
  *
- * - Voix : voix naturelle intégrée (Piper, voir piperVoice.ts) par défaut,
+ * - Voix : « Fred » (ElevenLabs, via la fonction Firebase, voir premiumVoice.ts) par défaut,
+ *   puis voix naturelle intégrée (Piper, voir piperVoice.ts),
  *   sinon Web Speech API (window.speechSynthesis), voix françaises du système.
  * - Surcouche MP3 facultative déclarée dans audioManifest.ts.
  * - File d'attente simple (speak / stop / skip), erreurs silencieuses,
@@ -43,6 +45,8 @@ export interface NarratorSnapshot {
   speaking: boolean;
   /** État de la voix naturelle intégrée (téléchargement unique). */
   piper: { status: PiperStatus; progress: number };
+  /** État de la voix premium (Fred, ElevenLabs). */
+  premium: PremiumStatus;
 }
 
 export type Vars = Record<string, string | number>;
@@ -151,6 +155,8 @@ class Narrator {
   private safety: ReturnType<typeof setTimeout> | null = null;
   private utterance: SpeechSynthesisUtterance | null = null;
   private audio: HTMLAudioElement | null = null;
+  /** Variantes restantes par moment (tirage sans remise : pas de répétition avant d'avoir tout entendu). */
+  private bags = new Map<string, number[]>();
   private lastVariant = new Map<string, number>();
   private listeners = new Set<() => void>();
   private snapshot: NarratorSnapshot;
@@ -163,7 +169,9 @@ class Narrator {
       supported: !!this.synth || piperSupported(),
       speaking: false,
       piper: { status: piperVoice.status, progress: piperVoice.progress },
+      premium: premiumVoice.status,
     };
+    premiumVoice.onChange(() => this.emit({ premium: premiumVoice.status, activeVoice: this.activeVoiceUri() }));
     piperVoice.onChange(() =>
       this.emit({ piper: { status: piperVoice.status, progress: piperVoice.progress }, activeVoice: this.activeVoiceUri() }),
     );
@@ -224,7 +232,19 @@ class Narrator {
   /** La voix naturelle du jeu est-elle demandée (et utilisable) ? */
   private wantsPiper(): boolean {
     const uri = this.settings.voiceURI;
-    return (uri === null || uri === PIPER_VOICE_URI) && piperSupported() && piperVoice.status !== 'error';
+    return (uri === null || uri === PIPER_VOICE_URI || uri === PREMIUM_VOICE_URI) && piperSupported() && piperVoice.status !== 'error';
+  }
+
+  /** Voix premium (Fred) demandée et utilisable ? (sinon repli sur la voix naturelle intégrée). */
+  private wantsPremium(): boolean {
+    const uri = this.settings.voiceURI;
+    return (uri === null || uri === PREMIUM_VOICE_URI) && premiumVoice.available();
+  }
+
+  /** Code de la partie (exigé par le serveur de la voix premium). */
+  setRoom(code: string | null) {
+    premiumVoice.setRoom(code);
+    this.emit({ activeVoice: this.activeVoiceUri() });
   }
 
   private piperReady(): boolean {
@@ -232,6 +252,7 @@ class Narrator {
   }
 
   private activeVoiceUri(): string | null {
+    if (this.wantsPremium()) return PREMIUM_VOICE_URI;
     if (this.wantsPiper()) return PIPER_VOICE_URI;
     return this.pickVoice(this.settings.voiceURI)?.voiceURI ?? null;
   }
@@ -243,7 +264,7 @@ class Narrator {
 
   private pickVoice(uri: string | null): SpeechSynthesisVoice | null {
     if (uri) {
-      const chosen = uri === PIPER_VOICE_URI ? undefined : this.allVoices.find((v) => v.voiceURI === uri);
+      const chosen = uri === PIPER_VOICE_URI || uri === PREMIUM_VOICE_URI ? undefined : this.allVoices.find((v) => v.voiceURI === uri);
       if (chosen) return chosen;
     }
     let best: SpeechSynthesisVoice | null = null;
@@ -264,13 +285,28 @@ class Narrator {
   /** Tire une variante (différente de la précédente) et la remplit. */
   line(key: NarratorLineKey, vars?: Vars): Item {
     const variants = NARRATOR_LINES[key];
-    const last = this.lastVariant.get(key);
-    let i = Math.floor(Math.random() * variants.length);
-    if (variants.length > 1 && i === last) i = (i + 1) % variants.length;
-    this.lastVariant.set(key, i);
+    const i = this.draw(key, variants.length);
     const template = variants[i];
     const file = NARRATOR_AUDIO[`${key}.${i}`];
     return { text: fillLine(template, vars), audio: file && !/\{\w+\}/.test(template) ? file : undefined };
+  }
+
+  /** Tire un numéro de variante sans remise ; le sac se remplit quand il est vide (jamais deux fois de suite la même). */
+  private draw(key: string, count: number): number {
+    let bag = this.bags.get(key);
+    if (!bag?.length) {
+      bag = Array.from({ length: count }, (_, k) => k);
+      for (let k = bag.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1));
+        [bag[k], bag[j]] = [bag[j], bag[k]];
+      }
+      const last = this.lastVariant.get(key);
+      if (count > 1 && bag[bag.length - 1] === last) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      this.bags.set(key, bag);
+    }
+    const i = bag.pop()!;
+    this.lastVariant.set(key, i);
+    return i;
   }
 
   /** Raccourci : met une réplique dans la file. */
@@ -286,7 +322,10 @@ class Narrator {
       const text = cleanSpeech(item.text);
       if (text || item.audio) this.queue.push({ ...item, text });
       // Voix naturelle : on prépare l'audio pendant que la réplique précédente est lue.
-      if (text && !item.audio && this.piperReady()) piperVoice.synthesize(text, this.settings.rate).catch(() => {});
+      if (text && !item.audio) {
+        if (this.wantsPremium()) premiumVoice.synthesize(text, this.settings.rate).catch(() => {});
+        else if (this.piperReady()) piperVoice.synthesize(text, this.settings.rate).catch(() => {});
+      }
     }
     if (!this.busy) this.next(this.token);
   }
@@ -373,6 +412,17 @@ class Narrator {
         /* on retombe sur la voix */
       }
     }
+    if (item.text && this.wantsPremium()) {
+      this.speakBlob(premiumVoice.synthesize(item.text, this.settings.rate), item.text, vol, done, token, () =>
+        this.speakLocal(item, vol, done, token),
+      );
+      return;
+    }
+    this.speakLocal(item, vol, done, token);
+  }
+
+  /** Voix naturelle intégrée (attendue quelques secondes si elle charge), sinon voix du système. */
+  private speakLocal(item: Item, vol: number, done: () => void, token: number) {
     if (item.text && this.wantsPiper() && piperVoice.status === 'loading') {
       // Voix naturelle en cours de chargement (souvent 1-2 s depuis le cache) : on l'attend un peu.
       this.clearSafety();
@@ -395,12 +445,18 @@ class Narrator {
 
   /** Lecture avec la voix naturelle intégrée ; repli sur la voix du système en cas d'échec. */
   private speakPiper(text: string, volume: number, done: () => void, token: number) {
+    this.speakBlob(piperVoice.synthesize(text, this.settings.rate), text, volume, done, token, () =>
+      this.speakText(text, volume, done),
+    );
+  }
+
+  /** Joue un audio synthétisé (voix premium ou intégrée) ; `fallback` si la synthèse échoue. */
+  private speakBlob(job: Promise<Blob>, text: string, volume: number, done: () => void, token: number, fallback: () => void) {
     // La synthèse prend un peu de temps : le délai de secours ne démarre qu'une fois l'audio prêt.
     this.clearSafety();
     this.safety = setTimeout(done, 20000);
     const rate = this.settings.rate;
-    piperVoice
-      .synthesize(text, rate)
+    job
       .then((blob) => {
         if (token !== this.token) return;
         const url = URL.createObjectURL(blob);
@@ -419,9 +475,11 @@ class Narrator {
       })
       .catch((e) => {
         if (token !== this.token) return;
-        console.warn('[narrateur] voix naturelle en échec, repli sur la voix du système', e);
+        console.warn('[narrateur] voix en échec, repli', e);
         this.audio = null;
-        this.speakText(text, volume, done);
+        this.clearSafety();
+        this.safety = setTimeout(done, Math.max(SAFETY_MIN_MS, estimateSpeechMs(text, rate) + 2500));
+        fallback();
       });
   }
 
@@ -452,12 +510,12 @@ class Narrator {
    */
   readingDelayMs(q: PublicQuestion): number {
     const s = this.settings;
-    if (!s.readQuestions || !s.waitForReading || !this.canSpeak() || (!this.synth && !this.piperReady())) return 0;
+    if (!s.readQuestions || !s.waitForReading || !this.canSpeak() || (!this.synth && !this.piperReady() && !this.wantsPremium())) return 0;
     const text = questionText(q);
     if (!text) return 0;
     // + l'annonce « Question n » qui précède.
     // + le temps de synthèse de la voix naturelle.
-    return Math.min(MAX_READING_MS, estimateSpeechMs(text, s.rate) + (this.piperReady() ? 2000 : 1200));
+    return Math.min(MAX_READING_MS, estimateSpeechMs(text, s.rate) + (this.piperReady() || this.wantsPremium() ? 2000 : 1200));
   }
 }
 

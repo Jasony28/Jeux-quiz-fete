@@ -3,7 +3,7 @@ import { MODES, MUSIC_TYPES, WHEEL_EVENTS } from '../../config/gameConfig';
 import { getQuizQuestion } from '../../data';
 import { serverNow } from '../../lib/hooks';
 import { playersOf } from '../../lib/room';
-import type { RoomState } from '../../types';
+import type { PlayerResult, RoomState } from '../../types';
 import { useSound } from '../../utils/soundManager';
 import type { NarratorLineKey } from '../../config/narratorLines';
 import { joinNames, narrator, questionText } from './narrator';
@@ -13,7 +13,7 @@ import { joinNames, narrator, questionText } from './narrator';
  * Règle « zéro cacophonie » : la parole est coupée à chaque changement de
  * phase, pendant la pause et dès qu'un extrait musical est joué.
  */
-export function useNarrator(room: RoomState | null | undefined) {
+export function useNarrator(room: RoomState | null | undefined, code?: string) {
   const sound = useSound();
   const phase = room?.meta.phase ?? null;
   const paused = !!room?.meta.paused;
@@ -24,6 +24,11 @@ export function useNarrator(room: RoomState | null | undefined) {
   const introTitle = room?.meta.introTitle ?? null;
   const wheelStart = room?.meta.wheel?.spinStartedAt ?? null;
   const revealId = room?.reveal ? `${room.reveal.questionId}-${startedAt}` : null;
+
+  useEffect(() => {
+    narrator.setRoom(code ?? null);
+    return () => narrator.setRoom(null);
+  }, [code]);
 
   const roomRef = useRef(room);
   useEffect(() => {
@@ -36,7 +41,7 @@ export function useNarrator(room: RoomState | null | undefined) {
     if (paused || audioPlaying || sound.muted) narrator.stop();
   }, [paused, audioPlaying, sound.muted]);
   useEffect(() => {
-    narrator.warmup(); // télécharge la voix naturelle dès l'ouverture de l'écran Hôte
+    narrator.warmup(); // télécharge la voix naturelle (secours) dès l'ouverture de l'écran Hôte
     return () => narrator.stop();
   }, []);
 
@@ -86,6 +91,62 @@ export function useNarrator(room: RoomState | null | undefined) {
 export function narrateWelcome() {
   narrator.stop();
   narrator.say('lobby');
+}
+
+/** Mauvaises réponses consécutives par joueur (pour la vanne « série noire »). */
+const wrongStreaks = new Map<string, number>();
+const seenReveals = new Set<string>();
+
+export type Tease = { key: NarratorLineKey; vars: Record<string, string> };
+
+const shuffle = <T,>(a: T[]): T[] => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+};
+
+/**
+ * Choisit UNE vanne pour les joueurs qui se sont trompés (ou n'ont pas répondu),
+ * par ordre de priorité : série de 3 erreurs, poker perdu, joker double gâché,
+ * question de sa propre génération ratée, puis erreur simple ou groupée, puis endormi.
+ * Renvoie null si tout le monde a juste ou si personne n'a trouvé (réplique dédiée).
+ */
+export function pickTease(
+  results: Record<string, PlayerResult>,
+  names: Record<string, string>,
+  streaks: Map<string, number> = new Map(),
+): Tease | null {
+  const ids = Object.keys(results).filter((id) => names[id]);
+  const wrong = ids.filter((id) => !results[id].correct && !results[id].asleep);
+  const asleep = ids.filter((id) => results[id].asleep);
+  const anyCorrect = ids.some((id) => results[id].correct);
+  const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+  const one = (key: NarratorLineKey, list: string[]): Tease => ({ key, vars: { name: names[pick(list)] } });
+
+  const streak = wrong.filter((id) => (streaks.get(id) ?? 0) >= 3 && (streaks.get(id) ?? 0) % 3 === 0);
+  if (streak.length) return one('wrongStreak', streak);
+  const poker = wrong.filter((id) => results[id].jokerUsed === 'poker');
+  if (poker.length) return one('pokerLost', poker);
+  const dbl = wrong.filter((id) => results[id].jokerUsed === 'double');
+  if (dbl.length) return one('doubleLost', dbl);
+  const chambre = wrong.filter((id) => results[id].chambrage);
+  if (chambre.length) return one('chambrage', chambre);
+  if (!anyCorrect) return null; // « personne n'a trouvé » suffit
+  if (wrong.length === 1) return one('wrongOne', wrong);
+  if (wrong.length > 1) {
+    const chosen = shuffle(wrong).slice(0, 3);
+    return { key: 'wrongMany', vars: { names: joinNames(chosen.map((id) => names[id])) } };
+  }
+  if (asleep.length) return one('asleep', asleep);
+  return null;
+}
+
+/** Met à jour les séries d'erreurs (une seule fois par révélation). */
+export function updateStreaks(results: Record<string, PlayerResult>, streaks: Map<string, number>) {
+  for (const [id, res] of Object.entries(results)) streaks.set(id, res.correct ? 0 : (streaks.get(id) ?? 0) + 1);
 }
 
 function topIds(scores: Record<string, number>): string[] {
@@ -165,8 +226,13 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
           const fastest = ids.filter((id) => results[id].rank === 0);
           if (fastest.length) items.push(narrator.line('revealFastest', { name: nameList(fastest) }));
         }
-        const chambre = ids.filter((id) => results[id].chambrage);
-        if (chambre.length) items.push(narrator.line('chambrage', { name: nameList(chambre.slice(0, 2)) }));
+        const revealKey = `${rev.questionId}-${m.questionStartedAt}`;
+        if (!seenReveals.has(revealKey)) {
+          seenReveals.add(revealKey);
+          updateStreaks(results, wrongStreaks);
+        }
+        const tease = pickTease(results, names, wrongStreaks);
+        if (tease) items.push(narrator.line(tease.key, tease.vars));
         narrator.enqueue(items);
         return;
       }
@@ -188,8 +254,19 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       const scores = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
       const top = topIds(scores);
       if (!top.length) return;
-      if (top.length === 1) narrator.say('leaderboard', { name: names[top[0]], score: scores[top[0]] });
-      else narrator.say('leaderboardTie', { names: nameList(top) });
+      const items = [
+        top.length === 1
+          ? narrator.line('leaderboard', { name: names[top[0]], score: scores[top[0]] })
+          : narrator.line('leaderboardTie', { names: nameList(top) }),
+      ];
+      // Petite pique pour la lanterne rouge (une fois sur deux, à partir de 3 joueurs).
+      const ids = Object.keys(scores);
+      const min = Math.min(...ids.map((id) => scores[id]));
+      const last = ids.filter((id) => scores[id] === min);
+      if (ids.length >= 3 && last.length === 1 && min < scores[top[0]] && Math.random() < 0.5) {
+        items.push(narrator.line('lastPlace', { name: names[last[0]] }));
+      }
+      narrator.enqueue(items);
       return;
     }
     case 'FINAL_AWARDS': {
