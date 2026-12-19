@@ -1,5 +1,5 @@
 import { AVATARS, MODES } from '../config/gameConfig';
-import { getFamilleQuestion } from '../data';
+import { getBetisierQuestion, getFamilleQuestion } from '../data';
 import type { HistoryEntry, Player, RoomState } from '../types';
 import { computeTrophies, type Trophy } from './trophies';
 
@@ -28,7 +28,7 @@ export function bestJustifications(history: HistoryEntry[], limit = 3): Justific
       if (!text?.trim() || !target) continue;
       all.push({
         author, target, text: text.trim(),
-        prompt: getFamilleQuestion(h.questionId)?.prompt ?? '',
+        prompt: getFamilleQuestion(h.questionId)?.prompt ?? getBetisierQuestion(h.questionId)?.prompt ?? '',
         votes: h.votesReceived?.[target] ?? 0,
         majority: (h.majorityIds ?? []).includes(target),
       });

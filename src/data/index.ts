@@ -1,4 +1,5 @@
-import type { FamilleQuestion, GameMode, QuizQuestion } from '../types';
+import type { BetisierQuestion, FamilleQuestion, GameMode, QuizQuestion } from '../types';
+import betisier from './betisier.json';
 import cultureG from './culture_g.json';
 import generations from './generations.json';
 import musique from './musique.json';
@@ -9,9 +10,10 @@ export const DATA = {
   generations: generations as QuizQuestion[],
   musique: musique as QuizQuestion[],
   famille: noelFamille as FamilleQuestion[],
+  betisier: betisier as BetisierQuestion[],
 };
 
-const byId = new Map<string, QuizQuestion | FamilleQuestion>();
+const byId = new Map<string, QuizQuestion | FamilleQuestion | BetisierQuestion>();
 for (const list of Object.values(DATA)) for (const q of list) byId.set(q.id, q);
 
 export function getQuizQuestion(id: string): QuizQuestion | undefined {
@@ -21,7 +23,15 @@ export function getQuizQuestion(id: string): QuizQuestion | undefined {
 
 export function getFamilleQuestion(id: string): FamilleQuestion | undefined {
   const q = byId.get(id);
-  return q && 'prompt' in q ? q : undefined;
+  return q && 'intensity' in q ? q : undefined;
 }
 
-export const isQuizMode = (mode: GameMode) => mode !== 'famille';
+export function getBetisierQuestion(id: string): BetisierQuestion | undefined {
+  const q = byId.get(id);
+  return q && 'ideas' in q ? q : undefined;
+}
+
+/** Modes à bonnes réponses (Cash / Carré / Duo). */
+export const isQuizMode = (mode: GameMode) => mode !== 'famille' && mode !== 'betisier';
+/** Modes sans bonne réponse : votes entre joueurs. */
+export const isPartyMode = (mode: GameMode | null | undefined) => mode === 'famille' || mode === 'betisier';

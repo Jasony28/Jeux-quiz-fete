@@ -95,6 +95,10 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
         <span>Lire les questions</span>
         <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={s.readQuestions} onChange={(e) => set({ readQuestions: e.target.checked })} />
       </label>
+      <label className="mb-2 flex items-center justify-between gap-3">
+        <span>Grand Bêtisier : lire chaque réponse <span className="text-sm opacity-60">(≈ 40 crédits Fred / réponse)</span></span>
+        <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={s.readAnswers !== false} onChange={(e) => set({ readAnswers: e.target.checked })} />
+      </label>
       <label className="mb-4 flex items-center justify-between gap-3">
         <span>Attendre la fin de la lecture avant le chrono <span className="text-sm opacity-60">(10 s max.)</span></span>
         <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={s.waitForReading} disabled={!s.readQuestions} onChange={(e) => set({ waitForReading: e.target.checked })} />

@@ -100,6 +100,52 @@ export const MODES = [
   { id: "generations", emoji: "📼", label: "Quiz Générations", desc: "Chaque génération a ses questions. Bonus contre-génération !" },
   { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
   { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre, paroles et année en alternance." },
+  { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
+] as const;
+
+/* ---- Le Grand Bêtisier ------------------------------------------- */
+
+/** Points par vote reçu. */
+export const BETISIER_VOTE_POINTS = 100;
+/** « Carton plein » : tous les votants ont choisi la même réponse (3 joueurs min.). */
+export const BETISIER_UNANIMITY_BONUS = 200;
+/** Défilé des réponses sur la TV avant le vote (ms). */
+export const BETISIER_SHOW_INTRO_MS = 2500;
+export const BETISIER_SHOW_ANSWER_MS = 5000;
+/** Plus long quand le narrateur lit chaque réponse. */
+export const BETISIER_SHOW_ANSWER_READ_MS = 7000;
+/** Remplaçant de {joueur} quand il n'y a pas assez de joueurs. */
+export const BETISIER_FALLBACK_NAMES = ["Tonton", "Mamie"] as const;
+
+/** Énoncés possibles pour les photos de l'hôte (un trou « ______ » = la réponse). */
+export const BETISIER_PHOTO_PROMPTS = [
+  "La légende parfaite pour cette photo : « ______ »",
+  "Ce que pense la personne sur cette photo : « ______ »",
+  "Cette photo a été prise juste avant ______",
+  "Le titre de l'album d'où sort cette photo : « ______ »",
+  "Ce qui s'est passé 5 secondes après cette photo : ______",
+  "Si cette photo parlait, elle dirait : « ______ »",
+  "Cette photo est la preuve que ______",
+  "Le titre du film dont cette photo est l'affiche : « ______ »",
+] as const;
+
+export const BETISIER_PHOTO_IDEAS = [
+  "Repère le détail le plus bizarre de la photo et fais-en toute l'histoire",
+  "Imagine ce qui se passe juste après (en pire)",
+  "Fais parler un objet ou un animal de la photo",
+  "Donne-lui un titre de film catastrophe",
+] as const;
+
+/** Pistes valables pour toutes les questions (bouton « Inspire-moi »). */
+export const BETISIER_TIPS = [
+  "Prends la phrase au pied de la lettre",
+  "Exagère à fond : la version la plus extrême",
+  "Mets quelqu'un de la pièce dans ta réponse",
+  "Réponds comme le ferait Mamie (ou un ado de 15 ans)",
+  "Sois très précis : un détail rend la blague drôle",
+  "Fais un jeu de mots, même mauvais",
+  "Imagine le pire scénario possible",
+  "Réponds avec une phrase qu'on entend toujours à Noël",
 ] as const;
 
 export const MUSIC_TYPES = [

@@ -106,8 +106,14 @@ Astuces :
 - Si vous avez fait des parties de test, cliquez sur **↺ Réinitialiser l'historique des questions** dans le menu
   juste avant le réveillon : toutes les questions redeviennent « jamais jouées ».
 
+## Le Grand Bêtisier avec vos photos
+
+Avant la soirée, sur l'ordinateur qui affiche la TV : menu → **🤡 Le Grand Bêtisier** → **➕ Ajouter des photos**
+(photos de famille, de soirées, d'animaux…). Elles restent sur cet ordinateur et ne sont jamais mises en ligne.
+Survolez une miniature puis ✕ pour en retirer une.
+
 ## Ajouter vos propres questions
 
 Remplacez les fichiers de `src/data/` (`culture_g.json`, `generations.json`, `musique.json`,
-`noel_famille.json`) en respectant le format décrit dans le `README.md`, puis `npm run deploy`.
+`noel_famille.json`, `betisier.json`) en respectant le format décrit dans le `README.md`, puis `npm run deploy`.
 Extraits musicaux : ajoutez `"itunesId"` (identifiant iTunes du morceau, voir le `README.md`) — l'extrait officiel est joué automatiquement sur la TV. Le son sort de l'ordinateur hôte : vérifiez le bouton 🔊 en bas de l'écran et le volume de la TV.

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, MUSIC_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
-  VOTE_POINTS,
+  BETISIER_UNANIMITY_BONUS, VOTE_POINTS,
 } from '../config/gameConfig';
+import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/betisier';
 import { backend } from '../lib/backend';
 import { serverNow, useServerNow } from '../lib/hooks';
 import { eligibleActiveIds, roomPath, sortedPlayers } from '../lib/room';
@@ -214,8 +215,46 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
   );
 }
 
+/** Énoncé avec trou (téléphone). */
+function PhoneBlank({ prompt, answer }: { prompt: string; answer?: string }) {
+  const parts = splitBlank(prompt);
+  if (!parts) return <>{prompt}</>;
+  return (
+    <>
+      {parts[0]}
+      {answer ? (
+        <span className="mx-1 rounded-lg bg-or px-2 text-sapin">{answerForBlank(prompt, answer)}</span>
+      ) : (
+        <span className="mx-1 inline-block min-w-16 border-b-4 border-or">&nbsp;</span>
+      )}
+      {parts[1]}
+    </>
+  );
+}
+
+/** Bêtisier : pistes d'inspiration, une à la fois. */
+function Inspiration({ ideas, seed }: { ideas?: string[]; seed: string }) {
+  const [n, setN] = useState(0);
+  const list = inspirationFor(ideas, seed);
+  return (
+    <div className="flex flex-col gap-2">
+      {list.slice(0, n).map((idea, i) => (
+        <div key={i} className="animate-pop rounded-xl bg-or/15 px-3 py-2 text-sm">💡 {idea}</div>
+      ))}
+      {n < list.length && (
+        <button type="button" className="btn-ghost py-2 text-sm" onClick={() => setN(n + 1)}>
+          {n === 0 ? '💡 Inspire-moi !' : '💡 Une autre piste'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** free_text, étape 1 : écrire sa réponse. */
-function FreeTextWrite({ submit }: { submit: (s: Omit<Submission, 'submittedAt'>) => void }) {
+function FreeTextWrite({ submit, betisier }: {
+  submit: (s: Omit<Submission, 'submittedAt'>) => void;
+  betisier?: { ideas?: string[]; seed: string };
+}) {
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
   return (
@@ -228,11 +267,11 @@ function FreeTextWrite({ submit }: { submit: (s: Omit<Submission, 'submittedAt'>
           maxLength={FREE_TEXT_MAX}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Ta réponse la plus drôle…"
+          placeholder={betisier ? 'Complète la phrase… fais rire tout le monde !' : 'Ta réponse la plus drôle…'}
         />
         <div className="text-right text-xs opacity-60">{text.length}/{FREE_TEXT_MAX}</div>
       </div>
-      <div className="text-center text-xs opacity-60">Pas de joker sur la réponse libre.</div>
+      {betisier ? <Inspiration ideas={betisier.ideas} seed={betisier.seed} /> : <div className="text-center text-xs opacity-60">Pas de joker sur la réponse libre.</div>}
       <button type="submit" className="btn-or min-h-[60px] text-2xl" disabled={sent || !text.trim()}>Valider</button>
     </form>
   );
@@ -363,6 +402,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   const { phase } = room.meta;
   const q = room.currentQuestion;
   const voteStep = q?.kind === 'free_text' && room.meta.step === 'vote';
+  const showStep = q?.kind === 'free_text' && room.meta.step === 'show';
+  const betisier = q?.mode === 'betisier';
   const mySub = room.currentSubmissions?.[playerId];
   const myVote = room.currentVotes?.[playerId];
   const myResult = room.reveal?.results?.[playerId];
@@ -402,6 +443,19 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     const mt = MUSIC_TYPES.find((t) => t.id === q.musicType);
     if (!q.eligible[playerId]) {
       body = <Center><div className="text-5xl">⏳</div><div className="text-xl font-bold">Bienvenue ! Tu rejoins la partie à la prochaine question.</div></Center>;
+    } else if (showStep) {
+      body = (
+        <Center>
+          <div className="text-6xl">📺</div>
+          <div className="text-2xl font-bold">Les réponses défilent sur la TV !</div>
+          {mySub?.freeText ? (
+            <div className="rounded-2xl bg-white/10 px-5 py-3 text-lg">Ta réponse : « {mySub.freeText} »</div>
+          ) : (
+            <div className="opacity-70">Pas de réponse cette fois… mais tu pourras voter !</div>
+          )}
+          <div className="opacity-70">Prépare ton vote 🗳️</div>
+        </Center>
+      );
     } else if (voteStep && myVote) {
       const a = q.freeAnswers?.find((x) => x.id === myVote);
       body = (
@@ -420,7 +474,11 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           <div className="text-6xl">📨</div>
           <div className="text-2xl font-bold">Réponse envoyée !</div>
           {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{mySub.answerValue}</div>}
-          {mySub.freeText && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">« {mySub.freeText} »</div>}
+          {mySub.freeText && (
+            <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">
+              {betisier ? <PhoneBlank prompt={q.prompt} answer={mySub.freeText} /> : `« ${mySub.freeText} »`}
+            </div>
+          )}
           {mySub.jokerUsed && <div className="text-lg">{JOKERS.find((j) => j.id === mySub.jokerUsed)?.emoji} Joker joué : {JOKERS.find((j) => j.id === mySub.jokerUsed)?.label}</div>}
           {mySub.targetId && room.players?.[mySub.targetId] && <div className="text-xl">Tu as voté pour <b>{room.players[mySub.targetId].name}</b></div>}
           <div className="opacity-70">On attend les autres…</div>
@@ -430,11 +488,14 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between text-sm opacity-80">
-            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
+            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{betisier ? ` · ${q.category ?? '🤡 Bêtisier'}` : q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
             <MiniTimer room={room} />
           </div>
           {q.audioUrl && <div className="text-center text-lg font-semibold text-or">🎧 Écoute l'extrait sur la TV !</div>}
-          <div className="text-center font-display text-2xl font-bold leading-snug">{q.prompt}</div>
+          {betisier && q.image && (isPhotoId(q.image)
+            ? <div className="text-center text-lg font-semibold text-or">📺 Regarde la photo sur la TV !</div>
+            : <img src={`${import.meta.env.BASE_URL}${q.image}`} alt="" className="mx-auto max-h-48 rounded-2xl" />)}
+          <div className="text-center font-display text-2xl font-bold leading-snug">{betisier ? <PhoneBlank prompt={q.prompt} /> : q.prompt}</div>
           {q.lyrics && (
             <div className="whitespace-pre-line rounded-2xl bg-creme px-4 py-3 text-center text-lg italic text-sapin">
               {q.lyrics.split(/_{3,}/).map((part, i, arr) => (
@@ -448,7 +509,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           ) : q.kind === 'free_text' ? (
             voteStep
               ? <FreeTextVote key={`v${room.meta.questionStartedAt}`} room={room} playerId={playerId} code={code} />
-              : <FreeTextWrite key={room.meta.questionStartedAt} submit={submit} />
+              : <FreeTextWrite key={room.meta.questionStartedAt} submit={submit} betisier={betisier ? { ideas: q.ideas, seed: `${playerId}:${q.id}` } : undefined} />
           ) : (
             <VoteAnswer key={room.meta.questionStartedAt} room={room} me={me} playerId={playerId} submit={submit} />
           )}
@@ -470,6 +531,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
               <div className="text-2xl font-bold">
                 {myResult.votesReceived > 0 ? `Ta réponse a reçu ${myResult.votesReceived} vote${myResult.votesReceived > 1 ? 's' : ''} !` : 'Aucun vote… le public est dur !'}
               </div>
+              {myResult.unanimous && <div className="animate-pop rounded-2xl bg-or/30 px-4 py-2 text-xl font-black">🏆 Carton plein ! +{BETISIER_UNANIMITY_BONUS * (room.reveal?.multiplier ?? 1)}</div>}
             </>
           ) : (
             <>

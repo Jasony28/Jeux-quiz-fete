@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS: Settings = {
   wheelMode: 'manual',
   allOrNothingFinale: true,
   snow: true,
+  betisierSpicy: false,
+  betisierPhotos: true,
 };
 
 export function initialMeta(now: number): Meta {

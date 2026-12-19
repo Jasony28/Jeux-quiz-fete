@@ -1,4 +1,8 @@
-import { FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
+import { useEffect } from 'react';
+import { BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
+import { useImageUrl } from '../lib/photoStore';
+import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
+import { narrator } from './narrator/narrator';
 import { wheelEvent } from '../utils/modifiers';
 import { eligibleActiveIds, sortedPlayers } from '../lib/room';
 import { useServerNow } from '../lib/hooks';
@@ -94,7 +98,7 @@ export function QuestionHeader({ room }: { room: RoomState }) {
         Question {room.meta.questionIndex + 1} / {room.meta.totalQuestions}
       </span>
       {q.isFinale && <span className="rounded-full bg-canneberge px-4 py-1 font-bold">🔥 FINALE ×2</span>}
-      {q.kind !== 'quiz' && (
+      {q.kind !== 'quiz' && q.mode !== 'betisier' && (
         <span className="rounded-full bg-or/20 px-4 py-1 text-or">{FAMILLE_KINDS[q.kind].emoji} {FAMILLE_KINDS[q.kind].label}</span>
       )}
       {q.category && <span className="rounded-full bg-or/20 px-4 py-1 text-or">{q.category}</span>}
@@ -149,6 +153,9 @@ function FreeAnswersGrid({ room, reveal = false }: { room: RoomState; reveal?: b
                 <span className="text-lg text-or">{res ? formatPts(res.points) : ''}</span>
               </div>
             )}
+            {reveal && res?.unanimous && (
+              <div className="animate-pop text-xl font-black text-or">🏆 CARTON PLEIN ! +{BETISIER_UNANIMITY_BONUS * (room.reveal?.multiplier ?? 1)}</div>
+            )}
             {reveal && res?.jokerUsed && <JokerBadge result={res} />}
             {reveal && !isAnonymous(room) && voters.length > 0 && (
               <div className="flex gap-1">{voters.map((v, j) => <Avatar key={j} player={v} size={26} />)}</div>
@@ -183,9 +190,91 @@ function Equalizer({ playing }: { playing: boolean }) {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Le Grand Bêtisier                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Énoncé avec le trou bien visible, éventuellement rempli par une réponse. */
+export function BlankPrompt({ prompt, answer, className = '' }: { prompt: string; answer?: string; className?: string }) {
+  const parts = splitBlank(prompt);
+  if (!parts) return <span className={className}>{prompt}{answer && <> <span className="text-or">{answer}</span></>}</span>;
+  const filled = answer !== undefined ? answerForBlank(prompt, answer) : null;
+  return (
+    <span className={className}>
+      {parts[0]}
+      {filled !== null ? (
+        <span className="mx-1 rounded-xl bg-or px-3 text-sapin">{filled}</span>
+      ) : (
+        <span className="mx-1 inline-block min-w-40 rounded-lg border-b-4 border-or bg-white/10 align-baseline">&nbsp;</span>
+      )}
+      {parts[1]}
+    </span>
+  );
+}
+
+/** Image à légender : dessin du jeu ou photo de l'hôte (stockée sur cet appareil). */
+export function BetisierImage({ src, className = '' }: { src: string; className?: string }) {
+  const url = useImageUrl(src);
+  if (url === undefined) return <div className={`grid place-items-center rounded-3xl bg-white/5 text-3xl ${className}`}>⏳</div>;
+  if (url === null) {
+    return <div className={`grid place-items-center rounded-3xl bg-white/5 p-6 text-center text-2xl ${className}`}>📸 Photo introuvable sur cet appareil</div>;
+  }
+  return <img src={url} alt="" className={`rounded-3xl object-contain shadow-2xl ring-4 ring-white/20 ${className}`} />;
+}
+
+/** Défilé des réponses (étape « show ») : une réponse à la fois, insérée dans la phrase. */
+function BetisierShow({ room, now }: { room: RoomState; now: number }) {
+  const q = room.currentQuestion!;
+  const answers = q.freeAnswers ?? [];
+  const per = room.meta.showPerMs ?? BETISIER_SHOW_ANSWER_MS;
+  const total = BETISIER_SHOW_INTRO_MS + answers.length * per;
+  const left = room.meta.paused ? room.meta.remainingMsOnPause ?? 0 : Math.max(0, (room.meta.phaseEndsAt ?? now) - now);
+  const elapsed = total - left;
+  const idx = elapsed < BETISIER_SHOW_INTRO_MS ? -1 : Math.min(answers.length - 1, Math.floor((elapsed - BETISIER_SHOW_INTRO_MS) / per));
+  const current = idx >= 0 ? answers[idx] : null;
+
+  // Le narrateur lit chaque phrase complétée (réglage « lire chaque réponse »).
+  useEffect(() => {
+    if (!current || !narrator.readsAnswers()) return;
+    narrator.enqueue([{ text: fillBlank(q.prompt, current.text), question: true }]);
+  }, [current, q.prompt]);
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
+      {!current ? (
+        <div className="animate-pop font-display text-7xl font-bold text-or">📜 Voici vos réponses…</div>
+      ) : (
+        <>
+          <div className="text-2xl opacity-70">Réponse {idx + 1} / {answers.length}</div>
+          <div className="flex w-full max-w-7xl items-center justify-center gap-8">
+            {q.image && <BetisierImage src={q.image} className="max-h-[42vh] w-[38%]" />}
+            <div key={current.id} className="animate-pop rounded-[2rem] bg-creme px-10 py-8 font-display text-5xl font-bold leading-snug text-sapin shadow-2xl">
+              <BlankPrompt prompt={q.prompt} answer={current.text} />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            {answers.map((a, i) => <span key={a.id} className={`h-3 w-10 rounded-full ${i <= idx ? 'bg-or' : 'bg-white/20'}`} />)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
   const q = room.currentQuestion!;
   const voteStep = q.kind === 'free_text' && room.meta.step === 'vote';
+  const showStep = q.kind === 'free_text' && room.meta.step === 'show';
+  const betisier = q.mode === 'betisier';
+  if (showStep) {
+    return (
+      <div className="flex h-full flex-col gap-6 p-8">
+        <QuestionHeader room={room} />
+        <BetisierShow room={room} now={now} />
+        <div className="text-center text-xl opacity-70">Préparez votre vote… <span className="kbd">R</span> pour passer au vote</div>
+      </div>
+    );
+  }
   const ids = voteStep ? freeVoters(room) : eligibleActiveIds(room);
   const subs = voteStep ? room.currentVotes ?? {} : room.currentSubmissions ?? {};
   const submitted = ids.filter((id) => subs[id]).length;
@@ -194,7 +283,16 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
       <QuestionHeader room={room} />
       <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
         {q.audioUrl && <Equalizer playing={!!room.meta.audioPlaying} />}
-        <h1 className={`max-w-6xl font-display font-bold leading-tight ${voteStep ? 'text-4xl' : 'text-6xl'}`}>{q.prompt}</h1>
+        {betisier ? (
+          <div className={`flex w-full items-center justify-center gap-10 ${voteStep ? 'max-w-6xl' : 'max-w-7xl'}`}>
+            {q.image && <BetisierImage src={q.image} className={voteStep ? 'max-h-[24vh] w-[22%]' : 'max-h-[50vh] w-[45%]'} />}
+            <h1 className={`font-display font-bold leading-tight ${voteStep ? 'text-4xl' : q.image ? 'text-5xl' : 'text-6xl'} ${q.image ? 'flex-1 text-left' : ''}`}>
+              <BlankPrompt prompt={q.prompt} />
+            </h1>
+          </div>
+        ) : (
+          <h1 className={`max-w-6xl font-display font-bold leading-tight ${voteStep ? 'text-4xl' : 'text-6xl'}`}>{q.prompt}</h1>
+        )}
         {q.lyrics && <Lyrics text={q.lyrics} />}
         {q.hint && <div className="text-3xl text-or/90">💡 {q.hint}</div>}
         {q.kind === 'quiz' ? (
@@ -205,7 +303,9 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
             <FreeAnswersGrid room={room} />
           </>
         ) : (
-          <div className="text-2xl opacity-80">{INSTRUCTIONS[q.kind]}</div>
+          <div className="text-2xl opacity-80">
+            {betisier ? '✍️ Complétez sur vos téléphones : la réponse la plus drôle gagne ! (💡 bouton « Inspire-moi » si besoin)' : INSTRUCTIONS[q.kind]}
+          </div>
         )}
       </div>
       <div className="text-center text-2xl">
@@ -304,7 +404,12 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
   return (
     <div className="flex h-full flex-col gap-5 p-8 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4">
       <QuestionHeader room={room} />
-      <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90 [@media(max-height:820px)]:text-3xl">{q.prompt}</h2>
+      <div className="flex items-center justify-center gap-6">
+        {q.mode === 'betisier' && q.image && <BetisierImage src={q.image} className="max-h-[16vh] w-40" />}
+        <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90 [@media(max-height:820px)]:text-3xl">
+          {q.mode === 'betisier' ? <BlankPrompt prompt={q.prompt} /> : q.prompt}
+        </h2>
+      </div>
       {q.kind === 'quiz' ? (
         <>
           <div className="text-center">

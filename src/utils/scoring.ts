@@ -237,6 +237,10 @@ export interface FreeTextScoringInput {
   /** id de réponse → auteur */
   authors: Record<string, string>;
   multiplier: number;
+  /** Points par vote reçu (défaut : 60 ; Bêtisier : 100). */
+  pointsPerVote?: number;
+  /** Bonus « Carton plein » (Bêtisier) quand tous les autres votants ont choisi la réponse. */
+  unanimityBonus?: number;
 }
 
 /** Réponse libre : +60 pts par vote reçu (+120 en finale), auto-vote ignoré. Pas de joker sur cette manche. */
@@ -246,6 +250,7 @@ export function computeFreeTextResults(input: FreeTextScoringInput): {
   majorityIds: string[];
 } {
   const { submissions, eligibleIds, votes, authors, multiplier } = input;
+  const perVote = input.pointsPerVote ?? VOTE_POINTS.freeTextVote;
   const voteCounts: Record<string, number> = {};
   for (const [voter, aid] of Object.entries(votes)) {
     const author = authors[aid];
@@ -267,9 +272,15 @@ export function computeFreeTextResults(input: FreeTextScoringInput): {
     r.freeText = sub.freeText;
     r.submittedAt = sub.submittedAt;
     r.votesReceived = voteCounts[pid] ?? 0;
-    r.base = r.votesReceived * VOTE_POINTS.freeTextVote * multiplier;
+    r.base = r.votesReceived * perVote * multiplier;
     r.correct = r.exact = r.inMajority = majorityIds.includes(pid);
     r.points = r.base;
+    // Carton plein : tous les autres votants ont choisi cette réponse (au moins 2 votants).
+    const otherVoters = Object.keys(votes).filter((v) => v !== pid && eligibleIds.includes(v) && authors[votes[v]]);
+    if (input.unanimityBonus && otherVoters.length >= 2 && r.votesReceived === otherVoters.length) {
+      r.unanimous = true;
+      r.points += input.unanimityBonus * multiplier;
+    }
   }
   return { results, voteCounts, majorityIds };
 }

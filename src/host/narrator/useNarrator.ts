@@ -203,6 +203,10 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
         narrator.say('freeVote');
         return;
       }
+      if (m.step === 'show') {
+        narrator.say('betisierShow');
+        return;
+      }
       const last = m.totalQuestions > 1 && m.questionIndex === m.totalQuestions - 1;
       const lead = narrator.line(last ? 'questionLast' : 'question', { n: m.questionIndex + 1, total: m.totalQuestions });
       const text = narrator.settings.readQuestions ? questionText(q) : '';
@@ -238,6 +242,11 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       }
       const majority = rev.majorityIds ?? [];
       if (q.kind === 'free_text') {
+        const unanimous = ids.filter((id) => results[id].unanimous);
+        if (unanimous.length === 1) {
+          narrator.say('revealUnanimous', { name: names[unanimous[0]] ?? '' });
+          return;
+        }
         narrator.enqueue([majority.length ? narrator.line('revealFreeText', { name: nameList(majority) }) : narrator.line('revealNoVotes')]);
         return;
       }

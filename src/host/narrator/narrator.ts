@@ -35,6 +35,8 @@ export interface NarratorSettings {
   scope: NarratorScope;
   /** Attendre la fin de la lecture avant de lancer le chrono (10 s max). */
   waitForReading: boolean;
+  /** Grand Bêtisier : lire chaque réponse (phrase complétée) pendant le défilé. */
+  readAnswers: boolean;
 }
 
 export interface VoiceInfo {
@@ -75,6 +77,7 @@ export const DEFAULT_NARRATOR_SETTINGS: NarratorSettings = {
   readQuestions: true,
   scope: 'questions',
   waitForReading: true,
+  readAnswers: true,
 };
 
 /* ------------------------------------------------------------------ */
@@ -533,6 +536,12 @@ class Narrator {
    * Temps de lecture à attendre avant de lancer le chrono d'une question
    * (0 si le narrateur ne lit pas la question). Plafonné à 10 s.
    */
+  /** Le narrateur lira-t-il les réponses du Bêtisier ? (défilé plus lent) */
+  readsAnswers(): boolean {
+    const s = this.settings;
+    return s.readAnswers !== false && this.canSpeak() && (!!this.synth || this.piperReady() || this.wantsPremium());
+  }
+
   readingDelayMs(q: PublicQuestion): number {
     const s = this.settings;
     if (!s.readQuestions || !s.waitForReading || !this.canSpeak() || (!this.synth && !this.piperReady() && !this.wantsPremium())) return 0;

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  AVATARS, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
-import { DATA, getFamilleQuestion, getQuizQuestion } from '../data';
+import { DATA, getBetisierQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
+import { photoIds } from '../lib/photoStore';
+import { buildBetisierPlaylist, fillPlayers, isPhotoId, photoQuestion } from '../utils/betisier';
 import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
@@ -37,7 +39,7 @@ const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.lengt
 
 /** Quiz : la dernière question est-elle une finale « Tout ou Rien » ? */
 export function isAllOrNothing(r: RoomState, index: number): boolean {
-  return r.meta.activeMode !== 'famille' && !!r.meta.activeMode && r.settings.allOrNothingFinale
+  return !!r.meta.activeMode && isQuizMode(r.meta.activeMode) && r.settings.allOrNothingFinale
     && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
 }
 
@@ -163,12 +165,25 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const modifier = pending && pending.questionIndex === index && pending.id !== 'normal' ? pending.id : null;
       const timer = modifier === 'turbo' ? Math.min(TURBO_SECONDS, r.settings.timerSeconds) : r.settings.timerSeconds;
 
+      const partyFinale = r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
       let question: PublicQuestion;
-      if (mode === 'famille') {
+      if (mode === 'betisier') {
+        const bq = isPhotoId(id) ? photoQuestion(id, `${code}:${r.meta.roundIndex}`) : getBetisierQuestion(id);
+        if (!bq) return;
+        const names = playersOf(r).filter(([, p]) => p.active).map(([, p]) => p.name);
+        question = {
+          id, mode, kind: 'free_text', eligible,
+          prompt: fillPlayers(bq.prompt, names, `${code}:${r.meta.roundIndex}:${id}`),
+          category: bq.theme,
+          image: bq.image ?? null,
+          ideas: bq.ideas,
+          isFinale: partyFinale,
+        };
+      } else if (mode === 'famille') {
         const fq = getFamilleQuestion(id)!;
         question = {
           id, mode, kind: fq.type, prompt: fq.prompt, eligible,
-          isFinale: r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1,
+          isFinale: partyFinale,
         };
       } else {
         const q = getQuizQuestion(id)!;
@@ -241,14 +256,30 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       return { id: aid, text: subs[pid].freeText! };
     });
     const now = serverNow();
+    // Bêtisier : les réponses défilent d'abord une à une sur la TV, puis on vote.
+    const show = r.currentQuestion.mode === 'betisier';
+    const perMs = narrator.readsAnswers() ? BETISIER_SHOW_ANSWER_READ_MS : BETISIER_SHOW_ANSWER_MS;
     update({
-      'meta/step': 'vote',
-      'meta/phaseEndsAt': now + (r.currentQuestion.timerSeconds ?? r.settings.timerSeconds) * 1000,
+      'meta/step': show ? 'show' : 'vote',
+      'meta/showPerMs': show ? perMs : null,
+      'meta/phaseEndsAt': show
+        ? now + BETISIER_SHOW_INTRO_MS + answers.length * perMs
+        : now + (r.currentQuestion.timerSeconds ?? r.settings.timerSeconds) * 1000,
       'currentQuestion/freeAnswers': answers,
       freeAuthors: authors,
       currentVotes: null,
     });
   }, [roomRef, update, lockQuestion]);
+
+  /** Bêtisier : fin du défilé des réponses, place au vote. */
+  const startVoting = useCallback(() => {
+    const r = roomRef.current;
+    if (!r?.currentQuestion || r.meta.phase !== 'QUESTION' || r.meta.step !== 'show') return;
+    update({
+      'meta/step': 'vote',
+      'meta/phaseEndsAt': serverNow() + (r.currentQuestion.timerSeconds ?? r.settings.timerSeconds) * 1000,
+    });
+  }, [roomRef, update]);
 
   /** Résultats + effet de la roue + mises de la finale (fonction pure, rejouée après arbitrage). */
   const computeResults = (r: RoomState, overrides: Record<string, boolean>, scoresBefore: Record<string, number>) => {
@@ -274,6 +305,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         multiplier,
         ...computeFreeTextResults({
           submissions, eligibleIds, votes: r.currentVotes ?? {}, authors: r.freeAuthors ?? {}, multiplier,
+          ...(q.mode === 'betisier' ? { pointsPerVote: BETISIER_VOTE_POINTS, unanimityBonus: BETISIER_UNANIMITY_BONUS } : {}),
         }),
       };
     }
@@ -479,7 +511,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           const mt = MUSIC_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
           if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS, next);
         }
-        const famFinale = r.meta.activeMode === 'famille' && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+        const famFinale = isPartyMode(r.meta.activeMode) && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
         if (famFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS, next);
       }
       if (!prep.bet && finale) return startBet(index, prep);
@@ -500,7 +532,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       startMode(mode: GameMode, resetScores: boolean): string | null {
         const r = get();
-        const playlist = buildPlaylist(mode, r.settings);
+        const playlist = mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
         if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
         prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
         const m = MODES.find((x) => x.id === mode)!;
@@ -512,7 +544,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/questionIndex': 0,
           'meta/roundIndex': r.meta.roundIndex + 1,
           'meta/introTitle': `${m.emoji} ${m.label}`,
-          'meta/introSubtitle': `${playlist.length} question${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
+          'meta/introSubtitle': `${playlist.length} ${mode === 'betisier' ? 'manche' : 'question'}${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
           'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
           'meta/paused': false,
           'meta/remainingMsOnPause': null,
@@ -570,6 +602,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       revealNow() {
         const r = get();
         if (r.meta.phase === 'QUESTION' && r.meta.step === 'write') once(`vote-${r.meta.questionStartedAt}`, startFreeVote);
+        else if (r.meta.phase === 'QUESTION' && r.meta.step === 'show') once(`show-${r.meta.questionStartedAt}`, startVoting);
         else if (r.meta.phase === 'QUESTION') once(`lock-${r.meta.questionStartedAt}`, lockQuestion);
         else if (r.meta.phase === 'LOCKED_SUSPENSE') once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
       },
@@ -680,7 +713,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         });
       },
     };
-  }, [roomRef, update, lockQuestion, startFreeVote, revealQuestion, advanceTo, startWheel, setOverride]);
+  }, [roomRef, update, lockQuestion, startFreeVote, startVoting, revealQuestion, advanceTo, startWheel, setOverride]);
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
@@ -737,7 +770,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         }
         for (const [pid, delay] of Object.entries(bots.current.plan)) {
           const bot = r.players?.[pid];
-          if (!bot?.active || !q.eligible[pid] || now < bots.current.start + delay) continue;
+          if (!bot?.active || !q.eligible[pid] || now < bots.current.start + delay || step === 'show') continue;
           if (step === 'vote') {
             if (votes[pid]) continue;
             const authors = r.freeAuthors ?? {};
@@ -756,6 +789,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         if (step === 'write') {
           const ids = eligibleActiveIds(r);
           if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`vote-${m.questionStartedAt}`, startFreeVote);
+        } else if (step === 'show') {
+          if (timeUp) once(`show-${m.questionStartedAt}`, startVoting);
         } else if (step === 'vote') {
           const voters = freeVoters(r);
           if ((voters.length > 0 && voters.every((id) => votes[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
@@ -804,7 +839,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       for (const t of timers) clearTimeout(t);
       timers.clear();
     };
-  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, revealQuestion, actions]);
+  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, startVoting, revealQuestion, actions]);
 
   return actions;
 }

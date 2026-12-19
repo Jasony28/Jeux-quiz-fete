@@ -35,6 +35,27 @@ export const NARRATOR_LINES = {
     'Attention, les secrets de famille vont sortir ! Voici Noël en famille.',
     'Noël en famille : votez comme la majorité pour marquer des points. Bonne chance !',
   ],
+  intro_betisier: [
+    'Le Grand Bêtisier ! Complétez les phrases et votez pour la réponse la plus drôle.',
+    'Place au Grand Bêtisier ! Ici, pas de bonne réponse : seulement des fous rires. Cent points par vote !',
+    'Attention, voici le Grand Bêtisier. Lâchez-vous, le public est juge !',
+    'Le Grand Bêtisier commence ! Si tout le monde vote pour vous, c’est le carton plein.',
+    'Bienvenue dans le Grand Bêtisier ! Soyez drôles, soyez méchants… mais gentiment.',
+  ],
+  betisierShow: [
+    'Voici vos réponses. Accrochez-vous !',
+    'Le moment de vérité : place à vos chefs-d’œuvre.',
+    'Voyons voir ce que vous avez écrit… j’ai peur.',
+    'Silence dans la salle, voici les réponses !',
+    'Attention les yeux, voici vos propositions.',
+  ],
+  revealUnanimous: [
+    'Carton plein pour {name} ! Tout le monde a voté pour cette réponse.',
+    'Unanimité ! {name} remporte tous les votes. Chapeau !',
+    '{name} met tout le monde d’accord. Carton plein !',
+    'Incroyable, {name} fait l’unanimité. Deux cents points de bonus !',
+    'Tous les votes pour {name} ! Le public est conquis.',
+  ],
   intro_generations: [
     'Quiz Générations ! Chaque génération a ses questions. Répondez juste à celles des autres pour un bonus de cent points.',
     'Place au Quiz Générations ! Les anciens contre les jeunes, que le meilleur gagne.',

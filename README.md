@@ -262,6 +262,25 @@ génération (3 / 4 / 5 / partie complète), bonus rapidité des votes désactiv
   L'Ange de la Maison, Le Mouton Noir, Le Sniper Familial, Le Couple Fusionnel / Les Deux Étrangers
   (duos de 2 joueurs), La Plume du Réveillon, Le Rapide / L'Escargot.
 
+## 🤡 Le Grand Bêtisier : déroulé
+
+Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
+
+1. **La TV affiche une phrase à trou**, par exemple « Le cadeau que personne n'ose ouvrir devant Mamie : ______ ».
+   Certaines phrases citent un joueur de la partie (`{joueur}`, `{joueur2}` : pseudos tirés au hasard).
+2. **Chacun complète sur son téléphone** (60 caractères). Le bouton **💡 Inspire-moi** donne des pistes, une à
+   la fois : deux pistes propres à la phrase, puis des pistes générales (« exagère à fond », « fais un jeu de mots »…).
+3. **Défilé** : la TV montre les réponses **une par une, insérées dans la phrase**, anonymes. Le narrateur peut lire
+   chaque phrase complétée (panneau Narrateur, « Grand Bêtisier : lire chaque réponse »). `R` passe directement au vote.
+4. **Vote** sur les téléphones (pas pour sa propre réponse), puis **révélation** : qui a écrit quoi, et qui a voté pour qui.
+
+- **156 phrases** en 7 thèmes : Noël, Spécial invités, La pire idée, Pubs & titres, Dans leur tête, Inventions,
+  et 🌶️ Piquant (20 phrases pour adultes, **désactivées par défaut** : case « Questions piquantes » dans le menu).
+- **📸 Vos photos** (facultatif) : dans le menu du Bêtisier, « Ajouter des photos » ; chaque photo devient une manche
+  « légende cette photo » (environ 1 manche sur 3). Les photos sont réduites et **restent sur l'ordinateur hôte**
+  (IndexedDB du navigateur) : rien n'est mis en ligne, les téléphones reçoivent seulement l'énoncé.
+- Fichier : `src/data/betisier.json` — `{ "id", "type": "phrase", "theme", "prompt" (avec « ______ »), "ideas": [2 pistes], "spicy"? }`.
+
 ## Barème
 
 | | Cash | Carré | Duo |
@@ -288,6 +307,9 @@ génération (3 / 4 / 5 / partie complète), bonus rapidité des votes désactiv
 | Bouclier de Noël (si le plus désigné) | +100 | +200 |
 | Coup de Poker dans la majorité / hors majorité | ×2 / −75 | ×2 / −150 |
 | Abstention | 0 (badge Endormi) | 0 |
+
+- **Grand Bêtisier** : **+100 par vote reçu** (+200 en finale) ; **🏆 Carton plein +200** (+400 en finale) quand
+  tous les autres votants ont choisi la même réponse (2 votants minimum).
 
 ## Feuille de route
 

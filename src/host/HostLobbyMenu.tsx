@@ -3,7 +3,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS, WHEEL_EVERY,
 } from '../config/gameConfig';
-import { DATA } from '../data';
+import { DATA, isQuizMode } from '../data';
+import { MAX_PHOTOS, addPhotos, clearPhotos, removePhoto, useImageUrl, usePhotoIds } from '../lib/photoStore';
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode } from '../types';
 import { Avatar } from '../components/ui';
@@ -173,10 +174,59 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
   );
 }
 
-const poolSize = (mode: GameMode) =>
-  mode === 'famille' ? DATA.famille.length : DATA[mode].length;
+const poolSize = (mode: GameMode) => DATA[mode].length;
 
-const playedCount = (mode: GameMode) => countUsed(mode, mode === 'famille' ? DATA.famille : DATA[mode]);
+const playedCount = (mode: GameMode) => countUsed(mode, DATA[mode]);
+
+function PhotoThumb({ id }: { id: string }) {
+  const url = useImageUrl(id);
+  return (
+    <div className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white/10">
+      {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+      <button
+        className="absolute right-0 top-0 hidden h-6 w-6 rounded-bl-lg bg-canneberge text-xs font-bold group-hover:block"
+        title="Retirer cette photo"
+        onClick={() => void removePhoto(id)}
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+/** Bêtisier : photos de l'hôte, gardées sur cet appareil. */
+function PhotoManager({ enabled, onToggle }: { enabled: boolean; onToggle: (v: boolean) => void }) {
+  const ids = usePhotoIds();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const onFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    const { added, failed } = await addPhotos([...files]);
+    setBusy(false);
+    setMsg(`${added} photo${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''}${failed ? ` · ${failed} refusée${failed > 1 ? 's' : ''} (format illisible ou limite de ${MAX_PHOTOS})` : ''}`);
+  };
+  return (
+    <div className="col-span-full flex flex-col gap-2 rounded-xl bg-white/5 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex cursor-pointer items-center gap-2 font-semibold">
+          <input type="checkbox" className="h-5 w-5 accent-[#e6b85c]" checked={enabled} onChange={(e) => onToggle(e.target.checked)} />
+          📸 Vos photos à légender ({ids.length})
+        </label>
+        <label className={`btn-or cursor-pointer px-3 py-1.5 text-sm ${busy ? 'opacity-60' : ''}`}>
+          {busy ? 'Ajout…' : '➕ Ajouter des photos'}
+          <input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { void onFiles(e.target.files); e.target.value = ''; }} />
+        </label>
+        {ids.length > 0 && (
+          <button className="btn-ghost px-3 py-1.5 text-sm" onClick={() => confirm('Retirer toutes les photos ?') && void clearPhotos()}>Tout retirer</button>
+        )}
+        <span className="text-xs opacity-60">Elles restent sur cet appareil (rien n'est mis en ligne) · environ 1 manche sur 3</span>
+      </div>
+      {msg && <div className="text-sm text-or">{msg}</div>}
+      {ids.length > 0 && <div className="flex gap-2 overflow-x-auto pb-1">{ids.map((id) => <PhotoThumb key={id} id={id} />)}</div>}
+    </div>
+  );
+}
 
 export function HostMenu({ room, actions }: { room: RoomState; actions: HostActions }) {
   const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
@@ -195,7 +245,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         <h1 className="font-display text-5xl font-bold text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
       </div>
-      <div className="grid grid-cols-4 gap-5 [@media(max-height:820px)]:gap-3">
+      <div className="grid grid-cols-5 gap-4 [@media(max-height:820px)]:gap-3">
         {MODES.map((m) => (
           <button
             key={m.id}
@@ -210,7 +260,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             </div>
             <div className="mt-1 text-sm opacity-80">{m.desc}</div>
             <div className="mt-2 text-xs opacity-60">
-              {poolSize(m.id)} questions · {poolSize(m.id) - playedCount(m.id)} jamais jouées
+              {poolSize(m.id)} {m.id === 'betisier' ? 'manches' : 'questions'} · {poolSize(m.id) - playedCount(m.id)} jamais jouées
             </div>
           </button>
         ))}
@@ -238,7 +288,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             onChange={(v) => set({ questionCount: v })}
           />
         )}
-        {mode !== 'famille' && (
+        {isQuizMode(mode) && (
           <Choice
             label="Bonus rapidité"
             value={s.speedBonusMode ?? 'doux'}
@@ -268,7 +318,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           ]}
           onChange={(v) => set({ wheelMode: v })}
         />
-        {mode !== 'famille' && (
+        {isQuizMode(mode) && (
           <Toggle label="💣 Finale Tout ou Rien (mises)" value={s.allOrNothingFinale ?? true} onChange={(v) => set({ allOrNothingFinale: v })} />
         )}
         {mode === 'famille' && (
@@ -295,6 +345,14 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             <Toggle label="Jokers actifs (3 par joueur)" value={s.jokersEnabled} onChange={(v) => set({ jokersEnabled: v })} />
             <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <Toggle label="Bonus rapidité (majorité)" value={s.voteSpeedBonus} onChange={(v) => set({ voteSpeedBonus: v })} />
+          </>
+        )}
+        {mode === 'betisier' && (
+          <>
+            <Toggle label="🌶️ Questions piquantes (adultes)" value={!!s.betisierSpicy} onChange={(v) => set({ betisierSpicy: v })} />
+            <Toggle label="Mode anonyme" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
+            <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
+            <PhotoManager enabled={s.betisierPhotos !== false} onToggle={(v) => set({ betisierPhotos: v })} />
           </>
         )}
         {mode === 'musique' && (

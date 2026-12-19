@@ -4,6 +4,7 @@ import type { GameMode, MusicType, QuizQuestion, Settings } from '../types';
 import { MUSIC_TYPE_ORDER, alternateMusicTypes } from './musicOrder';
 import { type HistoryStorage, pickFresh } from './questionHistory';
 import { shuffle } from './shuffle';
+import { buildBetisierPlaylist } from './betisier';
 
 /** Répartit `total` places en tourniquet entre des paquets de tailles `sizes`. */
 export function spreadCount(total: number, sizes: number[]): number[] {
@@ -62,6 +63,10 @@ export function buildPlaylist(mode: GameMode, settings: Settings, storage?: Hist
       }
       return out.map((q) => q.id);
     }
+
+    case 'betisier':
+      // Les photos de l'hôte sont ajoutées par le moteur (elles sont sur l'appareil Hôte).
+      return buildBetisierPlaylist(settings, [], storage);
   }
 }
 

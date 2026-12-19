@@ -27,7 +27,7 @@ export type JokerId = 'double' | 'shield' | 'poker';
 export type ModifierId = 'double' | 'turbo' | 'poison' | 'immunity' | 'cash_only' | 'anonymous' | 'swap' | 'normal';
 export type WheelMode = 'off' | 'manual' | 'auto';
 /** Étape interne de la phase QUESTION pour la réponse libre. */
-export type QuestionStep = 'write' | 'vote';
+export type QuestionStep = 'write' | 'show' | 'vote';
 
 /* ------------------------------------------------------------------ */
 /* Fichiers de données (src/data/*.json)                               */
@@ -74,6 +74,21 @@ export interface FamilleQuestion {
   answerPlayerName?: string | null;
 }
 
+/** Le Grand Bêtisier : phrase à compléter (« ______ »), ou photo de l'hôte à légender. */
+export interface BetisierQuestion {
+  id: string;
+  type: 'phrase' | 'image';
+  theme: string;
+  /** Peut contenir {joueur} et {joueur2} : remplacés par des pseudos de la partie. */
+  prompt: string;
+  /** Photo de l'hôte (« photo:<id> »). */
+  image?: string;
+  /** Question un peu piquante (réglage « Questions piquantes »). */
+  spicy?: boolean;
+  /** Pistes d'inspiration (bouton « Inspire-moi »). */
+  ideas: string[];
+}
+
 /* ------------------------------------------------------------------ */
 /* Firebase RTDB : rooms/{CODE}                                        */
 /* ------------------------------------------------------------------ */
@@ -97,6 +112,8 @@ export interface Meta {
   introSubtitle?: string | null;
   /** free_text : écriture puis vote. */
   step?: QuestionStep | null;
+  /** Bêtisier : durée d'affichage de chaque réponse pendant le défilé (étape « show »). */
+  showPerMs?: number | null;
   /** Roue en cours (phase WHEEL). */
   wheel?: WheelSpin | null;
   /** Effet tiré par la roue, appliqué à la question `questionIndex`. */
@@ -153,6 +170,10 @@ export interface Settings {
   /** Quiz : dernière question en « Tout ou Rien » (mise de 0 à 100 % du score). */
   allOrNothingFinale: boolean;
   snow: boolean;
+  /** Bêtisier : inclure les questions un peu piquantes. */
+  betisierSpicy?: boolean;
+  /** Bêtisier : ajouter les photos chargées par l'hôte. */
+  betisierPhotos?: boolean;
 }
 
 export interface Player {
@@ -193,6 +214,10 @@ export interface PublicQuestion {
   allOrNothing?: boolean;
   /** Durée du chrono de cette question (s), si différente du réglage (Chrono Turbo). */
   timerSeconds?: number | null;
+  /** Bêtisier : image à légender (chemin public, ou « photo:<id> » pour une photo de l'hôte). */
+  image?: string | null;
+  /** Bêtisier : pistes d'inspiration. */
+  ideas?: string[];
   /** free_text (étape vote) : réponses anonymisées, ordre mélangé. */
   freeAnswers?: { id: string; text: string }[];
   /** Joueurs concernés par cette question (snapshot au démarrage). */
@@ -242,6 +267,8 @@ export interface PlayerResult {
   jokerDelta: number;
   /** Votes reçus (vote / réponse libre). */
   votesReceived: number;
+  /** Bêtisier : tous les votants ont choisi cette réponse. */
+  unanimous?: boolean;
   freeText: string | null;
   /** Points ajoutés / retirés par l'effet de la roue. */
   modifierDelta: number;

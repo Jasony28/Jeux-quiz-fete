@@ -4,7 +4,7 @@ import type { Bet, GameMode, ModifierId, PlayerResult, QuestionKind } from '../t
 /** Événements de la roue compatibles avec un mode. */
 export function wheelEventsFor(mode: GameMode | null | undefined): ModifierId[] {
   if (!mode) return [];
-  const quiz = mode !== 'famille';
+  const quiz = mode !== 'famille' && mode !== 'betisier';
   return WHEEL_EVENTS.filter((e) => e.modes === 'all' || (e.modes === 'quiz') === quiz).map((e) => e.id);
 }
 
