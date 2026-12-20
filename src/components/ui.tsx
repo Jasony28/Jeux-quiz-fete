@@ -4,12 +4,13 @@ import type { Player } from '../types';
 
 export const avatarEmoji = (id: string) => AVATARS.find((a) => a.id === id)?.emoji ?? '🎅';
 
-export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player, 'avatar' | 'color'>; size?: number; dim?: boolean }) {
+/** `size` : en pixels, ou en unité CSS (ex. « 6vh ») pour suivre la taille de l'écran. */
+export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player, 'avatar' | 'color'>; size?: number | string; dim?: boolean }) {
   return (
     <div
       className="grid shrink-0 place-items-center rounded-full ring-4"
       style={{
-        width: size, height: size, fontSize: size * 0.55, background: `${player.color}33`,
+        width: size, height: size, fontSize: typeof size === 'number' ? size * 0.55 : `calc(${size} * 0.55)`, background: `${player.color}33`,
         ['--tw-ring-color' as string]: player.color, opacity: dim ? 0.35 : 1,
       }}
     >
