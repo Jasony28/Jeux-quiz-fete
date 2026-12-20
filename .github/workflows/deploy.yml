@@ -2,7 +2,7 @@ name: Déploiement GitHub Pages
 
 on:
   push:
-    branches: [claude/gracious-einstein-qgt9e3, main]
+    branches: [claude/gracious-einstein-qgt9e3, claude/brave-newton-j771sn, main]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,9 @@ jobs:
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
           # La config Firebase vient de .env.production
+      # GitHub Pages ne connaît pas les routes de l'appli (/host, /play?room=…) :
+      # une copie d'index.html en 404.html les fait servir par l'appli au lieu d'une erreur.
+      - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
