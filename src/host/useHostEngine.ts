@@ -11,7 +11,7 @@ import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
 import {
-  averageScore, eligibleActiveIds, playersOf, roomPath,
+  averageScore, eligibleActiveIds, playersOf, roomPath, skipStatus,
 } from '../lib/room';
 import type {
   Difficulty, GameMode, HistoryEntry, JokerId, Player, PrepState, PublicQuestion, RevealData, RoomState,
@@ -977,6 +977,12 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       if (m.phase === 'LOCKED_SUSPENSE' && m.phaseEndsAt && now >= m.phaseEndsAt) {
         once(`reveal-${m.questionStartedAt}`, revealQuestion);
+      }
+
+      // Bouton « Passer » : tous les joueurs ont appuyé sur leur téléphone → on enchaîne.
+      if (m.phase === 'REVEAL' || m.phase === 'LEADERBOARD') {
+        const skip = skipStatus(r);
+        if (skip.all) once(`skip-${skip.key}`, actions.next);
       }
 
       // Mode semi-automatique : après la réponse ou le classement, on enchaîne tout seul.

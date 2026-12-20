@@ -107,6 +107,20 @@ export function eligibleActiveIds(room: RoomState | null): string[] {
     .map(([id]) => id);
 }
 
+/** Étape courante pour le bouton « Passer » (change à chaque réponse / classement). */
+export const skipKey = (room: RoomState) => `${room.meta.roundIndex}-${room.meta.questionIndex}-${room.meta.phase}`;
+
+/** Phases où les téléphones peuvent demander à passer. */
+export const canSkip = (room: RoomState | null) => room?.meta.phase === 'REVEAL' || room?.meta.phase === 'LEADERBOARD';
+
+/** Joueurs (humains actifs) qui doivent appuyer sur « Passer », et ceux qui l'ont fait. */
+export function skipStatus(room: RoomState) {
+  const key = skipKey(room);
+  const humans = playersOf(room).filter(([, p]) => p.active && !p.isBot).map(([id]) => id);
+  const done = humans.filter((id) => room.skipVotes?.[id] === key);
+  return { key, total: humans.length, done: done.length, all: humans.length > 0 && done.length === humans.length };
+}
+
 export function averageScore(room: RoomState | null): number {
   const list = playersOf(room).map(([, p]) => p.score);
   return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length / 10) * 10 : 0;

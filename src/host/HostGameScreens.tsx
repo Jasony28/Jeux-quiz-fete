@@ -4,7 +4,7 @@ import { useImageUrl } from '../lib/photoStore';
 import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
 import { narrator } from './narrator/narrator';
 import { wheelEvent } from '../utils/modifiers';
-import { eligibleActiveIds, sortedPlayers } from '../lib/room';
+import { eligibleActiveIds, skipStatus, sortedPlayers } from '../lib/room';
 import { useServerNow } from '../lib/hooks';
 import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
@@ -386,14 +386,21 @@ function NextCountdown({ room, label }: { room: RoomState; label: string }) {
   const now = useServerNow(250);
   const { phaseEndsAt, paused, remainingMsOnPause, questionIndex, totalQuestions } = room.meta;
   const text = room.meta.phase === 'REVEAL' && questionIndex + 1 >= totalQuestions ? 'Résultats finaux' : label;
+  const skip = skipStatus(room);
+  const skipLine = skip.total > 0 && (
+    <div className="mt-1 text-center text-lg opacity-80">⏭️ {skip.done}/{skip.total} veulent passer</div>
+  );
   if (!phaseEndsAt && !(paused && remainingMsOnPause)) {
-    return <div className="text-center text-lg opacity-70"><span className="kbd">Espace</span> pour continuer</div>;
+    return <div><div className="text-center text-lg opacity-70"><span className="kbd">Espace</span> pour continuer</div>{skipLine}</div>;
   }
   const left = paused ? remainingMsOnPause ?? 0 : Math.max(0, (phaseEndsAt ?? now) - now);
   return (
-    <div className="text-center text-xl">
-      <span className="font-semibold text-or">{text} dans {Math.ceil(left / 1000)} s</span>
-      <span className="opacity-60">{paused ? ' · en pause' : ''} · <span className="kbd">Espace</span> pour passer · <span className="kbd">P</span> pour attendre</span>
+    <div>
+      <div className="text-center text-xl">
+        <span className="font-semibold text-or">{text} dans {Math.ceil(left / 1000)} s</span>
+        <span className="opacity-60">{paused ? ' · en pause' : ''} · <span className="kbd">Espace</span> pour passer · <span className="kbd">P</span> pour attendre</span>
+      </div>
+      {skipLine}
     </div>
   );
 }

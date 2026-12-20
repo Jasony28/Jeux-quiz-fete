@@ -339,6 +339,8 @@ export interface RoomState {
   reactions?: Record<string, Reaction>;
   /** Finale Tout ou Rien : mises des joueurs. */
   bets?: Record<string, Bet>;
+  /** Bouton « Passer » des téléphones : joueur → étape (voir skipKey) où il a appuyé. */
+  skipVotes?: Record<string, string>;
   /**
    * « À qui la photo ? » : photos en transit (joueur → id → image JPEG en data URL).
    * L'hôte les récupère et les efface aussitôt.

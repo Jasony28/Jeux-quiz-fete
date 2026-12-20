@@ -7,7 +7,7 @@ import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/
 import { GUESS_PREFIX, shrinkImage } from '../lib/photoStore';
 import { backend } from '../lib/backend';
 import { serverNow, useServerNow } from '../lib/hooks';
-import { eligibleActiveIds, roomPath, sortedPlayers } from '../lib/room';
+import { canSkip, eligibleActiveIds, roomPath, skipStatus, sortedPlayers } from '../lib/room';
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Avatar, PauseOverlay, formatPts } from '../components/ui';
 import { betAmount, wheelEvent } from '../utils/modifiers';
@@ -480,6 +480,23 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
   );
 }
 
+/** Bouton « Passer » : quand tous les joueurs ont appuyé, la TV passe à la suite. */
+function SkipButton({ code, room, playerId }: { code: string; room: RoomState; playerId: string }) {
+  const skip = skipStatus(room);
+  const pressed = room.skipVotes?.[playerId] === skip.key;
+  const toggle = () => {
+    navigator.vibrate?.(30);
+    backend.set(`${roomPath(code)}/skipVotes/${playerId}`, pressed ? null : skip.key);
+  };
+  return (
+    <div className="px-4 pb-2">
+      <button className={`${pressed ? 'btn-ghost' : 'btn-or'} w-full py-3 text-lg font-bold`} onClick={toggle}>
+        {pressed ? `✅ En attente des autres (${skip.done}/${skip.total})` : `⏭️ Passer (${skip.done}/${skip.total})`}
+      </button>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* v2 : Roue du Père Noël et mises de la finale                        */
 /* ------------------------------------------------------------------ */
@@ -774,6 +791,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <div className="font-bold tabular-nums text-or">{room.settings.hideLeaderboardBeforeFinal && phase !== 'FINAL_AWARDS' ? '•••' : `${me.score} pts`}</div>
       </header>
       <main className="flex-1">{body}</main>
+      {me.active && canSkip(room) && <SkipButton code={code} room={room} playerId={playerId} />}
       {me.active && phase !== 'LOBBY' && phase !== 'MODE_MENU' && <ReactionBar code={code} playerId={playerId} />}
       {room.meta.paused && <PauseOverlay />}
     </div>
