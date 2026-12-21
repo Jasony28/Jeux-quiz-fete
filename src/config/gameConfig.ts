@@ -172,7 +172,6 @@ export const MUSIC_TYPES = [
   { id: "artiste", label: "Trouve l'artiste", emoji: "🎤" },
   { id: "titre", label: "Trouve le titre", emoji: "💿" },
   { id: "paroles", label: "Complète les paroles", emoji: "📝" },
-  { id: "annee", label: "Trouve l'année", emoji: "📅" },
 ] as const;
 
 export const INTENSITIES = [

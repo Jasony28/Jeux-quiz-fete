@@ -1,9 +1,9 @@
 import type { MusicType } from '../types';
 
-export const MUSIC_TYPE_ORDER: MusicType[] = ['artiste', 'titre', 'paroles', 'annee'];
+export const MUSIC_TYPE_ORDER: MusicType[] = ['artiste', 'titre', 'paroles'];
 
 /**
- * Alterne automatiquement artiste → titre → paroles → annee tant qu'il reste
+ * Alterne automatiquement artiste → titre → paroles tant qu'il reste
  * des questions dans chaque paquet (les paquets vides sont sautés).
  * L'ordre interne de chaque paquet est conservé.
  */

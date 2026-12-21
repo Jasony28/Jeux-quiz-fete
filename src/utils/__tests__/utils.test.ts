@@ -59,11 +59,11 @@ describe('alternateMusicTypes', () => {
       { id: 2, musicType: 'artiste' as const },
       { id: 3, musicType: 'artiste' as const },
       { id: 4, musicType: 'titre' as const },
-      { id: 5, musicType: 'annee' as const },
-      { id: 6, musicType: 'annee' as const },
+      { id: 5, musicType: 'paroles' as const },
+      { id: 6, musicType: 'paroles' as const },
     ];
     expect(alternateMusicTypes(qs).map((q) => q.musicType)).toEqual([
-      'artiste', 'titre', 'annee', 'artiste', 'annee', 'artiste',
+      'artiste', 'titre', 'paroles', 'artiste', 'paroles', 'artiste',
     ]);
   });
 });
@@ -82,7 +82,7 @@ const player = (generation: Player['generation']): Player => ({
 describe('computeQuizResults', () => {
   const q: QuizQuestion = {
     id: 'q', question: '?', answer: '1989', wrongOptions: ['1', '2', '3'], duoWrongOption: '1',
-    musicType: 'annee', yearTolerance: 2, generation: 'gen_80_90',
+    yearTolerance: 2, generation: 'gen_80_90',
   };
   const players = { a: player('gen_80_90'), b: player('gen_70_80'), c: player('gen_80_90'), d: player('gen_80_90'), e: player('gen_80_90') };
   const submissions = {

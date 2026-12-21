@@ -133,13 +133,6 @@ export const NARRATOR_LINES = {
     'Chantez dans votre tête et complétez les paroles !',
     'Il manque un morceau des paroles. À vous !',
   ],
-  intro_annee: [
-    'Trouvez l’année !',
-    'Épreuve suivante : en quelle année est sortie cette chanson ?',
-    'Remontez le temps et trouvez l’année !',
-    'L’année de sortie, s’il vous plaît !',
-    'À vos calendriers : trouvez l’année !',
-  ],
   intro_finale: [
     'Manche finale ! Tous les points sont doublés.',
     'Dernière manche, et tous les points comptent double !',

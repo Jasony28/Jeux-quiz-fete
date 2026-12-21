@@ -16,7 +16,7 @@ describe('conformité au cahier des charges', () => {
   });
 
   it('tolérance année ±2 ans par défaut : moitié des points en Cash, sans bonus vitesse', () => {
-    const q: QuizQuestion = { id: 'y', musicType: 'annee', question: '?', answer: '1989', wrongOptions: ['1986', '1991', '1984'], duoWrongOption: '1991' };
+    const q: QuizQuestion = { id: 'y', yearTolerance: 0, question: '?', answer: '1989', wrongOptions: ['1986', '1991', '1984'], duoWrongOption: '1991' };
     const subs = {
       a: { difficulty: 'cash' as const, answerValue: '1991', submittedAt: 1 },
       b: { difficulty: 'cash' as const, answerValue: '1992', submittedAt: 2 },

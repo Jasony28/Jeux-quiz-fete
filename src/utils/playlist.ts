@@ -31,7 +31,7 @@ export function buildPlaylist(mode: GameMode, settings: Settings, storage?: Hist
       return pickFresh(mode, DATA.culture_g, settings.questionCount, storage).map((q) => q.id);
 
     case 'musique': {
-      // Chaque sous-paquet (artiste, titre, paroles, annee) est tiré séparément, puis on alterne.
+      // Chaque sous-paquet (artiste, titre, paroles) est tiré séparément, puis on alterne.
       const types: MusicType[] = [...MUSIC_TYPE_ORDER];
       const buckets = types.map((t) => DATA.musique.filter((q) => (q.musicType ?? 'artiste') === t));
       const counts = settings.questionCount > 0
