@@ -9,7 +9,7 @@ export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player
     <div
       className="grid shrink-0 place-items-center rounded-full ring-4"
       style={{
-        width: size, height: size, fontSize: size * 0.55, background: `${player.color}33`,
+        width: `${size / 16}rem`, height: `${size / 16}rem`, fontSize: `${(size * 0.55) / 16}rem`, background: `${player.color}33`,
         ['--tw-ring-color' as string]: player.color, opacity: dim ? 0.35 : 1,
       }}
     >

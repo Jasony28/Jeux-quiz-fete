@@ -717,7 +717,7 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   const trophies = finalTrophies(room);
   const top = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const podium = [top[1], top[0], top[2]];
-  const heights = ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
+  const heights = ['h-48 [@media(max-height:820px)]:h-24', 'h-64 [@media(max-height:820px)]:h-32', 'h-32 [@media(max-height:820px)]:h-16'];
   const medals = ['🥈', '🥇', '🥉'];
   const exportSummary = async () => {
     // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
@@ -733,17 +733,17 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   return (
     <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
       <Confetti />
-      <h1 className="text-center font-display text-6xl font-bold text-or [@media(max-height:820px)]:text-4xl">🎉 Bravo à tous !</h1>
-      <div className="flex items-end justify-center gap-6">
+      <h1 className="text-center font-display text-7xl font-bold text-or [@media(max-height:820px)]:text-4xl">🎉 Bravo à tous !</h1>
+      <div className="flex items-end justify-center gap-8">
         {podium.map((entry, i) =>
           entry ? (
-            <div key={entry[0]} className="flex w-56 flex-col items-center gap-2 animate-pop [@media(max-height:820px)]:gap-0.5" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
-              <Avatar player={entry[1]} size={i === 1 ? 96 : 72} />
-              <div className="text-2xl font-bold" style={{ color: entry[1].color }}>{entry[1].name}</div>
-              <div className="text-xl tabular-nums">{entry[1].score} pts</div>
+            <div key={entry[0]} className="flex w-72 flex-col items-center gap-2 animate-pop [@media(max-height:820px)]:gap-0.5" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
+              <Avatar player={entry[1]} size={i === 1 ? 120 : 88} />
+              <div className="text-3xl font-bold" style={{ color: entry[1].color }}>{entry[1].name}</div>
+              <div className="text-2xl tabular-nums">{entry[1].score} pts</div>
               <div className={`grid w-full place-items-center rounded-t-3xl bg-or/80 text-6xl [@media(max-height:820px)]:text-4xl ${heights[i]}`}>{medals[i]}</div>
             </div>
-          ) : <div key={i} className="w-56" />,
+          ) : <div key={i} className="w-72" />,
         )}
       </div>
       {trophies.length > 0 ? (
@@ -752,9 +752,9 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
             <div key={t.id} className="card animate-pop flex items-center gap-3 p-3" style={{ animationDelay: `${1200 + i * 250}ms` }}>
               <div className="text-5xl">{t.emoji}</div>
               <div className="min-w-0">
-                <div className="font-display text-lg font-bold text-or">{t.title}</div>
-                <div className="truncate font-bold">{t.winners.map((id) => room.players?.[id]?.name).filter(Boolean).join(' & ')}</div>
-                <div className="truncate text-xs opacity-70">{t.detail}</div>
+                <div className="font-display text-xl font-bold text-or">{t.title}</div>
+                <div className="truncate text-lg font-bold">{t.winners.map((id) => room.players?.[id]?.name).filter(Boolean).join(' & ')}</div>
+                <div className="truncate text-sm opacity-70">{t.detail}</div>
               </div>
             </div>
           ))}
@@ -763,9 +763,9 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
         <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
       )}
       <div className="flex justify-center gap-4">
-        <button className="btn-ghost px-6 py-3 text-lg" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📸 Exporter le résumé</button>
-        <button className="btn-or px-6 py-3 text-lg" onClick={() => actions.backToMenu(true)}>Menu — garder les scores cumulés</button>
-        <button className="btn-rouge px-6 py-3 text-lg" onClick={() => actions.backToMenu(false)}>Menu — remettre à 0</button>
+        <button className="btn-ghost px-6 py-3 text-xl" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📸 Exporter le résumé</button>
+        <button className="btn-or px-6 py-3 text-xl" onClick={() => actions.backToMenu(true)}>Menu — garder les scores cumulés</button>
+        <button className="btn-rouge px-6 py-3 text-xl" onClick={() => actions.backToMenu(false)}>Menu — remettre à 0</button>
       </div>
     </div>
   );

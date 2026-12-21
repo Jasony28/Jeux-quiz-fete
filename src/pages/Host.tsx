@@ -55,10 +55,24 @@ export function explainBackendError(e: unknown): { title: string; hint: string }
   return { title: 'Erreur de connexion', hint: msg };
 }
 
+/**
+ * Écran TV : toute l'interface (en rem) grandit avec l'écran. Référence 1600×900 = 16 px ;
+ * 1920×1080 → ×1,2, 2560×1440 → ×1,6. Jamais plus petit qu'en standard.
+ */
+function useTvScale() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = 'max(16px, min(1vw, 1.7778vh))';
+    return () => { root.style.fontSize = previous; };
+  }, []);
+}
+
 export default function Host() {
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   useWakeLock();
+  useTvScale();
 
   // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
   useEffect(() => {

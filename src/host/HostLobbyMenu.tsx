@@ -58,7 +58,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
       <div className="card flex flex-col items-center gap-5 p-8 text-center">
         <h1 className="font-display text-4xl font-bold text-or">La Grande Soirée de Noël</h1>
         <div className="rounded-3xl bg-creme p-4">
-          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" />
+          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" style={{ width: '16.25rem', height: '16.25rem' }} />
         </div>
         <div>
           <div className="text-lg opacity-80">Scannez ou allez sur</div>
