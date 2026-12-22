@@ -64,7 +64,11 @@ function useTvScale() {
     const root = document.documentElement;
     const previous = root.style.fontSize;
     root.style.fontSize = 'clamp(7px, min(1vw, 1.7778vh), 28px)';
-    return () => { root.style.fontSize = previous; };
+    root.classList.add('tv');
+    return () => {
+      root.style.fontSize = previous;
+      root.classList.remove('tv');
+    };
   }, []);
 }
 

@@ -11,6 +11,19 @@
 }
 
 html { background: #0e241d; }
+/*
+ * Écran TV sur un écran tactile ou petit (voiture, tablette) : l'interface rétrécit
+ * (voir useTvScale), mais les boutons gardent une taille touchable au doigt (44 px).
+ */
+@media (pointer: coarse), (max-height: 720px) {
+  html.tv button, html.tv label.btn-or {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: max(1em, 13px);
+  }
+  html.tv input[type="checkbox"] { width: 28px; height: 28px; }
+  html.tv input[type="range"] { min-height: 32px; }
+}
 
 html, body, #root { min-height: 100%; height: 100%; }
 body {
