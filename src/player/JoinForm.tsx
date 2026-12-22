@@ -6,6 +6,7 @@ import { backend } from '../lib/backend';
 import {
   averageScore, firstFreeAvatar, firstFreeColor, newPlayerId, roomPath, savePlayerSession, takenAvatars,
 } from '../lib/room';
+import { Garland } from '../components/Decor';
 import type { AvatarId, GenerationId, Player, RoomState } from '../types';
 
 /** Inscription (ou modification du profil dans le Lobby). */
@@ -74,12 +75,14 @@ export function JoinForm({ code, room, existingId, onDone }: {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-5 p-5 pb-28">
-      <h1 className="text-center font-display text-3xl font-bold text-or">
+    <>
+    <Garland />
+    <div className="mx-auto flex max-w-md flex-col gap-4 p-4 pb-32">
+      <h1 className="text-center font-display text-4xl text-or">
         {existingId ? 'Modifier mon profil' : 'Rejoindre la partie'}
       </h1>
 
-      <section>
+      <section className="card p-4">
         <label className="mb-1 block font-semibold">1. Prénom / pseudo</label>
         <input
           className="w-full rounded-2xl bg-creme px-4 py-3.5 text-xl font-bold text-sapin outline-none ring-or focus:ring-4"
@@ -92,7 +95,7 @@ export function JoinForm({ code, room, existingId, onDone }: {
         <div className="mt-1 text-right text-xs opacity-60">{name.length}/{NAME_MAX_LENGTH}</div>
       </section>
 
-      <section>
+      <section className="card p-4">
         <div className="mb-2 font-semibold">2. Avatar de Noël</div>
         <div className="grid grid-cols-4 gap-2">
           {AVATARS.map((a) => {
@@ -117,15 +120,15 @@ export function JoinForm({ code, room, existingId, onDone }: {
               key={c}
               onClick={() => setColor(c)}
               disabled={takenColors.has(c)}
-              className={`h-9 w-9 rounded-full disabled:opacity-20 ${color === c ? 'ring-4 ring-creme' : ''}`}
-              style={{ background: c }}
+              className={`boule h-10 w-10 rounded-full disabled:opacity-20 ${color === c ? 'outline-4 outline-offset-2 outline-creme' : ''}`}
+              style={{ ['--c' as string]: c }}
               aria-label={`Couleur ${c}`}
             />
           ))}
         </div>
       </section>
 
-      <section>
+      <section className="card p-4">
         <div className="mb-2 font-semibold">3. Ta génération</div>
         <div className="grid grid-cols-2 gap-2">
           {GENERATIONS.map((g) => (
@@ -141,7 +144,7 @@ export function JoinForm({ code, room, existingId, onDone }: {
         </div>
       </section>
 
-      <section>
+      <section className="card p-4">
         <div className="mb-2 font-semibold">4. Duo / Couple <span className="opacity-60">(optionnel)</span></div>
         <div className="flex flex-wrap gap-2">
           {[...DUO_PRESETS, '__custom'].map((d) => (
@@ -167,11 +170,12 @@ export function JoinForm({ code, room, existingId, onDone }: {
 
       {error && <div className="rounded-xl bg-canneberge/30 p-3 text-center font-bold">{error}</div>}
 
-      <div className="fixed inset-x-0 bottom-0 bg-sapin/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-20 bg-sapin/95 p-4 backdrop-blur">
         <button className="btn-or mx-auto block min-h-[56px] w-full max-w-md text-xl" disabled={!valid || sending} onClick={submit}>
           {existingId ? 'Enregistrer' : 'C’est parti ! 🎄'}
         </button>
       </div>
     </div>
+    </>
   );
 }

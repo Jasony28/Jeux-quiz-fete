@@ -7,7 +7,8 @@ import { DATA, isQuizMode } from '../data';
 import { MAX_PHOTOS, addPhotos, clearPhotos, removePhoto, useImageUrl, usePhotoIds } from '../lib/photoStore';
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode } from '../types';
-import { Avatar } from '../components/ui';
+import { Bow } from '../components/Decor';
+import { Avatar, nameColor } from '../components/ui';
 import { countUsed, resetHistory } from '../utils/questionHistory';
 import { soundManager, useSound } from '../utils/soundManager';
 import { narrateWelcome } from './narrator/useNarrator';
@@ -26,7 +27,7 @@ export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions:
     <div className={`card flex items-center gap-3 p-3 animate-pop ${p.active ? '' : 'opacity-50'}`}>
       <Avatar player={p} size={52} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-lg font-bold" style={{ color: p.color }}>
+        <div className="truncate text-lg font-bold" style={{ color: nameColor(p.color) }}>
           {p.name}
         </div>
         <div className="truncate text-xs opacity-70">
@@ -55,22 +56,26 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
   const full = players.length >= MAX_PLAYERS;
   return (
     <div className="grid h-full grid-cols-[minmax(21rem,28rem)_1fr] gap-8 p-8">
-      <div className="card flex flex-col items-center gap-5 p-8 text-center">
-        <h1 className="font-display text-4xl font-bold text-or">La Grande Soirée de Noël</h1>
-        <div className="rounded-3xl bg-creme p-4">
+      <div className="card snowcap flex flex-col items-center justify-center gap-6 p-8 text-center">
+        <h1 className="font-display text-5xl leading-none text-balance text-or">La Grande Soirée de Noël</h1>
+        <div className="rounded-3xl bg-creme p-4 ring-8 ring-[#b8283a]">
           <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" style={{ width: '16.25rem', height: '16.25rem' }} />
         </div>
         <div>
           <div className="text-lg opacity-80">Scannez ou allez sur</div>
           <div className="font-mono text-lg text-or">{playUrl()}</div>
           <div className="mt-2 text-lg opacity-80">Code de la salle</div>
-          <div className="font-mono text-7xl font-black tracking-[0.3em] text-creme">{code}</div>
+          <div className="mt-2 flex justify-center gap-2.5" aria-label={code}>
+            {[...code].map((c, i) => (
+              <span key={i} className="grid h-20 w-16 place-items-center rounded-2xl bg-creme text-6xl font-black text-sapin shadow-lg">{c}</span>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="flex min-h-0 flex-col gap-5">
         <div className="flex items-end justify-between">
-          <h2 className="font-display text-4xl font-bold">
+          <h2 className="font-display text-5xl">
             Joueurs <span className="text-or">{players.length}/{MAX_PLAYERS}</span>
           </h2>
           <div className="flex gap-2">
@@ -78,17 +83,23 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
             <button className="btn-ghost px-4 py-2" disabled={full} onClick={() => actions.addBots(4)}>+4 bots</button>
           </div>
         </div>
-        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto xl:grid-cols-3">
+        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto p-1 xl:grid-cols-3">
           {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} />)}
           {!players.length && (
-            <div className="col-span-full py-16 text-center text-2xl opacity-60">
+            <div className="col-span-full py-6 text-center text-3xl font-bold">
               En attente des joueurs… 📱 Scannez le QR code !
             </div>
           )}
+          {Array.from({ length: MAX_PLAYERS - players.length }, (_, i) => (
+            <div key={`libre-${i}`} className="hidden h-[4.75rem] items-center gap-3 rounded-3xl border-2 border-dashed border-white/25 bg-sapin/40 p-3 text-white/60 xl:flex [@media(max-height:720px)]:hidden">
+              <span className="h-10 w-10 shrink-0 rounded-full border-2 border-dashed border-white/30" />
+              Place libre
+            </div>
+          ))}
         </div>
         <SoundCheck />
         <div className="flex items-center justify-between gap-4">
-          <div className="text-sm opacity-70">
+          <div className="rounded-xl bg-sapin/80 px-3 py-1.5 text-sm">
             {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : 'Tout le monde est là ?'}
           </div>
           <button className="btn-or px-10 py-4 text-2xl" disabled={players.length < 1} onClick={actions.openMenu}>
@@ -116,7 +127,7 @@ function SoundCheck() {
   }
   if (sound.state === 'running') {
     return (
-      <div className="flex items-center gap-3 rounded-2xl bg-white/5 px-4 py-2 text-sm">
+      <div className="flex items-center gap-3 rounded-2xl bg-sapin/80 px-4 py-2 text-sm">
         <span>{sound.muted ? '🔇 Son coupé' : '🔊 Son activé'}</span>
         <button className="btn-ghost px-3 py-1" onClick={() => soundManager.play('correct')} disabled={sound.muted}>Tester</button>
         <button className="btn-ghost px-3 py-1" onClick={narrateWelcome} disabled={sound.muted}>🎙️ Accueil</button>
@@ -173,6 +184,11 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
     </div>
   );
 }
+
+/** Papier cadeau de chaque jeu (assez foncé pour un titre clair). */
+const MODE_PAPER: Record<GameMode, string> = {
+  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', betisier: '#a8551c', photos: '#b8283a',
+};
 
 const poolSize = (mode: GameMode) => (mode === 'photos' ? 0 : DATA[mode].length);
 
@@ -242,7 +258,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
   return (
     <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-5xl font-bold text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
+        <h1 className="font-display text-6xl leading-none text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
       </div>
       <div className="grid grid-cols-3 gap-3 xl:grid-cols-6 [@media(max-height:820px)]:gap-2">
@@ -250,16 +266,18 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           <button
             key={m.id}
             onClick={() => setMode(m.id)}
-            className={`card p-6 text-left transition [@media(max-height:820px)]:p-4 ${mode === m.id ? 'scale-[1.03] ring-4 ring-or' : 'opacity-75 hover:opacity-100'}`}
+            aria-pressed={mode === m.id}
+            className={`card relative flex flex-col text-left transition ${mode === m.id ? 'z-10 scale-[1.04] ring-4 ring-or' : 'opacity-85 hover:opacity-100'}`}
           >
-            <div className="flex items-center gap-3 [@media(max-height:820px)]:block">
-              <div className="text-6xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
-              <div className="mt-3 font-display text-2xl font-bold [@media(max-height:820px)]:mt-0 [@media(max-height:820px)]:text-xl">
+            {mode === m.id && <Bow className="absolute -top-4 left-1/2 z-10 w-16 -translate-x-1/2" />}
+            <div className="flex min-h-[6.5rem] items-center gap-3 rounded-t-3xl border-b-4 border-or px-4 py-3 [@media(max-height:820px)]:block [@media(max-height:820px)]:min-h-0 [@media(max-height:820px)]:py-2" style={{ background: MODE_PAPER[m.id] }}>
+              <div className="text-5xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
+              <div className="font-display text-2xl leading-tight text-balance [@media(max-height:820px)]:text-xl">
                 <span className="hidden [@media(max-height:820px)]:inline">{m.emoji} </span>{m.label}
               </div>
             </div>
-            <div className="mt-1 text-sm opacity-80">{m.desc}</div>
-            <div className="mt-2 text-xs opacity-60">
+            <div className="px-4 pt-3 text-sm [@media(max-height:820px)]:pt-2">{m.desc}</div>
+            <div className="mt-auto px-4 pt-2 pb-3 text-xs opacity-75">
               {m.id === 'photos'
                 ? 'Vos propres photos · de 1 à 5 par joueur'
                 : `${poolSize(m.id)} ${m.id === 'betisier' ? 'manches' : 'questions'} · ${poolSize(m.id) - playedCount(m.id)} jamais jouées`}

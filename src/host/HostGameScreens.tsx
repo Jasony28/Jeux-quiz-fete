@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
+import { BASE_POINTS, BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
 import { useImageUrl } from '../lib/photoStore';
 import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
 import { narrator } from './narrator/narrator';
@@ -10,7 +10,8 @@ import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
 import { summaryHtml } from '../utils/exportSummary';
 import { freeVoters } from './useHostEngine';
-import { Avatar, Confetti, TimerBar, formatPts } from '../components/ui';
+import { Bow, ShakingGift } from '../components/Decor';
+import { Avatar, Confetti, TimerBar, formatPts, nameColor } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
 const genLabel = (id?: string | null) => GENERATIONS.find((g) => g.id === id)?.label;
@@ -22,7 +23,7 @@ const DIFF_LABEL = { cash: '💰 Cash', carre: '🟦 Carré', duo: '✌️ Duo' 
 export function Lyrics({ text, answer }: { text: string; answer?: string }) {
   const parts = text.split(/_{3,}/);
   return (
-    <div className="whitespace-pre-line rounded-3xl bg-creme/95 px-8 py-6 font-display text-4xl italic leading-snug text-sapin">
+    <div className="whitespace-pre-line rounded-3xl bg-creme px-8 py-6 font-question text-4xl font-bold italic leading-snug text-sapin">
       {parts.map((part, i) => (
         <span key={i}>
           {part}
@@ -53,11 +54,11 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
         return (
           <div
             key={id}
-            className={`flex items-center gap-2 rounded-2xl px-3 py-2 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-white/5'} ${p.active ? '' : 'opacity-40'}`}
+            className={`flex items-center gap-2 rounded-2xl px-3 py-2 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'} ${p.active ? '' : 'opacity-40'}`}
           >
             <Avatar player={p} size={40} dim={!!waiting} />
             <div className="min-w-0">
-              <div className="truncate font-bold" style={{ color: p.color }}>{p.name}</div>
+              <div className="truncate font-bold" style={{ color: nameColor(p.color) }}>{p.name}</div>
               <div className="text-sm tabular-nums opacity-80">
                 {room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}
               </div>
@@ -78,8 +79,8 @@ export function HostIntro({ room }: { room: RoomState }) {
   return (
     <div className="grid h-full place-items-center">
       <div className="text-center animate-pop">
-        <div className="font-display text-8xl font-bold text-or drop-shadow-lg">{room.meta.introTitle}</div>
-        {room.meta.introSubtitle && <div className="mt-6 text-4xl opacity-90">{room.meta.introSubtitle}</div>}
+        <div className="font-display text-9xl leading-none text-balance text-or drop-shadow-lg">{room.meta.introTitle}</div>
+        {room.meta.introSubtitle && <div className="ruban mt-10 inline-block text-4xl font-bold">{room.meta.introSubtitle}</div>}
       </div>
     </div>
   );
@@ -149,7 +150,7 @@ function FreeAnswersGrid({ room, reveal = false }: { room: RoomState; reveal?: b
             {reveal && author && (
               <div className="flex items-center gap-2">
                 <Avatar player={author} size={34} />
-                <span className="font-bold" style={{ color: author.color }}>{author.name}</span>
+                <span className="font-bold" style={{ color: nameColor(author.color) }}>{author.name}</span>
                 <span className="ml-auto text-lg font-black">{res?.votesReceived ?? 0} 🗳️</span>
                 <span className="text-lg text-or">{res ? formatPts(res.points) : ''}</span>
               </div>
@@ -206,7 +207,7 @@ export function BlankPrompt({ prompt, answer, className = '' }: { prompt: string
       {filled !== null ? (
         <span className="mx-1 rounded-xl bg-or px-3 text-sapin">{filled}</span>
       ) : (
-        <span className="mx-1 inline-block min-w-40 rounded-lg border-b-4 border-or bg-white/10 align-baseline">&nbsp;</span>
+        <span className="mx-1 inline-block min-w-40 rounded-lg border-b-4 border-or bg-or/30 align-baseline">&nbsp;</span>
       )}
       {parts[1]}
     </span>
@@ -243,13 +244,13 @@ function BetisierShow({ room, now }: { room: RoomState; now: number }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
       {!current ? (
-        <div className="animate-pop font-display text-7xl font-bold text-or">📜 Voici vos réponses…</div>
+        <div className="animate-pop font-display text-8xl text-or">📜 Voici vos réponses…</div>
       ) : (
         <>
           <div className="text-2xl opacity-70">Réponse {idx + 1} / {answers.length}</div>
           <div className="flex w-full max-w-7xl items-center justify-center gap-8">
             {q.image && <BetisierImage src={q.image} className="max-h-[42vh] w-[38%]" />}
-            <div key={current.id} className="animate-pop rounded-[2rem] bg-creme px-10 py-8 font-display text-5xl font-bold leading-snug text-sapin shadow-2xl">
+            <div key={current.id} className="carte-noel animate-pop px-10 py-8 font-question text-5xl font-extrabold leading-snug">
               <BlankPrompt prompt={q.prompt} answer={current.text} />
             </div>
           </div>
@@ -287,22 +288,29 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
         {q.kind === 'whose' && q.image ? (
           <div className="flex w-full max-w-7xl flex-col items-center gap-3">
             <BetisierImage src={q.image} className="max-h-[40vh] max-w-full" />
-            <h1 className="font-display text-4xl font-bold leading-tight">{q.prompt}</h1>
+            <h1 className="font-question text-4xl font-extrabold leading-tight">{q.prompt}</h1>
           </div>
         ) : betisier ? (
           <div className={`flex w-full items-center justify-center gap-10 ${voteStep ? 'max-w-6xl' : 'max-w-7xl'}`}>
             {q.image && <BetisierImage src={q.image} className={voteStep ? 'max-h-[24vh] w-[22%]' : 'max-h-[50vh] w-[45%]'} />}
-            <h1 className={`font-display font-bold leading-tight ${voteStep ? 'text-4xl' : q.image ? 'text-5xl' : 'text-6xl'} ${q.image ? 'flex-1 text-left' : ''}`}>
+            <h1 className={`font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel px-12 py-9 ${q.image ? 'text-5xl' : 'text-6xl'}`} ${q.image ? 'flex-1 text-left' : ''}`}>
               <BlankPrompt prompt={q.prompt} />
             </h1>
           </div>
         ) : (
-          <h1 className={`max-w-6xl font-display font-bold leading-tight ${voteStep ? 'text-4xl' : 'text-6xl'}`}>{q.prompt}</h1>
+          <h1 className={`max-w-6xl font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel px-14 ${q.lyrics || q.audioUrl ? 'py-6 text-5xl' : 'py-10 text-6xl'}`}`}>{q.prompt}</h1>
         )}
         {q.lyrics && <Lyrics text={q.lyrics} />}
         {q.hint && <div className="text-3xl text-or/90">💡 {q.hint}</div>}
         {q.kind === 'quiz' ? (
-          <div className="text-2xl opacity-80">Sur vos téléphones : choisissez <b>Cash</b> (500), <b>Carré</b> (300) ou <b>Duo</b> (100) !</div>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-2xl">
+            <span className="font-semibold">Choisissez sur vos téléphones :</span>
+            {(['cash', 'carre', 'duo'] as const).map((d) => (
+              <span key={d} className="flex items-center gap-3 rounded-full bg-sapin/80 py-1.5 pr-1.5 pl-5 font-bold ring-1 ring-white/20">
+                {DIFF_LABEL[d]} <span className="rounded-full bg-or px-4 py-0.5 font-black text-sapin">{BASE_POINTS[d]}</span>
+              </span>
+            ))}
+          </div>
         ) : voteStep ? (
           <>
             <div className="text-2xl opacity-80">🗳️ Votez pour la meilleure réponse (pas la vôtre !)</div>
@@ -333,8 +341,8 @@ export function HostSuspense() {
   return (
     <div className="grid h-full place-items-center">
       <div className="text-center">
-        <div className="animate-drum text-[10rem]">🥁</div>
-        <div className="font-display text-6xl font-bold text-or">Verdict en cours…</div>
+        <ShakingGift className="mx-auto h-72 w-72" />
+        <div className="relative mt-8 font-display text-8xl text-or drop-shadow-lg">Verdict en cours…</div>
       </div>
     </div>
   );
@@ -356,11 +364,11 @@ function QuizRevealRow({ id, p, r, actions, compact, row }: {
   // Tailles en vh : tout grandit avec la TV et le nombre de joueurs, pour être lisible de loin.
   return (
     <div
-      className={`flex min-w-0 shrink-0 items-center rounded-2xl animate-pop ${compact ? 'gap-2 px-2' : 'gap-4 px-4'} ${r.correct ? 'bg-[#3ca374]/25 ring-2 ring-[#3ca374]' : 'bg-white/5'}`}
+      className={`flex min-w-0 shrink-0 items-center rounded-2xl animate-pop ${compact ? 'gap-2 px-2' : 'gap-4 px-4'} ${r.correct ? 'bg-[#1c6b4f] ring-2 ring-houx' : 'bg-sapin/75 ring-1 ring-white/10'}`}
       style={{ height: vh(row, 1) }}
     >
       <Avatar player={p} size={vh(row, 0.78)} />
-      <div className={`${compact ? 'w-[26%]' : 'w-[20%]'} shrink-0 truncate font-bold`} style={{ color: p.color, fontSize: vh(row, 0.42) }}>{p.name}</div>
+      <div className={`${compact ? 'w-[26%]' : 'w-[20%]'} shrink-0 truncate font-bold`} style={{ color: nameColor(p.color), fontSize: vh(row, 0.42) }}>{p.name}</div>
       <div className="shrink-0 whitespace-nowrap opacity-80" style={{ fontSize: vh(row, 0.26) }} title={r.difficulty ? DIFF_LABEL[r.difficulty] : 'Endormi'}>
         {compact ? (r.difficulty ? DIFF_LABEL[r.difficulty].split(' ')[0] : '😴') : r.difficulty ? DIFF_LABEL[r.difficulty] : '😴 Endormi'}
       </div>
@@ -436,7 +444,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
       <QuestionHeader room={room} />
       <div className={`flex items-center justify-center gap-6 ${q.kind === 'whose' ? 'hidden' : ''}`}>
         {q.mode === 'betisier' && q.image && <BetisierImage src={q.image} className="max-h-[16vh] w-40" />}
-        <h2 className="text-center font-display text-4xl font-bold leading-tight opacity-90 [@media(max-height:820px)]:text-3xl">
+        <h2 className="text-center font-question text-4xl font-extrabold leading-tight text-balance [@media(max-height:820px)]:text-3xl">
           {q.mode === 'betisier' ? <BlankPrompt prompt={q.prompt} /> : q.prompt}
         </h2>
       </div>
@@ -446,7 +454,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
             {q.lyrics ? (
               <div className="inline-block"><Lyrics text={q.lyrics} answer={reveal.answer} /></div>
             ) : (
-              <div className="inline-block rounded-3xl bg-or px-10 py-4 font-display text-6xl font-black text-sapin animate-pop [@media(max-height:820px)]:py-1.5 [@media(max-height:820px)]:text-5xl">
+              <div className="ruban inline-block text-6xl font-black animate-pop [@media(max-height:820px)]:text-5xl">
                 {reveal.answer}
               </div>
             )}
@@ -455,7 +463,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
             {rows.map(([id, r]) => (
               <QuizRevealRow
                 key={id} id={id} p={players[id]} r={r} actions={actions} compact={rows.length > 6}
-                row={rowVh(rows.length > 6 ? Math.ceil(rows.length / 2) : rows.length, 50, 10)}
+                row={rowVh(rows.length > 6 ? Math.ceil(rows.length / 2) : rows.length, 48, 10)}
               />
             ))}
           </div>
@@ -467,7 +475,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
       ) : (
         <>
           {q.kind === 'dossier' && reveal.answer && (
-            <div className="animate-pop text-center font-display text-4xl font-bold">
+            <div className="animate-pop text-center text-4xl font-extrabold">
               📁 La vraie réponse : <span className="rounded-2xl bg-or px-4 py-1 text-sapin">{reveal.answer}</span>
               <span className="ml-3 align-middle text-xl font-normal opacity-80">(+150 pts pour l’avoir trouvé)</span>
             </div>
@@ -493,8 +501,8 @@ function ModifierBanner({ room }: { room: RoomState }) {
       {reveal.modifierNote && <span>{reveal.modifierNote}</span>}
       {swap && players[swap.from] && players[swap.to] && (
         <span className="animate-pop font-bold">
-          🔄 <span style={{ color: players[swap.from].color }}>{players[swap.from].name}</span> prend le total de{' '}
-          <span style={{ color: players[swap.to].color }}>{players[swap.to].name}</span> (et inversement) !
+          🔄 <span style={{ color: nameColor(players[swap.from].color) }}>{players[swap.from].name}</span> prend le total de{' '}
+          <span style={{ color: nameColor(players[swap.to].color) }}>{players[swap.to].name}</span> (et inversement) !
         </span>
       )}
       {reveal.modifier === 'swap' && !swap && <span className="opacity-80">🔄 Pas d’échange cette fois (meilleur score déjà en tête ou personne n’a marqué).</span>}
@@ -523,7 +531,7 @@ function WhoseReveal({ room }: { room: RoomState }) {
           {owner && <Avatar player={owner} size={72} />}
           <div>
             <div className="text-2xl font-semibold">C'était la photo de…</div>
-            <div className="font-display text-6xl font-black">{owner?.name ?? '???'}</div>
+            <div className="text-6xl font-black">{owner?.name ?? '???'}</div>
           </div>
           {ownerRes && (
             <div className="ml-auto text-right">
@@ -538,11 +546,11 @@ function WhoseReveal({ room }: { room: RoomState }) {
             return (
               <div
                 key={id}
-                className={`animate-pop flex items-center gap-3 rounded-2xl px-4 py-2 ${r.correct ? 'bg-[#3ca374]/25 ring-2 ring-[#3ca374]' : 'bg-white/5'}`}
+                className={`animate-pop flex items-center gap-3 rounded-2xl px-4 py-2 ${r.correct ? 'bg-[#1c6b4f] ring-2 ring-houx' : 'bg-sapin/75 ring-1 ring-white/10'}`}
                 style={{ animationDelay: `${i * 70}ms` }}
               >
                 <Avatar player={players[id]} size={40} />
-                <span className="w-32 truncate font-bold" style={{ color: players[id].color }}>{players[id].name}</span>
+                <span className="w-32 truncate font-bold" style={{ color: nameColor(players[id].color) }}>{players[id].name}</span>
                 <span className="min-w-0 flex-1 truncate text-lg">
                   {r.asleep ? '😴 Endormi' : anonymous ? (r.correct ? '✅ Trouvé' : '❌ Raté') : <>→ {target?.name ?? '—'} {r.correct ? '✅' : '❌'}</>}
                 </span>
@@ -565,7 +573,7 @@ export function HostPhotoDrop({ room, now, per }: { room: RoomState; now: number
   const left = room.meta.paused ? room.meta.remainingMsOnPause ?? 0 : Math.max(0, (room.meta.phaseEndsAt ?? now) - now);
   return (
     <div className="flex h-full flex-col items-center gap-8 p-10 text-center">
-      <div className="font-display text-7xl font-bold text-or">📸 Envoyez vos photos !</div>
+      <div className="font-display text-8xl leading-none text-or">📸 Envoyez vos photos !</div>
       <div className="max-w-5xl text-3xl leading-snug">
         Sur votre téléphone, choisissez <b className="text-or">{per} photo{per > 1 ? 's' : ''}</b> de votre galerie.
         <br />
@@ -576,9 +584,9 @@ export function HostPhotoDrop({ room, now, per }: { room: RoomState; now: number
           const n = Math.min(per, counts[id] ?? 0);
           const done = n >= per;
           return (
-            <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-white/5'}`}>
+            <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
               <Avatar player={p} size={48} dim={!done} />
-              <span className="truncate text-xl font-bold" style={{ color: p.color }}>{p.name}</span>
+              <span className="truncate text-xl font-bold" style={{ color: nameColor(p.color) }}>{p.name}</span>
               <span className="ml-auto text-2xl font-black tabular-nums">{done ? '✅' : `${n}/${per}`}</span>
             </div>
           );
@@ -612,7 +620,7 @@ function VoteReveal({ room }: { room: RoomState }) {
   const jokers = Object.entries(reveal.results).filter(([id, r]) => r.jokerUsed && players[id]);
   const asleep = Object.entries(reveal.results).filter(([id, r]) => r.asleep && players[id]);
 
-  const row = rowVh(targets.length, 52, 10);
+  const row = rowVh(targets.length, Object.values(reveal.results).some((r) => r.comment) ? 42 : 50, 10);
   return (
     <div className="flex flex-1 flex-col gap-[1vh] overflow-auto">
       {targets.map((tid, i) => {
@@ -620,9 +628,9 @@ function VoteReveal({ room }: { room: RoomState }) {
         const c = counts[tid] ?? 0;
         const top = reveal.majorityIds?.includes(tid);
         return (
-          <div key={tid} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-[0.6vh] ${top ? 'bg-or/20 ring-2 ring-or' : 'bg-white/5'}`}>
+          <div key={tid} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-[0.6vh] ${top ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
             <Avatar player={p} size={vh(row, 0.75)} />
-            <div className="w-[22%] truncate font-bold" style={{ color: p.color, fontSize: vh(row, 0.42) }}>{p.name} {top && '👑'}</div>
+            <div className="w-[22%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row, 0.42) }}>{p.name} {top && '👑'}</div>
             <div className="relative flex-1 overflow-hidden rounded-xl bg-white/5" style={{ height: vh(row, 0.6) }}>
               <div
                 className="animate-grow absolute inset-y-0 left-0 rounded-xl"
@@ -687,8 +695,10 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 /* LEADERBOARD & FINAL_AWARDS                                          */
 /* ------------------------------------------------------------------ */
 
+const MEDALS = ['🥇', '🥈', '🥉'];
+
 /** `space` : hauteur d'écran (en vh) que le classement peut occuper. */
-export function Ranking({ room, limit, space = 66 }: { room: RoomState; limit?: number; space?: number }) {
+export function Ranking({ room, limit, space = 63 }: { room: RoomState; limit?: number; space?: number }) {
   const players = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score).slice(0, limit);
   const max = Math.max(1, ...players.map(([, p]) => p.score));
   const lastPoints = room.reveal?.results ?? {};
@@ -699,12 +709,12 @@ export function Ranking({ room, limit, space = 66 }: { room: RoomState; limit?: 
       {players.map(([id, p], i) => (
         <div
           key={id}
-          className={`flex shrink-0 items-center gap-[2vw] rounded-2xl px-[1.5vw] ${i === 0 ? 'bg-or/20 ring-2 ring-or' : 'bg-white/5'}`}
+          className={`flex shrink-0 items-center gap-[2vw] rounded-2xl px-[1.5vw] ${i === 0 ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}
           style={{ height: vh(row, 1) }}
         >
-          <div className="min-w-[2ch] text-center font-black text-or" style={{ fontSize: vh(row, 0.6) }}>{i + 1}</div>
+          <div className="min-w-[2ch] text-center font-black text-or" style={{ fontSize: vh(row, 0.6) }}>{MEDALS[i] ?? i + 1}</div>
           <Avatar player={p} size={vh(row, 0.78)} />
-          <div className="w-[28%] truncate font-bold" style={{ color: p.color, fontSize: vh(row, 0.5) }}>{p.name}</div>
+          <div className="w-[28%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row, 0.5) }}>{p.name}</div>
           <div className="relative flex-1 overflow-hidden rounded-xl bg-white/5" style={{ height: vh(row, 0.35) }}>
             <div className="animate-grow h-full rounded-xl" style={{ width: `${(p.score / max) * 100}%`, background: p.color, animationDelay: `${i * 100}ms` }} />
           </div>
@@ -721,7 +731,7 @@ export function Ranking({ room, limit, space = 66 }: { room: RoomState; limit?: 
 export function HostLeaderboard({ room }: { room: RoomState }) {
   return (
     <div className="flex h-full flex-col gap-[2vh] p-8">
-      <h1 className="text-center font-display text-[7vh] font-bold leading-none text-or">🏆 Classement</h1>
+      <h1 className="text-center font-display text-[7.5vh] leading-none text-or">🏆 Classement</h1>
       <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
       <NextCountdown room={room} label="Question suivante" />
     </div>
@@ -749,8 +759,9 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   const trophies = finalTrophies(room);
   const top = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const podium = [top[1], top[0], top[2]];
-  const heights = ['h-48 [@media(max-height:820px)]:h-24', 'h-64 [@media(max-height:820px)]:h-32', 'h-32 [@media(max-height:820px)]:h-16'];
+  const heights = ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
   const medals = ['🥈', '🥇', '🥉'];
+  const papers = ['#1b7a56', '#b8283a', '#23698f'];
   const exportSummary = async () => {
     // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
     try {
@@ -765,15 +776,20 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
   return (
     <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
       <Confetti />
-      <h1 className="text-center font-display text-7xl font-bold text-or [@media(max-height:820px)]:text-4xl">🎉 Bravo à tous !</h1>
+      <h1 className="text-center font-display text-8xl leading-none text-or [@media(max-height:820px)]:text-5xl">🎉 Bravo à tous !</h1>
       <div className="flex items-end justify-center gap-8">
         {podium.map((entry, i) =>
           entry ? (
             <div key={entry[0]} className="flex w-72 flex-col items-center gap-2 animate-pop [@media(max-height:820px)]:gap-0.5" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
               <Avatar player={entry[1]} size={i === 1 ? 120 : 88} />
-              <div className="text-3xl font-bold" style={{ color: entry[1].color }}>{entry[1].name}</div>
+              <div className="text-3xl font-bold" style={{ color: nameColor(entry[1].color) }}>{entry[1].name}</div>
               <div className="text-2xl tabular-nums">{entry[1].score} pts</div>
-              <div className={`grid w-full place-items-center rounded-t-3xl bg-or/80 text-6xl [@media(max-height:820px)]:text-4xl ${heights[i]}`}>{medals[i]}</div>
+              {/* Marche du podium : un cadeau (couvercle, ruban, nœud) */}
+              <div className={`relative mt-5 w-full rounded-b-xl shadow-2xl ${heights[i]}`} style={{ background: `linear-gradient(90deg, transparent 42%, #ffcf5c 42% 58%, transparent 58%), linear-gradient(#ffffff22, #00000033), ${papers[i]}` }}>
+                <div className="absolute -inset-x-3 top-0 h-7 rounded-lg shadow-lg [@media(max-height:820px)]:h-4" style={{ background: `linear-gradient(90deg, transparent 42.5%, #ffe08a 42.5% 57.5%, transparent 57.5%), linear-gradient(#ffffff55, #ffffff18), ${papers[i]}` }} />
+                <Bow className="absolute -top-8 left-1/2 w-24 -translate-x-1/2 [@media(max-height:820px)]:-top-5 [@media(max-height:820px)]:w-16" />
+                <div className="grid h-full place-items-center pt-6 text-7xl drop-shadow-lg [@media(max-height:820px)]:pt-3 [@media(max-height:820px)]:text-4xl">{medals[i]}</div>
+              </div>
             </div>
           ) : <div key={i} className="w-72" />,
         )}
@@ -784,7 +800,7 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
             <div key={t.id} className="card animate-pop flex items-center gap-3 p-3" style={{ animationDelay: `${1200 + i * 250}ms` }}>
               <div className="text-5xl">{t.emoji}</div>
               <div className="min-w-0">
-                <div className="font-display text-xl font-bold text-or">{t.title}</div>
+                <div className="font-display text-2xl leading-tight text-or">{t.title}</div>
                 <div className="truncate text-lg font-bold">{t.winners.map((id) => room.players?.[id]?.name).filter(Boolean).join(' & ')}</div>
                 <div className="truncate text-sm opacity-70">{t.detail}</div>
               </div>
@@ -792,7 +808,17 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
           ))}
         </div>
       ) : (
-        <div className="flex-1 overflow-auto"><Ranking room={room} space={40} /></div>
+        /* Le podium montre déjà les 3 premiers : la suite tient en petites cartes, sans défilement. */
+        <div className="grid flex-1 auto-rows-min grid-cols-5 content-center gap-2 overflow-auto">
+          {top.slice(3).map(([id, p], i) => (
+            <div key={id} className="flex items-center gap-2 rounded-2xl bg-sapin/75 px-3 py-1.5 ring-1 ring-white/10">
+              <span className="text-xl font-black text-or">{i + 4}</span>
+              <Avatar player={p} size={32} />
+              <span className="min-w-0 flex-1 truncate text-lg font-bold" style={{ color: nameColor(p.color) }}>{p.name}</span>
+              <span className="text-lg font-black tabular-nums">{p.score}</span>
+            </div>
+          ))}
+        </div>
       )}
       <div className="flex justify-center gap-4">
         <button className="btn-ghost px-6 py-3 text-xl" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📸 Exporter le résumé</button>

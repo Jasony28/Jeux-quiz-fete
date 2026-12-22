@@ -4,6 +4,7 @@ import { backend } from '../lib/backend';
 import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
 import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
 import { MODES } from '../config/gameConfig';
+import { Garland, Scene } from '../components/Decor';
 import { PauseOverlay, Snow } from '../components/ui';
 import { photosPerPlayer, useHostEngine, wheelTarget } from '../host/useHostEngine';
 import { HostBet, HostWheel } from '../host/HostV2Screens';
@@ -90,7 +91,7 @@ export default function Host() {
     const { title, hint } = explainBackendError(error);
     return (
       <div className="grid h-full place-items-center p-8">
-        <div className="card max-w-2xl p-8 text-center">
+        <div className="card snowcap max-w-2xl p-8 text-center">
           <div className="text-6xl">⚠️</div>
           <h1 className="mt-3 font-display text-3xl font-bold text-canneberge">{title}</h1>
           <p className="mt-4 text-lg opacity-90">{hint}</p>
@@ -99,7 +100,7 @@ export default function Host() {
       </div>
     );
   }
-  if (!code) return <div className="grid h-full place-items-center text-3xl">Création de la salle…</div>;
+  if (!code) return <div className="grid h-full place-items-center font-display text-4xl text-or"><Scene />Création de la salle…</div>;
   return <HostRoom
     code={code}
     onNewRoom={async () => {
@@ -202,7 +203,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   const restoreBanner = backup.offer && (
     <RestoreBanner backup={backup.offer} now={now} onRestore={() => backup.restore(onSwitchRoom)} onDismiss={backup.dismiss} />
   );
-  if (room === undefined) return <div className="grid h-full place-items-center text-3xl">Connexion…</div>;
+  if (room === undefined) return <div className="grid h-full place-items-center font-display text-4xl text-or"><Scene />Connexion…</div>;
   if (room === null)
     return (
       <div className="flex h-full flex-col">
@@ -226,7 +227,10 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
         </div>
       )}
       {restoreBanner}
+      {/* Décor complet sur les écrans d'ambiance, en retrait dès qu'il y a beaucoup à lire. */}
+      <Scene calm={!['LOBBY', 'INTRO_ROUND', 'LOCKED_SUSPENSE'].includes(phase)} moon={phase !== 'LOBBY'} />
       <Snow enabled={room.settings.snow} />
+      <Garland className="relative z-10 -mb-4 shrink-0" />
       <main className="relative z-10 min-h-0 flex-1">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
         {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
@@ -242,7 +246,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       </main>
 
       {/* Barre de contrôle Hôte */}
-      <footer className="relative z-20 flex items-center gap-2 bg-black/30 px-4 py-2 text-sm">
+      <footer className="relative z-20 flex items-center gap-2 bg-sapin/90 px-4 py-2 text-sm">
         <span className="font-mono text-lg font-bold tracking-widest text-or">{code}</span>
         {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
         <span className="opacity-50">· {backendLabel()}</span>

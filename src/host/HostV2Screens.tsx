@@ -5,7 +5,7 @@ import { sortedPlayers } from '../lib/room';
 import type { ModifierId, RoomState } from '../types';
 import { hashSeed } from '../utils/shuffle';
 import { soundManager } from '../utils/soundManager';
-import { Avatar, TimerBar } from '../components/ui';
+import { Avatar, TimerBar, nameColor } from '../components/ui';
 
 const eventOf = (id: ModifierId) => WHEEL_EVENTS.find((e) => e.id === id)!;
 
@@ -118,16 +118,21 @@ export function HostWheel({ room }: { room: RoomState }) {
             transition: duration ? `transform ${duration}ms cubic-bezier(0.12, 0.75, 0.12, 1)` : 'none',
           }}
         >
-          <svg viewBox="-260 -260 520 520" className="h-full w-full drop-shadow-2xl">
-            <circle r="258" fill="#0e241d" stroke="#e6b85c" strokeWidth="8" />
+          <svg viewBox="-280 -280 560 560" className="h-full w-full drop-shadow-2xl">
+            <circle r="263" fill="#0c2a2b" stroke="#b8283a" strokeWidth="26" />
+            <circle r="276" fill="none" stroke="#ffcf5c" strokeWidth="4" />
+            {Array.from({ length: 32 }, (_, i) => {
+              const [bx, by] = polar(263, i * 11.25);
+              return <circle key={i} className="bulb" cx={bx} cy={by} r="6.5" fill={i % 2 ? '#ffe9a8' : '#fff8e8'} style={{ animationDelay: `${(i % 2) * -1.4}s`, animationDuration: '1.4s' }} />;
+            })}
             {paths.map((p, i) => {
               const e = eventOf(p.id);
               return (
                 <g key={`${p.id}-${i}`}>
-                  <path d={p.d} fill={e.color} stroke="#fdf7ea" strokeWidth="3" />
+                  <path d={p.d} fill={e.color} stroke="#fff8e8" strokeWidth="3" />
                   <g transform={`translate(${p.lx} ${p.ly}) rotate(${p.mid})`}>
                     <text textAnchor="middle" y="-6" fontSize="44">{e.emoji}</text>
-                    <text textAnchor="middle" y="34" fontSize="22" fontWeight="800" fill="#fdf7ea">{e.short}</text>
+                    <text textAnchor="middle" y="34" fontSize="22" fontWeight="900" fill="#fff" stroke="#0c2a2b" strokeWidth="4" paintOrder="stroke">{e.short}</text>
                   </g>
                 </g>
               );
@@ -137,11 +142,11 @@ export function HostWheel({ room }: { room: RoomState }) {
         <div className="absolute left-1/2 top-1/2 grid h-[16%] w-[16%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[6px] border-creme bg-or text-[3.5vh]">🎅</div>
       </div>
       <div className="flex w-[34rem] max-w-[40vw] flex-col gap-4">
-        <div className="font-display text-5xl font-bold text-or [@media(max-height:820px)]:text-4xl">🎡 Roue du Père Noël</div>
+        <div className="font-display text-6xl leading-none text-balance text-or [@media(max-height:820px)]:text-4xl">🎡 Roue du Père Noël</div>
         {stopped ? (
           <div className="card animate-pop flex flex-col gap-3 p-6" style={{ boxShadow: `0 0 0 4px ${ev.color}` }}>
             <div className="text-7xl">{ev.emoji}</div>
-            <div className="font-display text-5xl font-black">{ev.label}</div>
+            <div className="font-display text-5xl leading-tight">{ev.label}</div>
             <div className="text-2xl opacity-90">{ev.desc}</div>
             <div className="text-lg text-or">Pour la question {w.target + 1} / {room.meta.totalQuestions}</div>
           </div>
@@ -165,7 +170,7 @@ export function HostBet({ room, now }: { room: RoomState; now: number }) {
   return (
     <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
       <div className="text-center">
-        <div className="animate-pop font-display text-7xl font-black text-or [@media(max-height:820px)]:text-5xl">💣 Finale Tout ou Rien</div>
+        <div className="animate-pop font-display text-8xl leading-none text-or [@media(max-height:820px)]:text-5xl">💣 Finale Tout ou Rien</div>
         <div className="mt-4 text-3xl [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:text-2xl">
           Misez de <b>0 à 100 %</b> de votre score sur vos téléphones… <b>avant</b> de découvrir la dernière question !
         </div>
@@ -177,10 +182,10 @@ export function HostBet({ room, now }: { room: RoomState; now: number }) {
         {players.map(([id, p]) => {
           const done = !!bets[id];
           return (
-            <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-white/5'}`}>
+            <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
               <Avatar player={p} size={48} dim={!done} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xl font-bold" style={{ color: p.color }}>{p.name}</div>
+                <div className="truncate text-xl font-bold" style={{ color: nameColor(p.color) }}>{p.name}</div>
                 <div className="text-sm tabular-nums opacity-80">{room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}</div>
               </div>
               <div className="text-2xl">{done ? '🔒' : '🤔'}</div>

@@ -11,9 +11,9 @@ export function NarratorPanel({ onClose }: { onClose: () => void }) {
   const current = usingPiper ? undefined : voices.find((v) => v.uri === (s.voiceURI ?? activeVoice));
   const hasNatural = voices.some((v) => isNaturalVoice(v.name));
   return (
-    <div className="card absolute bottom-14 right-4 z-40 w-[26rem] p-5 text-base" style={{ background: "#123a2b" }} onKeyDown={(e) => e.stopPropagation()}>
+    <div className="card absolute bottom-14 right-4 z-40 w-[26rem] p-5 text-base" style={{ background: "#113638" }} onKeyDown={(e) => e.stopPropagation()}>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display text-2xl font-bold text-or">🎙️ Narrateur</h2>
+        <h2 className="font-display text-3xl text-or">🎙️ Narrateur</h2>
         <button className="btn-ghost px-3 py-1" onClick={onClose}>✕</button>
       </div>
       {!supported && (

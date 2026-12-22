@@ -9,14 +9,18 @@ import { backend } from '../lib/backend';
 import { serverNow, useServerNow } from '../lib/hooks';
 import { canSkip, eligibleActiveIds, roomPath, skipStatus, sortedPlayers } from '../lib/room';
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
-import { Avatar, PauseOverlay, formatPts } from '../components/ui';
+import { Garland, ShakingGift } from '../components/Decor';
+import { Avatar, Confetti, PauseOverlay, formatPts, nameColor } from '../components/ui';
 import { betAmount, wheelEvent } from '../utils/modifiers';
 
-const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string }[] = [
-  { id: 'cash', label: 'Cash', desc: 'Sans aide, réponse libre', emoji: '💰' },
-  { id: 'carre', label: 'Carré', desc: '4 propositions', emoji: '🟦' },
-  { id: 'duo', label: 'Duo', desc: '2 propositions', emoji: '✌️' },
+const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string; papier: string }[] = [
+  { id: 'cash', label: 'Cash', desc: 'Sans aide, réponse libre', emoji: '💰', papier: '#b8283a' },
+  { id: 'carre', label: 'Carré', desc: '4 propositions', emoji: '🟦', papier: '#23698f' },
+  { id: 'duo', label: 'Duo', desc: '2 propositions', emoji: '✌️', papier: '#1b7a56' },
 ];
+
+/** Un papier cadeau par proposition. */
+const PAPIERS = ['#b8283a', '#1b7a56', '#23698f', '#a8551c'];
 
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>;
@@ -31,7 +35,7 @@ function MiniTimer({ room }: { room: RoomState }) {
   const left = Math.min(total, raw);
   const secs = Math.ceil(left / 1000);
   return (
-    <div className={`font-mono text-2xl font-black tabular-nums ${secs <= 5 ? 'text-canneberge' : secs <= 10 ? 'text-orange-400' : 'text-or'}`}>
+    <div className={`text-3xl font-black leading-none tabular-nums ${secs <= 5 ? 'text-canneberge' : secs <= 10 ? 'text-orange-400' : 'text-or'}`}>
       ⏱ {secs}s
     </div>
   );
@@ -65,13 +69,13 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
       <div className="flex flex-col gap-3">
         <div className="text-center text-sm opacity-80">Choisis ta difficulté (en secret !)</div>
         {DIFFS.map((d) => (
-          <button key={d.id} className="btn-ghost flex min-h-[72px] items-center gap-4 px-5 text-left" onClick={() => choose(d.id)}>
+          <button key={d.id} className="cadeau flex min-h-[80px] items-center gap-4 px-5 text-left" style={{ ['--papier' as string]: d.papier }} onClick={() => choose(d.id)}>
             <span className="text-4xl">{d.emoji}</span>
             <span className="flex-1">
               <span className="block text-2xl">{d.label}</span>
-              <span className="block text-sm font-normal opacity-70">{d.desc}</span>
+              <span className="block text-sm font-semibold">{d.desc}</span>
             </span>
-            <span className="text-xl text-or">{BASE_POINTS[d.id]}</span>
+            <span className="rounded-full bg-or px-3 py-1 text-xl font-black text-sapin">{BASE_POINTS[d.id]}</span>
           </button>
         ))}
       </div>
@@ -102,8 +106,8 @@ function QuizAnswer({ room, submit }: { room: RoomState; submit: (s: Omit<Submis
   return (
     <div className="flex flex-col gap-3">
       <div className="text-center text-sm opacity-80">{difficulty === 'carre' ? '🟦 Carré' : '✌️ Duo'} — touche ta réponse</div>
-      {options.map((o) => (
-        <button key={o} className="btn-ghost min-h-[64px] px-4 text-xl" disabled={sent} onClick={() => send(o)}>{o}</button>
+      {options.map((o, i) => (
+        <button key={o} className="cadeau min-h-[68px] px-4 py-2 text-xl" style={{ ['--papier' as string]: PAPIERS[i % PAPIERS.length] }} disabled={sent} onClick={() => send(o)}>{o}</button>
       ))}
     </div>
   );
@@ -186,8 +190,8 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-2xl bg-white/10 p-3 text-center">
-        Ton vote : <b style={{ color: players[target]?.color }}>{players[target]?.name}</b>
-        {guess && <> · Pronostic : <b style={{ color: players[guess]?.color }}>{players[guess]?.name}</b></>}
+        Ton vote : <b style={{ color: nameColor(players[target]?.color) }}>{players[target]?.name}</b>
+        {guess && <> · Pronostic : <b style={{ color: nameColor(players[guess]?.color) }}>{players[guess]?.name}</b></>}
         <button className="ml-2 text-sm underline opacity-70" onClick={() => { setTarget(null); setGuess(null); }}>modifier</button>
       </div>
       <div>
@@ -292,7 +296,7 @@ function PlayerPhotoDrop({ code, room, playerId, per }: { code: string; room: Ro
   }
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="text-center font-display text-3xl font-bold text-or">📸 Choisis {remaining} photo{remaining > 1 ? 's' : ''}</div>
+      <div className="text-center font-display text-4xl text-or">📸 Choisis {remaining} photo{remaining > 1 ? 's' : ''}</div>
       <div className="rounded-2xl bg-white/5 p-3 text-sm leading-snug">
         😏 Prends des photos <b>surprenantes</b> : chaque joueur qui ne devine pas qu’elles sont à toi te rapporte des points.
         <br />🔒 Évite les photos trop privées : elles s’afficheront en grand sur la TV.
@@ -358,7 +362,7 @@ function WhoseAnswer({ room, playerId, code, submit }: {
             }}
           >
             <Avatar player={p} size={36} />
-            <span className="truncate text-lg font-bold" style={{ color: p.color }}>{p.name}</span>
+            <span className="truncate text-lg font-bold" style={{ color: nameColor(p.color) }}>{p.name}</span>
           </button>
         ))}
       </div>
@@ -376,7 +380,7 @@ function PhoneBlank({ prompt, answer }: { prompt: string; answer?: string }) {
       {answer ? (
         <span className="mx-1 rounded-lg bg-or px-2 text-sapin">{answerForBlank(prompt, answer)}</span>
       ) : (
-        <span className="mx-1 inline-block min-w-16 border-b-4 border-or">&nbsp;</span>
+        <span className="mx-1 inline-block min-w-16 rounded border-b-4 border-or bg-or/30">&nbsp;</span>
       )}
       {parts[1]}
     </>
@@ -470,7 +474,7 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
     flashTimer.current = setTimeout(() => setFlash(null), 300);
   };
   return (
-    <div className="sticky bottom-0 flex justify-around bg-black/30 px-2 py-2 backdrop-blur">
+    <div className="sticky bottom-0 flex justify-around bg-sapin/90 px-2 py-2 backdrop-blur">
       {REACTION_EMOJIS.map((e) => (
         <button key={e} className={`h-12 w-12 rounded-full text-3xl transition active:scale-125 ${flash === e ? 'scale-125' : ''}`} onClick={() => send(e)}>
           {e}
@@ -511,7 +515,7 @@ function PlayerWheel({ room }: { room: RoomState }) {
   return (
     <Center>
       <div className="animate-pop text-8xl">{ev.emoji}</div>
-      <div className="font-display text-3xl font-bold" style={{ color: ev.color }}>{ev.label}</div>
+      <div className="font-display text-4xl" style={{ color: nameColor(ev.color) }}>{ev.label}</div>
       <div className="text-lg">{ev.desc}</div>
       <div className="opacity-70">Pour la question {w.target + 1}</div>
     </Center>
@@ -527,7 +531,7 @@ function PlayerBet({ code, room, playerId, me }: { code: string; room: RoomState
     return (
       <Center>
         <div className="text-6xl">🔒</div>
-        <div className="text-2xl font-bold">Mise verrouillée : {bet.pct} %</div>
+        <div className="font-display text-4xl leading-tight">Mise verrouillée : {bet.pct} %</div>
         {!hidden && <div className="text-xl text-or">{betAmount(me.score, bet.pct)} pts en jeu</div>}
         <div className="opacity-70">La dernière question arrive…</div>
       </Center>
@@ -539,7 +543,7 @@ function PlayerBet({ code, room, playerId, me }: { code: string; room: RoomState
   return (
     <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
-        <span className="font-display text-2xl font-bold text-or">💣 Tout ou Rien</span>
+        <span className="font-display text-3xl text-or">💣 Tout ou Rien</span>
         <MiniTimer room={room} />
       </div>
       <div className="text-center opacity-90">
@@ -590,12 +594,12 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
 
   let body: React.ReactNode;
   if (!me.active) {
-    body = <Center><div className="text-6xl">💤</div><div className="text-2xl font-bold">Le maître du jeu t’a mis en pause</div><div className="opacity-70">Tu reviendras dans la partie dès qu’il te réactivera.</div></Center>;
+    body = <Center><div className="text-6xl">💤</div><div className="font-display text-4xl leading-tight">Le maître du jeu t’a mis en pause</div><div className="opacity-70">Tu reviendras dans la partie dès qu’il te réactivera.</div></Center>;
   } else if (phase === 'LOBBY' || phase === 'MODE_MENU') {
     body = (
       <Center>
         <Avatar player={me} size={120} />
-        <div className="text-3xl font-bold" style={{ color: me.color }}>{me.name}</div>
+        <div className="font-display text-5xl" style={{ color: nameColor(me.color) }}>{me.name}</div>
         <div className="text-xl">Tu es inscrit ! 🎉</div>
         <div className="opacity-70">{phase === 'LOBBY' ? 'Regarde la TV, la partie va bientôt commencer…' : 'L’hôte choisit le prochain jeu…'}</div>
         {phase === 'LOBBY' && <button className="btn-ghost mt-4 px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>}
@@ -609,7 +613,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'FINALE_BET') {
     body = <PlayerBet key={room.meta.questionIndex} code={code} room={room} playerId={playerId} me={me} />;
   } else if (phase === 'INTRO_ROUND') {
-    body = <Center><div className="font-display text-4xl font-bold text-or">{room.meta.introTitle}</div><div className="text-lg opacity-80">{room.meta.introSubtitle}</div><div className="mt-4 opacity-70">Regarde la TV 📺</div></Center>;
+    body = <Center><div className="font-display text-5xl leading-tight text-balance text-or">{room.meta.introTitle}</div><div className="text-lg opacity-80">{room.meta.introSubtitle}</div><div className="mt-4 opacity-70">Regarde la TV 📺</div></Center>;
   } else if (phase === 'QUESTION' && q) {
     const mt = MUSIC_TYPES.find((t) => t.id === q.musicType);
     if (!q.eligible[playerId]) {
@@ -618,7 +622,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <Center>
           <div className="text-6xl">📺</div>
-          <div className="text-2xl font-bold">Les réponses défilent sur la TV !</div>
+          <div className="font-display text-4xl leading-tight">Les réponses défilent sur la TV !</div>
           {mySub?.freeText ? (
             <div className="rounded-2xl bg-white/10 px-5 py-3 text-lg">Ta réponse : « {mySub.freeText} »</div>
           ) : (
@@ -632,7 +636,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <Center>
           <div className="text-6xl">🗳️</div>
-          <div className="text-2xl font-bold">Vote enregistré !</div>
+          <div className="font-display text-4xl leading-tight">Vote enregistré !</div>
           {a && <div className="rounded-2xl bg-white/10 px-5 py-3 text-lg">« {a.text} »</div>}
           <div className="opacity-70">On attend les autres…</div>
         </Center>
@@ -643,7 +647,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <Center>
           <div className="text-6xl">📨</div>
-          <div className="text-2xl font-bold">Réponse envoyée !</div>
+          <div className="font-display text-4xl leading-tight">Réponse envoyée !</div>
           {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{mySub.answerValue}</div>}
           {mySub.freeText && (
             <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">
@@ -667,7 +671,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           {betisier && q.image && (isPhotoId(q.image)
             ? <div className="text-center text-lg font-semibold text-or">📺 Regarde la photo sur la TV !</div>
             : <img src={`${import.meta.env.BASE_URL}${q.image}`} alt="" className="mx-auto max-h-48 rounded-2xl" />)}
-          <div className="text-center font-display text-2xl font-bold leading-snug">{betisier ? <PhoneBlank prompt={q.prompt} /> : q.prompt}</div>
+          <div className="carte-noel px-4 py-4 text-center font-question text-2xl font-extrabold leading-snug text-balance" style={{ borderWidth: 6, borderRadius: 22 }}>{betisier ? <PhoneBlank prompt={q.prompt} /> : q.prompt}</div>
           {q.lyrics && (
             <div className="whitespace-pre-line rounded-2xl bg-creme px-4 py-3 text-center text-lg italic text-sapin">
               {q.lyrics.split(/_{3,}/).map((part, i, arr) => (
@@ -691,10 +695,10 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       );
     }
   } else if (phase === 'LOCKED_SUSPENSE') {
-    body = <Center><div className="animate-drum text-7xl">🥁</div><div className="text-2xl font-bold text-or">Verdict en cours…</div></Center>;
+    body = <Center><ShakingGift className="h-40 w-40" /><div className="relative mt-4 font-display text-4xl text-or">Verdict en cours…</div></Center>;
   } else if (phase === 'REVEAL') {
     if (!myResult) body = <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
-    else if (myResult.asleep) body = <Center><div className="text-7xl">😴</div><div className="text-2xl font-bold">Endormi !</div><div className="opacity-70">Pas de réponse cette fois.</div></Center>;
+    else if (myResult.asleep) body = <Center><div className="text-7xl">😴</div><div className="font-display text-4xl leading-tight">Endormi !</div><div className="opacity-70">Pas de réponse cette fois.</div></Center>;
     else if (q?.kind === 'whose') {
       const ownerName = room.reveal?.answer || '???';
       const isOwner = room.reveal?.ownerId === playerId;
@@ -709,7 +713,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
               ? `${myResult.votesReceived} joueur${myResult.votesReceived > 1 ? 's' : ''} piégé${myResult.votesReceived > 1 ? 's' : ''} (+${GUESS_FOOLED_POINTS} chacun)`
               : <>C’était la photo de <b>{ownerName}</b></>}
           </div>
-          <div className="text-4xl font-black text-or">{formatPts(myResult.points)}</div>
+          <div className="animate-pop text-5xl font-black text-or">{formatPts(myResult.points)}</div>
         </Center>
       );
     } else if (q && q.kind !== 'quiz') {
@@ -745,7 +749,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     } else {
       body = (
         <Center>
-          <div className="text-7xl">{myResult.correct ? '🎉' : myResult.chambrage ? '🙈' : '❌'}</div>
+          {myResult.correct && <Confetti count={40} />}
+          <div className="animate-pop text-8xl">{myResult.correct ? '🎉' : myResult.chambrage ? '🙈' : '❌'}</div>
           <div className="text-2xl font-bold">
             {myResult.correct ? (myResult.tolerance ? 'Presque ! (tolérance)' : 'Bonne réponse !') : 'Raté !'}
           </div>
@@ -754,7 +759,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           {room.reveal?.swap && [room.reveal.swap.from, room.reveal.swap.to].includes(playerId) && (
             <div className="rounded-2xl bg-or/30 px-4 py-2 font-bold">🔄 Échange de Noël : ton score a été échangé !</div>
           )}
-          <div className="text-4xl font-black text-or">{formatPts(myResult.points)}</div>
+          <div className="animate-pop text-5xl font-black text-or">{formatPts(myResult.points)}</div>
           <div className="text-sm opacity-80">
             {myResult.base > 0 && <>Base {myResult.base}</>}
             {myResult.speedBonus > 0 && <> · ⚡ vitesse +{myResult.speedBonus} (#{(myResult.rank ?? 0) + 1})</>}
@@ -774,7 +779,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     body = (
       <Center>
         <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
-        {!hidden && <div className="text-3xl font-bold">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
+        {phase === 'FINAL_AWARDS' && myRank <= 3 && <Confetti count={60} />}
+        {!hidden && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
         <div className="text-2xl text-or">{hidden ? 'Suspense…' : `${me.score} pts`}</div>
       </Center>
     );
@@ -784,12 +790,13 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
 
   return (
     <div className="mx-auto flex min-h-full max-w-md flex-col">
-      <header className="flex items-center gap-3 bg-black/25 px-4 py-2">
+      <header className="flex items-center gap-3 bg-sapin/90 px-4 pt-3 pb-2">
         <Avatar player={me} size={36} />
-        <div className="flex-1 truncate font-bold" style={{ color: me.color }}>{me.name}</div>
+        <div className="flex-1 truncate font-bold" style={{ color: nameColor(me.color) }}>{me.name}</div>
         <div className="font-mono text-sm opacity-60">{code}</div>
         <div className="font-bold tabular-nums text-or">{room.settings.hideLeaderboardBeforeFinal && phase !== 'FINAL_AWARDS' ? '•••' : `${me.score} pts`}</div>
       </header>
+      <Garland className="h-5" />
       <main className="flex-1">{body}</main>
       {me.active && canSkip(room) && <SkipButton code={code} room={room} playerId={playerId} />}
       {me.active && phase !== 'LOBBY' && phase !== 'MODE_MENU' && <ReactionBar code={code} playerId={playerId} />}

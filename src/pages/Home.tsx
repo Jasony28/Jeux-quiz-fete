@@ -1,25 +1,38 @@
 import { Link } from 'react-router-dom';
+import { Garland, Scene } from '../components/Decor';
 import { Snow } from '../components/ui';
+
+const DOORS = [
+  { to: '/host', emoji: '📺', title: 'Écran TV (Hôte)', desc: 'Sur le PC branché à la télé', papier: '#b8283a' },
+  { to: '/play', emoji: '📱', title: 'Je suis joueur', desc: 'Sur ton smartphone', papier: '#1b7a56' },
+];
 
 export default function Home() {
   return (
-    <div className="relative grid min-h-full place-items-center overflow-hidden p-6">
+    <div className="relative flex min-h-full flex-col items-center overflow-hidden">
+      <Scene />
       <Snow enabled />
-      <div className="relative z-10 flex flex-col items-center gap-8 text-center">
-        <div className="text-7xl">🎄🎁🎅</div>
-        <h1 className="font-display text-5xl font-bold text-or md:text-7xl">La Grande Soirée de Noël</h1>
-        <p className="max-w-xl text-lg opacity-80">Le party game familial : un écran TV, vos smartphones comme manettes.</p>
-        <div className="grid w-full max-w-2xl gap-4 md:grid-cols-2">
-          <Link to="/host" className="card flex flex-col items-center gap-2 p-8 transition hover:scale-105 hover:ring-4 hover:ring-or">
-            <span className="text-6xl">📺</span>
-            <span className="text-2xl font-bold">Écran TV (Hôte)</span>
-            <span className="text-sm opacity-70">Sur le PC branché à la télé</span>
-          </Link>
-          <Link to="/play" className="card flex flex-col items-center gap-2 p-8 transition hover:scale-105 hover:ring-4 hover:ring-or">
-            <span className="text-6xl">📱</span>
-            <span className="text-2xl font-bold">Je suis joueur</span>
-            <span className="text-sm opacity-70">Sur ton smartphone</span>
-          </Link>
+      <Garland className="w-full" />
+      <div className="relative z-10 flex flex-col items-center gap-7 px-6 pt-10 pb-56 text-center md:pt-[9vh]">
+        <h1 className="font-display text-6xl leading-none text-or drop-shadow-lg md:text-8xl">
+          La Grande Soirée<br />de Noël
+        </h1>
+        <p className="max-w-xl text-lg text-balance md:text-xl">Le party game familial : un écran TV, vos smartphones comme manettes.</p>
+        <div className="mt-3 grid w-full max-w-2xl gap-6 md:grid-cols-2">
+          {DOORS.map((d) => (
+            <Link
+              key={d.to}
+              to={d.to}
+              className="cadeau snowcap flex items-center gap-4 p-5 text-left hover:-translate-y-1 md:flex-col md:gap-2 md:p-8 md:text-center"
+              style={{ ['--papier' as string]: d.papier }}
+            >
+              <span className="text-5xl md:text-6xl">{d.emoji}</span>
+              <span>
+                <span className="block text-2xl">{d.title}</span>
+                <span className="block text-sm font-semibold">{d.desc}</span>
+              </span>
+            </Link>
+          ))}
         </div>
       </div>
     </div>

@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MAX_PLAYERS } from '../config/gameConfig';
 import { useRoom, useWakeLock } from '../lib/hooks';
 import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode } from '../lib/room';
+import { Garland, Scene } from '../components/Decor';
+import { Snow } from '../components/ui';
 import { JoinForm } from '../player/JoinForm';
 import { PlayerGame } from '../player/PlayerGame';
 
@@ -10,12 +12,13 @@ function CodeEntry() {
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   return (
+    <>
+    <Garland className="absolute inset-x-0 top-0" />
     <form
-      className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-5 p-6"
+      className="relative z-10 mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-5 p-6 pb-40"
       onSubmit={(e) => { e.preventDefault(); if (code.length === 4) navigate(`/play?room=${code}`); }}
     >
-      <div className="text-6xl">🎄</div>
-      <h1 className="text-center font-display text-3xl font-bold text-or">Code de la salle</h1>
+      <h1 className="text-center font-display text-5xl text-or">Code de la salle</h1>
       <input
         autoFocus
         className="w-full rounded-2xl bg-creme px-4 py-4 text-center font-mono text-5xl font-black tracking-[0.3em] text-sapin uppercase"
@@ -27,6 +30,7 @@ function CodeEntry() {
       />
       <button className="btn-or min-h-[56px] w-full text-xl" disabled={code.length !== 4}>Entrer</button>
     </form>
+    </>
   );
 }
 
@@ -34,8 +38,13 @@ export default function Play() {
   const [params] = useSearchParams();
   const code = normalizeRoomCode(params.get('room') ?? '');
   useWakeLock();
-  if (code.length !== 4) return <CodeEntry />;
-  return <PlayRoom code={code} />;
+  return (
+    <>
+      <Scene calm={code.length === 4} />
+      <Snow enabled count={14} />
+      {code.length !== 4 ? <CodeEntry /> : <PlayRoom code={code} />}
+    </>
+  );
 }
 
 function PlayRoom({ code }: { code: string }) {
@@ -82,7 +91,7 @@ function PlayRoom({ code }: { code: string }) {
       <div className="grid h-full place-items-center p-6 text-center">
         <div>
           <div className="text-7xl">🚫</div>
-          <div className="mt-4 font-display text-4xl font-bold text-canneberge">Salle complète ({MAX_PLAYERS}/{MAX_PLAYERS})</div>
+          <div className="mt-4 font-display text-4xl text-canneberge">Salle complète ({MAX_PLAYERS}/{MAX_PLAYERS})</div>
           <div className="mt-2 opacity-80">Demande à l’hôte de libérer une place.</div>
         </div>
       </div>

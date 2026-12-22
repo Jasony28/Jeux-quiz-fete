@@ -6,7 +6,7 @@ import Home from './pages/Home';
 const Host = lazy(() => import('./pages/Host'));
 const Play = lazy(() => import('./pages/Play'));
 
-const Loading = () => <div className="grid h-full place-items-center text-3xl">Chargement…</div>;
+const Loading = () => <div className="grid h-full place-items-center font-display text-3xl text-or">Chargement…</div>;
 
 export default function App() {
   return (
