@@ -64,8 +64,10 @@ export function isAutoCorrect(q: QuizQuestion, sub: Submission | undefined): boo
 }
 
 function withinYearTolerance(q: QuizQuestion, sub: Submission, fallback: number): boolean {
-  const tolerance = q.yearTolerance ?? fallback;
-  if (q.musicType !== 'annee' || sub.difficulty !== 'cash' || !tolerance) return false;
+  // Uniquement pour les questions marquées « yearTolerance » (réponse = une année ; 0 = réglage par défaut).
+  if (q.yearTolerance === undefined || sub.difficulty !== 'cash') return false;
+  const tolerance = q.yearTolerance || fallback;
+  if (!tolerance) return false;
   const guess = parseInt(String(sub.answerValue).replace(/\D/g, ''), 10);
   const answer = parseInt(q.answer, 10);
   if (Number.isNaN(guess) || Number.isNaN(answer)) return false;

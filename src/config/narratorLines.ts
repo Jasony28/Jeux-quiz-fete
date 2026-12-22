@@ -106,7 +106,7 @@ export const NARRATOR_LINES = {
     'Quiz Culture G ! Réfléchissez bien… mais pas trop longtemps.',
   ],
   intro_musique: [
-    'Quiz Musique ! Artiste, titre, paroles et année, en alternance. Montez le son !',
+    'Quiz Musique ! Artiste, titre et paroles, en alternance. Montez le son !',
     'Place à la musique ! Ouvrez grand vos oreilles.',
     'Quiz Musique : prouvez que vous êtes incollables en chansons !',
     'C’est parti pour le Quiz Musique ! Fredonner est autorisé.',
@@ -132,13 +132,6 @@ export const NARRATOR_LINES = {
     'Les paroles, maintenant ! Trouvez le mot manquant.',
     'Chantez dans votre tête et complétez les paroles !',
     'Il manque un morceau des paroles. À vous !',
-  ],
-  intro_annee: [
-    'Trouvez l’année !',
-    'Épreuve suivante : en quelle année est sortie cette chanson ?',
-    'Remontez le temps et trouvez l’année !',
-    'L’année de sortie, s’il vous plaît !',
-    'À vos calendriers : trouvez l’année !',
   ],
   intro_finale: [
     'Manche finale ! Tous les points sont doublés.',

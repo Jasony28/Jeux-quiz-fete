@@ -154,7 +154,7 @@ export interface Settings {
   intensities: Intensity[];
   lateJoinScoreMode: 'zero' | 'average';
   allowYearTolerance: boolean;
-  /** Tolérance sur l'année (± ans) au Quiz Musique, épreuve année (Cash). */
+  /** Tolérance sur l'année (± ans), questions marquées yearTolerance (Cash). */
   yearToleranceValue: number;
   finaleDoublePoints: boolean;
   hideLeaderboardBeforeFinal: boolean;

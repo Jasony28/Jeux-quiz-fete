@@ -43,7 +43,6 @@ describe('banques de questions', () => {
     for (const q of DATA.musique) {
       expect(types, q.id).toContain(q.musicType);
       if (q.musicType === 'paroles') expect(q.lyrics, q.id).toMatch(/_{3,}/);
-      if (q.musicType === 'annee') expect(q.answer, q.id).toMatch(/^\d{4}$/);
     }
     const intensities = INTENSITIES.map((i) => i.id as string);
     for (const q of DATA.famille) {
@@ -98,14 +97,14 @@ describe('tirage sans répétition', () => {
     for (const g of games) expect(g).toHaveLength(16);
   });
 
-  it('Quiz Musique : sous-paquets tirés séparément puis alternés artiste → titre → paroles → annee', () => {
+  it('Quiz Musique : sous-paquets tirés séparément puis alternés artiste → titre → paroles', () => {
     const storage = memory();
     const games = [0, 1, 2].map(() => buildPlaylist('musique', settings({ questionCount: 12 }), storage));
     expect(new Set(games.flat()).size).toBe(36);
     for (const g of games) {
       const types = g.map((id) => DATA.musique.find((q) => q.id === id)!.musicType);
-      expect(types.slice(0, 4)).toEqual(['artiste', 'titre', 'paroles', 'annee']);
-      expect(types.slice(4, 8)).toEqual(['artiste', 'titre', 'paroles', 'annee']);
+      expect(types.slice(0, 3)).toEqual(['artiste', 'titre', 'paroles']);
+      expect(types.slice(3, 6)).toEqual(['artiste', 'titre', 'paroles']);
     }
   });
 

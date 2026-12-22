@@ -100,7 +100,7 @@ export const MODES = [
   { id: "famille", emoji: "🎄", label: "Noël en famille", desc: "Qui est le plus susceptible de… ? Votez pour vos proches !" },
   { id: "generations", emoji: "📼", label: "Quiz Générations", desc: "Chaque génération a ses questions. Bonus contre-génération !" },
   { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
-  { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre, paroles et année en alternance." },
+  { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre et paroles en alternance, de tous les styles." },
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
   { id: "photos", emoji: "📸", label: "À qui la photo ?", desc: "Chacun envoie des photos de sa galerie… devinez à qui elles sont !" },
 ] as const;
@@ -172,7 +172,6 @@ export const MUSIC_TYPES = [
   { id: "artiste", label: "Trouve l'artiste", emoji: "🎤" },
   { id: "titre", label: "Trouve le titre", emoji: "💿" },
   { id: "paroles", label: "Complète les paroles", emoji: "📝" },
-  { id: "annee", label: "Trouve l'année", emoji: "📅" },
 ] as const;
 
 export const INTENSITIES = [

@@ -73,7 +73,7 @@ Les questions sont tirées au hasard (mélange Fisher–Yates) et le PC hôte **
 (`localStorage`, clé `usedQuestionIds_{mode}`) : une question n'est pas reposée tant que tout son paquet
 n'a pas été joué. Paquet épuisé : les dernières questions jamais jouées sont prises d'abord, complétées par
 les plus anciennes, puis un nouveau cycle démarre. Le Quiz Musique tire chaque épreuve (artiste, titre,
-paroles, année) séparément avant de les alterner ; l'ordre des propositions Carré / Duo change à chaque partie.
+paroles) séparément avant de les alterner ; l'ordre des propositions Carré / Duo change à chaque partie.
 Le menu affiche, pour chaque mode, le nombre de questions jamais jouées et un bouton
 **↺ Réinitialiser l'historique des questions** (à utiliser après des parties de test).
 
@@ -173,7 +173,7 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
     │   ├── speedBonus.ts        # bonus vitesse dynamique + rangs (égalités)
     │   ├── fuzzyMatch.ts        # normalisation + Levenshtein
     │   ├── scoring.ts           # résultats quiz / vote, recalcul après arbitrage
-    │   ├── musicOrder.ts        # alternance artiste → titre → paroles → année
+    │   ├── musicOrder.ts        # alternance artiste → titre → paroles
     │   ├── playlist.ts          # construction des parties, options Carré/Duo mélangées
     │   ├── questionHistory.ts   # mémoire des questions déjà jouées (sans répétition)
     │   ├── soundManager.ts      # AudioContext unique : bruitages, volume, coupure
@@ -194,19 +194,19 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
 {
   "id": "mus_10",                       // unique sur tous les fichiers
   "category": "Cinéma",                 // facultatif
-  "question": "En quelle année est sorti « Like a Prayer » de Madonna ?",
-  "answer": "1989",
+  "question": "Qui chante « Like a Prayer » ?",
+  "answer": "Madonna",
   "acceptedAnswers": ["…"],             // synonymes acceptés en Cash (facultatif)
-  "wrongOptions": ["1986", "1991", "1984"],  // 3 mauvaises réponses pour le Carré
-  "duoWrongOption": "1991",             // mauvaise réponse pour le Duo
+  "wrongOptions": ["Cyndi Lauper", "Kylie Minogue", "Whitney Houston"],  // 3 mauvaises réponses pour le Carré
+  "duoWrongOption": "Cyndi Lauper",            // mauvaise réponse pour le Duo
   "numeric": true,                      // facultatif : déduit si la réponse est un nombre
   "hint": "…",                          // indice affiché (facultatif)
 
   "generation": "gen_80_90",            // generations.json uniquement
 
-  "musicType": "annee",                 // musique.json : artiste | titre | paroles | annee
-  "lyrics": "Dans les grands _____ verts", // type paroles : le trou est « _____ »
-  "yearTolerance": 1,                   // type annee (facultatif) : ±N ans = moitié des points en Cash. Par défaut : réglage du menu (±2 ans)
+  "musicType": "artiste",               // musique.json : artiste | titre | paroles
+  "lyrics": "Aux Champs-Élysées… à midi ou à _____", // type paroles : le trou est « _____ »
+  "yearTolerance": 1,                   // réponse = une année (facultatif) : ±N ans = moitié des points en Cash (0 = ±2 ans par défaut)
   "itunesId": 83445997,                 // extrait officiel de 30 s (iTunes), joué sur la TV
   "audioQuestion": "Qui chante cette chanson ?", // question posée quand l'extrait est joué
   "audioUrl": "/audio/mon-fichier.mp3", // alternative : votre propre MP3 dans public/audio/
@@ -242,7 +242,7 @@ elle *se prononce* pareil (« michel jakson », « tamagochi », « stromaé »)
   ```
 
 **Réglages par défaut** (cahier des charges) : 12 questions par partie (5 / 10 / 12 / 16 / 20 / toutes), 4 questions par
-génération (3 / 4 / 5 / partie complète), bonus rapidité des votes désactivé, finale ×2, tolérance année ±2 ans.
+génération (3 / 4 / 5 / partie complète), bonus rapidité des votes désactivé, finale ×2.
 
 ## Noël en famille : déroulé et jokers
 
@@ -310,7 +310,7 @@ Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
   - **Fort** (cahier des charges) : 200 → 0 pts ;
   - **Aucun** : pas de bonus.
 - **Contre-génération** : +100 pour une bonne réponse sur une question d'une autre génération que la sienne.
-- **Tolérance d'année** (Cash, épreuve *annee*) : ±2 ans par défaut (réglable : aucune, ±1, ±2, ±3), moitié des points de base, sans bonus vitesse.
+- **Tolérance d'année** (Cash, questions marquées `yearTolerance`) : ±N ans, moitié des points de base, sans bonus vitesse.
 - **Noël en famille** (tout ×2 en manche finale) :
 
 | Action | Normale | Finale |

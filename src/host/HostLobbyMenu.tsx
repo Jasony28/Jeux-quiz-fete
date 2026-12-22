@@ -58,7 +58,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
       <div className="card flex flex-col items-center gap-5 p-8 text-center">
         <h1 className="font-display text-4xl font-bold text-or">La Grande Soirée de Noël</h1>
         <div className="rounded-3xl bg-creme p-4">
-          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" style={{ width: "16.25rem", height: "16.25rem" }} />
+          <QRCodeSVG value={joinUrl(code)} size={260} bgColor="#fdf7ea" fgColor="#0e241d" style={{ width: '16.25rem', height: '16.25rem' }} />
         </div>
         <div>
           <div className="text-lg opacity-80">Scannez ou allez sur</div>
@@ -373,14 +373,6 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <PhotoManager enabled={s.betisierPhotos !== false} onToggle={(v) => set({ betisierPhotos: v })} />
           </>
-        )}
-        {mode === 'musique' && (
-          <Choice
-            label="Tolérance sur l'année (Cash, moitié des points)"
-            value={s.allowYearTolerance ? s.yearToleranceValue ?? 2 : 0}
-            options={[{ value: 0, label: 'Aucune' }, { value: 1, label: '±1 an' }, { value: 2, label: '±2 ans' }, { value: 3, label: '±3 ans' }]}
-            onChange={(v) => set({ allowYearTolerance: v > 0, yearToleranceValue: v > 0 ? v : s.yearToleranceValue ?? 2 })}
-          />
         )}
         <Toggle label="Suspense total (classement caché)" value={s.hideLeaderboardBeforeFinal} onChange={(v) => set({ hideLeaderboardBeforeFinal: v })} />
         <Toggle label="Neige ❄" value={s.snow} onChange={(v) => set({ snow: v })} />

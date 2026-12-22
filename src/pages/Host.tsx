@@ -55,16 +55,24 @@ export function explainBackendError(e: unknown): { title: string; hint: string }
   return { title: 'Erreur de connexion', hint: msg };
 }
 
+/**
+ * Écran TV : toute l'interface (en rem) suit la taille de l'écran. Référence 1600×900 = 16 px ;
+ * 1920×1080 → ×1,2, 2560×1440 → ×1,6 ; un petit écran (voiture, portable) rétrécit pour tout afficher.
+ */
+function useTvScale() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = 'clamp(7px, min(1vw, 1.7778vh), 28px)';
+    return () => { root.style.fontSize = previous; };
+  }, []);
+}
+
 export default function Host() {
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   useWakeLock();
-
-  // L'écran TV s'adapte à la taille de l'écran (voir html.host-fit dans index.css).
-  useEffect(() => {
-    document.documentElement.classList.add('host-fit');
-    return () => document.documentElement.classList.remove('host-fit');
-  }, []);
+  useTvScale();
 
   // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
   useEffect(() => {
