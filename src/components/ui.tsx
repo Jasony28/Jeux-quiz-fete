@@ -10,7 +10,10 @@ export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player
     <div
       className="grid shrink-0 place-items-center rounded-full ring-4"
       style={{
-        width: size, height: size, fontSize: typeof size === 'number' ? size * 0.55 : `calc(${size} * 0.55)`, background: `${player.color}33`,
+        // Taille en px convertie en rem : elle suit l'écran TV (voir html.host-fit dans index.css).
+        width: typeof size === 'number' ? `${size / 16}rem` : size,
+        height: typeof size === 'number' ? `${size / 16}rem` : size,
+        fontSize: typeof size === 'number' ? `${(size * 0.55) / 16}rem` : `calc(${size} * 0.55)`, background: `${player.color}33`,
         ['--tw-ring-color' as string]: player.color, opacity: dim ? 0.35 : 1,
       }}
     >

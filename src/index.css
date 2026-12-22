@@ -11,6 +11,12 @@
 }
 
 html { background: #0e241d; }
+/*
+ * Écran TV (/host) : tout est dimensionné en rem, et la taille de base suit l'écran.
+ * Référence 1600×900 = 16px. Plus petit (écran de voiture, portable) : tout rétrécit
+ * pour tenir ; plus grand (TV en 1920×1080) : tout grandit.
+ */
+html.host-fit { font-size: clamp(7px, min(1vw, 1.7778vh), 28px); }
 html, body, #root { min-height: 100%; height: 100%; }
 body {
   margin: 0;

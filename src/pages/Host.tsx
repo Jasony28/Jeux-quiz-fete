@@ -60,6 +60,12 @@ export default function Host() {
   const [error, setError] = useState<unknown>(null);
   useWakeLock();
 
+  // L'écran TV s'adapte à la taille de l'écran (voir html.host-fit dans index.css).
+  useEffect(() => {
+    document.documentElement.classList.add('host-fit');
+    return () => document.documentElement.classList.remove('host-fit');
+  }, []);
+
   // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
   useEffect(() => {
     withTimeout(resolveHostRoom(), 10000).then(setCode).catch((e) => {
