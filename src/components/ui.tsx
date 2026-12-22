@@ -9,7 +9,7 @@ export const avatarEmoji = (id: string) => AVATARS.find((a) => a.id === id)?.emo
 export const nameColor = (color?: string) => `color-mix(in oklab, ${color ?? '#fff8e8'} 52%, #fff8e8)`;
 
 /** Boule de Noël à la couleur du joueur. `size` : en pixels, ou en unité CSS (ex. « 6vh ») pour suivre la taille de l'écran. */
-export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player, 'avatar' | 'color'>; size?: number | string; dim?: boolean }) {
+export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player, 'avatar' | 'color' | 'photo'>; size?: number | string; dim?: boolean }) {
   return (
     <div
       className="boule grid shrink-0 place-items-center rounded-full"
@@ -21,7 +21,7 @@ export function Avatar({ player, size = 56, dim = false }: { player: Pick<Player
         ['--c' as string]: player.color, opacity: dim ? 0.35 : 1,
       }}
     >
-      <span>{avatarEmoji(player.avatar)}</span>
+      {player.photo ? <img src={player.photo} alt="" /> : <span>{avatarEmoji(player.avatar)}</span>}
     </div>
   );
 }

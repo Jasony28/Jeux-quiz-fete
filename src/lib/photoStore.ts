@@ -35,6 +35,20 @@ export async function shrinkImage(file: Blob, maxSide = 1600, quality = 0.85): P
   );
 }
 
+/** Selfie d'un joueur : carré centré, très léger (≈ 10 Ko) car envoyé à tous les écrans. */
+export async function selfieDataUrl(file: Blob, side = 192): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const crop = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = side;
+  canvas.height = side;
+  canvas.getContext('2d')!.drawImage(
+    bitmap, (bitmap.width - crop) / 2, (bitmap.height - crop) / 2, crop, crop, 0, 0, side, side,
+  );
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
 /** Magasin de photos dans IndexedDB (une base par usage). */
 function createPhotoStore(dbName: string) {
   let ids: string[] = [];

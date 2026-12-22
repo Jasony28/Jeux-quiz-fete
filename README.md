@@ -4,7 +4,7 @@ Party game familial multijoueur, façon jeux télévisés :
 **1 PC hôte branché sur la TV** (`/host`) + **2 à 12 smartphones** comme manettes (`/play?room=CODE`).
 Aucune application à installer et aucun compte à créer.
 
-> **Phase 1 (socle jouable)** : Lobby 2–12 joueurs (QR code, avatars uniques, générations, duos, bots `+1` / `+4`),
+> **Phase 1 (socle jouable)** : Lobby 2–12 joueurs (QR code, avatars uniques ou selfie, générations, duos, bots `+1` / `+4`),
 > menu des 4 modes, moteur Quiz **Cash / Carré / Duo + bonus vitesse**, validation approximative (fuzzy) et
 > arbitrage par l'hôte, alternance des épreuves du Quiz Musique, pause repas, arrivée tardive et reconnexion automatique.
 >

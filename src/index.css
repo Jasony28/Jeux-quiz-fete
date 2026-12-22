@@ -115,6 +115,13 @@ button:disabled { cursor: not-allowed; }
 }
 .boule > span { filter: drop-shadow(0 .04em .06em rgb(0 0 0 / .35)); }
 
+/* Selfie du joueur dans la boule : liseré à sa couleur et reflet du verre. */
+.boule > img { width: 88%; height: 88%; border-radius: 50%; object-fit: cover; }
+.boule:has(> img)::after {
+  content: ""; position: absolute; inset: 6%; border-radius: 50%;
+  background: radial-gradient(circle at 28% 18%, rgb(255 255 255 / .5), transparent 32%);
+}
+
 /* ---- Chrono sucre d'orge --------------------------------------------- */
 
 .sucre {
@@ -183,7 +190,7 @@ button:disabled { cursor: not-allowed; }
 @keyframes grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 .animate-grow { transform-origin: left; animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes confetti { 0% { transform: translateY(-10vh) rotate(0) } 100% { transform: translateY(110vh) rotate(720deg) } }
-.confetti { position: fixed; top: 0; width: 10px; height: 16px; z-index: 50; pointer-events: none; animation: confetti linear forwards; }
+.confetti { position: fixed; top: 0; width: 10px; height: 16px; z-index: 50; pointer-events: none; animation: confetti linear both; }
 @keyframes floatUp {
   0% { transform: translateY(0) scale(.6); opacity: 0 }
   10% { transform: translateY(-5vh) scale(1.1); opacity: 1 }

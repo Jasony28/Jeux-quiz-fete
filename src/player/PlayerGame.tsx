@@ -484,6 +484,25 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
   );
 }
 
+/** Classement complet : tout le monde, du 1er au dernier, sa propre ligne en doré. */
+function PhoneRanking({ ranking, playerId }: { ranking: [string, Player][]; playerId: string }) {
+  return (
+    <ol className="flex w-full flex-col gap-1.5 text-left">
+      {ranking.map(([id, p], i) => {
+        const mine = id === playerId;
+        return (
+          <li key={id} className={`flex items-center gap-3 rounded-2xl px-3 py-1.5 ${mine ? 'bg-or text-sapin' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
+            <span className={`w-8 shrink-0 text-center text-xl font-black ${mine ? '' : 'text-or'}`}>{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
+            <Avatar player={p} size={34} />
+            <span className="min-w-0 flex-1 truncate text-lg font-bold" style={mine ? undefined : { color: nameColor(p.color) }}>{p.name}</span>
+            <span className="shrink-0 font-black tabular-nums">{p.score.toLocaleString('fr-FR')} pts</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** Bouton « Passer » : quand tous les joueurs ont appuyé, la TV passe à la suite. */
 function SkipButton({ code, room, playerId }: { code: string; room: RoomState; playerId: string }) {
   const skip = skipStatus(room);
@@ -781,7 +800,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
         {phase === 'FINAL_AWARDS' && myRank <= 3 && <Confetti count={60} />}
         {!hidden && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
-        <div className="text-2xl text-or">{hidden ? 'Suspense…' : `${me.score} pts`}</div>
+        {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} />}
       </Center>
     );
   } else {

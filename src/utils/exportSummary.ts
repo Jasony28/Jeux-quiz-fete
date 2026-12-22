@@ -73,6 +73,8 @@ export function duoStats(players: Record<string, Player>, history: HistoryEntry[
   return stats.sort((a, b) => b.total - a.total);
 }
 
+const avatarHtml = (p?: Player) =>
+  p?.photo?.startsWith('data:image/') ? `<img class="selfie" src="${escapeHtml(p.photo)}" alt="">` : avatarEmoji(p);
 const avatarEmoji = (p?: Player) => AVATARS.find((a) => a.id === p?.avatar)?.emoji ?? '🎄';
 
 export function summaryHtml(room: RoomState, date = new Date()): string {
@@ -90,7 +92,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
 
   const podium = ranking.slice(0, 3).map(([id, p], i) => `
     <div class="step step${i + 1}">
-      <div class="av">${avatarEmoji(p)}</div>
+      <div class="av">${avatarHtml(p)}</div>
       <div class="nm">${colored(id)}</div>
       <div class="pts">${p.score} pts</div>
       <div class="block">${medals[i]}</div>
@@ -101,7 +103,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
   const rows = ranking.map(([id, p], i) => `
     <tr>
       <td class="rk">${i + 1}</td>
-      <td>${avatarEmoji(p)} ${colored(id)}</td>
+      <td>${avatarHtml(p)} ${colored(id)}</td>
       <td class="num">${p.score}</td>
       <td>${trophiesOf(id).map((t) => `<span class="tr" title="${escapeHtml(t.desc)}">${t.emoji} ${escapeHtml(t.title)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
     </tr>`).join('');
@@ -133,6 +135,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
   .sub{text-align:center;opacity:.75;margin-top:6px}
   .podium{display:flex;justify-content:center;align-items:flex-end;gap:16px;margin-top:24px}
   .step{width:180px;text-align:center}.av{font-size:48px}.nm{font-size:20px}.pts{opacity:.8}
+  .selfie{width:1.5em;height:1.5em;border-radius:50%;object-fit:cover;vertical-align:middle}.av .selfie{width:80px;height:80px}
   .block{background:#e6b85c;border-radius:16px 16px 0 0;font-size:44px;display:grid;place-items:center;margin-top:6px}
   .step1 .block{height:140px}.step2 .block{height:100px}.step3 .block{height:70px}
   table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #0002;text-align:left;vertical-align:top}

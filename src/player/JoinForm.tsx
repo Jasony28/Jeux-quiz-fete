@@ -7,7 +7,25 @@ import {
   averageScore, firstFreeAvatar, firstFreeColor, newPlayerId, roomPath, savePlayerSession, takenAvatars,
 } from '../lib/room';
 import { Garland } from '../components/Decor';
+import { Avatar } from '../components/ui';
+import { selfieDataUrl } from '../lib/photoStore';
 import type { AvatarId, GenerationId, Player, RoomState } from '../types';
+
+/** Bouton photo : `capture` ouvre directement l'appareil photo avant du téléphone. */
+function PhotoButton({ label, capture = false, onFile }: { label: string; capture?: boolean; onFile: (file?: File) => void }) {
+  return (
+    <label className={`${capture ? 'btn-or' : 'btn-ghost'} flex min-h-[52px] cursor-pointer items-center justify-center px-2 text-lg focus-within:outline-3 focus-within:outline-or`}>
+      {label}
+      <input
+        type="file"
+        accept="image/*"
+        capture={capture ? 'user' : undefined}
+        className="sr-only"
+        onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }}
+      />
+    </label>
+  );
+}
 
 /** Inscription (ou modification du profil dans le Lobby). */
 export function JoinForm({ code, room, existingId, onDone }: {
@@ -19,6 +37,8 @@ export function JoinForm({ code, room, existingId, onDone }: {
   const existing = existingId ? room.players?.[existingId] : undefined;
   const [name, setName] = useState(existing?.name ?? '');
   const [avatar, setAvatar] = useState<AvatarId>(existing?.avatar ?? firstFreeAvatar(room));
+  const [photo, setPhoto] = useState<string | null>(existing?.photo ?? null);
+  const [photoError, setPhotoError] = useState(false);
   const [color, setColor] = useState(existing?.color ?? firstFreeColor(room));
   const [generation, setGeneration] = useState<GenerationId | null>(existing?.generation ?? null);
   const [duoId, setDuoId] = useState(existing?.duoId ?? 'Solo');
@@ -30,7 +50,17 @@ export function JoinForm({ code, room, existingId, onDone }: {
   const takenColors = new Set(
     Object.entries(room.players ?? {}).filter(([id]) => id !== existingId).map(([, p]) => p.color),
   );
-  const valid = name.trim().length > 0 && generation && !taken.has(avatar);
+  const valid = name.trim().length > 0 && generation && (!!photo || !taken.has(avatar));
+
+  const pickPhoto = async (file?: File) => {
+    if (!file) return;
+    try {
+      setPhoto(await selfieDataUrl(file));
+      setPhotoError(false);
+    } catch {
+      setPhotoError(true);
+    }
+  };
 
   const submit = async () => {
     if (!valid || sending) return;
@@ -40,10 +70,14 @@ export function JoinForm({ code, room, existingId, onDone }: {
       const players = ((await backend.get(`${roomPath(code)}/players`)) ?? {}) as Record<string, Player>;
       const others = Object.entries(players).filter(([id]) => id !== existingId);
       if (!existingId && others.length >= MAX_PLAYERS) throw new Error(`Salle complète (${MAX_PLAYERS}/${MAX_PLAYERS})`);
-      if (others.some(([, p]) => p.avatar === avatar)) throw new Error('Cet avatar vient d’être pris, choisis-en un autre !');
+      // Avec un selfie, l'avatar n'est qu'une réserve : s'il est pris, on en attribue un autre.
+      const used = new Set(others.map(([, p]) => p.avatar));
+      const finalAvatar = photo && used.has(avatar) ? AVATARS.find((a) => !used.has(a.id))?.id ?? avatar : avatar;
+      if (used.has(finalAvatar)) throw new Error('Cet avatar vient d’être pris, choisis-en un autre !');
       const profile = {
         name: name.trim().slice(0, NAME_MAX_LENGTH),
-        avatar,
+        avatar: finalAvatar,
+        photo,
         color,
         generation: generation!,
         duoId: (duoId === '__custom' ? customDuo.trim() : duoId) || 'Solo',
@@ -96,8 +130,19 @@ export function JoinForm({ code, room, existingId, onDone }: {
       </section>
 
       <section className="card p-4">
-        <div className="mb-2 font-semibold">2. Avatar de Noël</div>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="mb-2 font-semibold">2. Ta tête ou un avatar de Noël</div>
+        {photo && (
+          <div className="flex flex-col items-center gap-2 pt-4 pb-3">
+            <Avatar player={{ avatar, color, photo }} size={128} />
+            <button className="btn-ghost min-h-[44px] px-4" onClick={() => setPhoto(null)}>Retirer la photo</button>
+          </div>
+        )}
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <PhotoButton label={photo ? '🤳 Reprendre' : '🤳 Selfie'} capture onFile={pickPhoto} />
+          <PhotoButton label="🖼️ Ma galerie" onFile={pickPhoto} />
+        </div>
+        {photoError && <div className="mb-3 text-center text-sm font-bold text-canneberge">Cette photo n’a pas pu être lue. Essaie avec une autre.</div>}
+        <div className={`grid grid-cols-4 gap-2 ${photo ? 'hidden' : ''}`}>
           {AVATARS.map((a) => {
             const isTaken = taken.has(a.id);
             return (

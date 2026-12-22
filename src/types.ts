@@ -183,6 +183,8 @@ export interface Settings {
 export interface Player {
   name: string;
   avatar: AvatarId;
+  /** Selfie (petit JPEG en data URL) affiché à la place de l'avatar. */
+  photo?: string | null;
   color: string;
   generation: GenerationId;
   duoId: string;
