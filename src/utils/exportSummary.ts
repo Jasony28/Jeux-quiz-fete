@@ -54,7 +54,7 @@ export function duoStats(players: Record<string, Player>, history: HistoryEntry[
   const groups = new Map<string, string[]>();
   for (const [id, p] of Object.entries(players)) {
     const duo = p.duoId?.trim();
-    if (!duo || duo === 'Solo') continue;
+    if (!duo || duo === 'Solo' || !p.active) continue;
     groups.set(duo, [...(groups.get(duo) ?? []), id]);
   }
   const stats: DuoStat[] = [];
@@ -70,7 +70,7 @@ export function duoStats(players: Record<string, Player>, history: HistoryEntry[
     }
     stats.push({ duo, members, total: members.reduce((s, m) => s + (players[m]?.score ?? 0), 0), agreements, together });
   }
-  return stats.sort((a, b) => b.total - a.total);
+  return stats.sort((a, b) => b.total / b.members.length - a.total / a.members.length);
 }
 
 const avatarHtml = (p?: Player) =>
@@ -113,7 +113,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
     <div>${t.winners.map(colored).join(' &amp; ')}</div><div class="muted">${escapeHtml(t.detail)}</div></div></div>`).join('');
 
   const duoRows = duos.map((d) => `
-    <tr><td><b>${escapeHtml(d.duo)}</b></td><td>${d.members.map(colored).join(' + ')}</td><td class="num">${d.total}</td>
+    <tr><td><b>${escapeHtml(d.duo)}</b></td><td>${d.members.map(colored).join(' + ')}</td><td class="num">${Math.round(d.total / d.members.length)}</td>
     <td>${d.together ? `${d.agreements} / ${d.together} votes identiques` : '<span class="muted">—</span>'}</td></tr>`).join('');
 
   const quotes = best.map((j) => `
@@ -156,7 +156,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
   <h2>🏆 Classement final</h2>
   <table><thead><tr><th></th><th>Joueur</th><th class="num">Points</th><th>Trophées</th></tr></thead><tbody>${rows}</tbody></table>
   ${trophies.length ? `<h2>🎖️ Trophées</h2><div class="grid">${trophyCards}</div>` : ''}
-  ${duos.length ? `<h2>💞 Duos</h2><table><thead><tr><th>Duo</th><th>Membres</th><th class="num">Points</th><th>Complicité</th></tr></thead><tbody>${duoRows}</tbody></table>` : ''}
+  ${duos.length ? `<h2>👥 Équipes</h2><table><thead><tr><th>Équipe</th><th>Membres</th><th class="num">Moyenne</th><th>Complicité</th></tr></thead><tbody>${duoRows}</tbody></table>` : ''}
   ${best.length ? `<h2>💬 Meilleures justifications</h2>${quotes}` : ''}
   <button class="print" onclick="window.print()">🖨️ Imprimer / PDF</button>
 </main></body></html>`;

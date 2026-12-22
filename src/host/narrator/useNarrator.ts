@@ -5,6 +5,8 @@ import { serverNow } from '../../lib/hooks';
 import { playersOf } from '../../lib/room';
 import type { PlayerResult, RoomState } from '../../types';
 import { useSound } from '../../utils/soundManager';
+import type { FinalStep } from '../../utils/finale';
+import { teamRanking } from '../../utils/teams';
 import type { NarratorLineKey } from '../../config/narratorLines';
 import { joinNames, narrator, questionText } from './narrator';
 
@@ -13,7 +15,7 @@ import { joinNames, narrator, questionText } from './narrator';
  * Règle « zéro cacophonie » : la parole est coupée à chaque changement de
  * phase, pendant la pause et dès qu'un extrait musical est joué.
  */
-export function useNarrator(room: RoomState | null | undefined, code?: string) {
+export function useNarrator(room: RoomState | null | undefined, code?: string, finalStep: FinalStep | null = null) {
   const sound = useSound();
   const phase = room?.meta.phase ?? null;
   const paused = !!room?.meta.paused;
@@ -46,10 +48,13 @@ export function useNarrator(room: RoomState | null | undefined, code?: string) {
   }, []);
 
   /* Clé unique de « moment » : chaque nouveau moment coupe la parole et parle une fois. */
-  const momentKey = [phase, qIndex, startedAt, step, introTitle, wheelStart, revealId].join('|');
+  const momentKey = [phase, qIndex, startedAt, step, introTitle, wheelStart, revealId, finalStep].join('|');
   const first = useRef(true);
+  const lastFinal = useRef<FinalStep | null>(null);
   const lastKey = useRef<string | null>(null);
   useEffect(() => {
+    const before = lastFinal.current;
+    lastFinal.current = finalStep;
     // Premier affichage (rafraîchissement de la page) : on ne relit pas l'écran en cours.
     if (first.current) {
       first.current = false;
@@ -62,7 +67,8 @@ export function useNarrator(room: RoomState | null | undefined, code?: string) {
     const r = roomRef.current;
     if (!r || r.meta.paused) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    narrate(r, names(), timers);
+    if (finalStep) narrateFinal(r, finalStep, before);
+    else narrate(r, names(), timers);
     return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [momentKey]);
@@ -154,6 +160,28 @@ function topIds(scores: Record<string, number>): string[] {
   if (!vals.length) return [];
   const max = Math.max(...vals);
   return Object.keys(scores).filter((id) => scores[id] === max);
+}
+
+/** Podium à suspense : chaque place est annoncée au moment où elle s'affiche, jamais avant. */
+function narrateFinal(r: RoomState, step: FinalStep, before: FinalStep | null) {
+  const players = r.players ?? {};
+  const ranking = playersOf(r).sort((a, b) => b[1].score - a[1].score || a[1].joinedAt - b[1].joinedAt);
+  const winner = () => {
+    const top = ranking.filter(([, p]) => p.score === ranking[0][1].score).map(([, p]) => p.name);
+    return top.length === 1 ? narrator.line('final', { name: top[0] }) : narrator.line('finalTie', { names: joinNames(top) });
+  };
+  if (!ranking.length) return;
+  if (step === 'intro') narrator.say('finalSuspense');
+  else if (step === 'third') narrator.say('finalThird', { name: ranking[2][1].name });
+  else if (step === 'second') narrator.say('finalSecond', { name: ranking[1][1].name });
+  else if (step === 'first') narrator.enqueue([winner()]);
+  else if (step === 'team') {
+    const best = teamRanking(players)[0];
+    if (best) narrator.say('finalTeam', { name: best.name });
+  } else if (step === 'done') {
+    // Suspense passé avec « Espace » : le nom du gagnant n'a pas encore été dit.
+    narrator.enqueue([...(before === 'first' || before === 'team' ? [] : [winner()]), narrator.line('finalThanks')]);
+  }
 }
 
 function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType<typeof setTimeout>[]) {
@@ -291,16 +319,6 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       if (ids.length >= 3 && last.length === 1 && min < scores[top[0]] && Math.random() < 0.5) {
         items.push(narrator.line('lastPlace', { name: names[last[0]] }));
       }
-      narrator.enqueue(items);
-      return;
-    }
-    case 'FINAL_AWARDS': {
-      const scores = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
-      const top = topIds(scores);
-      const items = [];
-      if (top.length === 1) items.push(narrator.line('final', { name: names[top[0]] }));
-      else if (top.length > 1) items.push(narrator.line('finalTie', { names: nameList(top) }));
-      items.push(narrator.line('finalThanks'));
       narrator.enqueue(items);
       return;
     }

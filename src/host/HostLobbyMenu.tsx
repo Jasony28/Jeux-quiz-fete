@@ -9,6 +9,7 @@ import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode } from '../types';
 import { Bow } from '../components/Decor';
 import { Avatar, nameColor } from '../components/ui';
+import { teamOf, teamsOf } from '../utils/teams';
 import { MIN_SELFIES, canHide, hideableIds } from '../utils/selfies';
 import { countUsed, resetHistory } from '../utils/questionHistory';
 import { soundManager, useSound } from '../utils/soundManager';
@@ -23,9 +24,10 @@ const genLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.label ?? 
 /* Cartes joueurs (avec gestion individuelle)                          */
 /* ------------------------------------------------------------------ */
 
-export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions: HostActions }) {
+export function PlayerCard({ id, p, actions, teamColor }: { id: string; p: Player; actions: HostActions; teamColor?: string }) {
+  const team = teamOf(p);
   return (
-    <div className={`card flex items-center gap-3 p-3 animate-pop ${p.active ? '' : 'opacity-50'}`}>
+    <div className={`card flex items-center gap-3 p-3 animate-pop ${p.active ? '' : 'opacity-50'}`} style={team && teamColor ? { boxShadow: `inset 0 0 0 4px ${teamColor}` } : undefined}>
       <Avatar player={p} size={52} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-lg font-bold" style={{ color: nameColor(p.color) }}>
@@ -33,14 +35,15 @@ export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions:
         </div>
         <div className="truncate text-xs opacity-70">
           {p.isBot && <span className="mr-1 rounded bg-white/15 px-1 font-bold">BOT</span>}
-          {genLabel(p.generation)}{p.duoId && p.duoId !== 'Solo' ? ` · ${p.duoId}` : ''}
+          {genLabel(p.generation)}
         </div>
+        {team && <div className="truncate text-sm font-extrabold" style={{ color: nameColor(teamColor) }}>👥 {team}</div>}
       </div>
       <div className="flex flex-col gap-1">
-        <button className="btn-ghost px-2 py-1 text-xs" onClick={() => actions.togglePlayerActive(id)}>
+        <button className="btn-ghost min-h-0! px-2 py-1 text-xs" onClick={() => actions.togglePlayerActive(id)}>
           {p.active ? 'Mettre en pause' : 'Activer'}
         </button>
-        <button className="btn-ghost px-2 py-1 text-xs text-canneberge" onClick={() => actions.removePlayer(id)}>
+        <button className="btn-ghost min-h-0! px-2 py-1 text-xs text-canneberge" onClick={() => actions.removePlayer(id)}>
           Retirer
         </button>
       </div>
@@ -53,7 +56,11 @@ export function PlayerCard({ id, p, actions }: { id: string; p: Player; actions:
 /* ------------------------------------------------------------------ */
 
 export function HostLobby({ code, room, actions }: { code: string; room: RoomState; actions: HostActions }) {
+  // Les équipes d'abord, membres côte à côte et cadre de la même couleur ; puis les joueurs seuls.
+  const teams = teamsOf(room.players ?? {});
+  const grouped = teams.flatMap((t) => t.members.map((id) => ({ id, color: room.players![t.members[0]].color })));
   const players = sortedPlayers(room);
+  const cards = [...grouped, ...players.filter(([, p]) => !teamOf(p)).map(([id]) => ({ id, color: undefined }))];
   const full = players.length >= MAX_PLAYERS;
   return (
     <div className="grid h-full grid-cols-[minmax(21rem,28rem)_1fr] gap-8 p-8">
@@ -85,7 +92,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
           </div>
         </div>
         <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto p-1 xl:grid-cols-3">
-          {players.map(([id, p]) => <PlayerCard key={id} id={id} p={p} actions={actions} />)}
+          {cards.map(({ id, color }) => <PlayerCard key={id} id={id} p={room.players![id]} actions={actions} teamColor={color} />)}
           {!players.length && (
             <div className="col-span-full py-6 text-center text-3xl font-bold">
               En attente des joueurs… 📱 Scannez le QR code !
@@ -101,7 +108,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
         <SoundCheck />
         <div className="flex items-center justify-between gap-4">
           <div className="rounded-xl bg-sapin/80 px-3 py-1.5 text-sm">
-            {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : 'Tout le monde est là ?'}
+            {players.length < 2 ? 'Il faut au moins 2 joueurs (les bots comptent).' : '👥 Formez vos équipes sur vos téléphones (2 à 5 joueurs, facultatif)'}
           </div>
           <button className="btn-or px-10 py-4 text-2xl" disabled={players.length < 1} onClick={actions.openMenu}>
             Choisir un jeu → <span className="kbd ml-2 bg-sapin/20">Espace</span>

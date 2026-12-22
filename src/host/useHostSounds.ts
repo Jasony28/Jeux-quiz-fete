@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { SUSPENSE_MS } from '../config/gameConfig';
 import { soundManager } from '../utils/soundManager';
 import type { RoomState } from '../types';
+import { DRUM_MS, type FinalStep, winnerShown } from '../utils/finale';
 
 /**
  * Bruitages de l'écran TV, déduits de l'état de la salle :
@@ -9,7 +10,7 @@ import type { RoomState } from '../types';
  * bonne / mauvaise réponse, chambrage contre-génération, réactions emoji,
  * transitions et fanfare finale. Rien n'est joué sur les téléphones.
  */
-export function useHostSounds(room: RoomState | null | undefined, now: number) {
+export function useHostSounds(room: RoomState | null | undefined, now: number, finalStep: FinalStep | null) {
   const phase = room?.meta.phase ?? null;
   const paused = !!room?.meta.paused;
   const startedAt = room?.meta.questionStartedAt ?? null;
@@ -35,14 +36,29 @@ export function useHostSounds(room: RoomState | null | undefined, now: number) {
       case 'LEADERBOARD':
         soundManager.play('whoosh');
         break;
-      case 'FINAL_AWARDS':
-        soundManager.play('fanfare');
-        break;
       case 'FINALE_BET':
         soundManager.play('bet');
         break;
     }
   }, [phase]);
+
+  /* ---- Podium à suspense ------------------------------------------ */
+  // Valeur initiale : étape déjà à l'écran au chargement de la page, on ne la rejoue pas.
+  const prevFinal = useRef<{ step: FinalStep | null } | null>(null);
+  const loaded = !!room;
+  useEffect(() => {
+    if (!loaded) return;
+    const prev = prevFinal.current;
+    prevFinal.current = { step: finalStep };
+    if (!prev || prev.step === finalStep) return;
+    if (prev.step === 'drum') soundManager.stopDrumroll();
+    if (!finalStep) return;
+    if (finalStep === 'intro') soundManager.play('intro');
+    else if (finalStep === 'drum') soundManager.startDrumroll(DRUM_MS);
+    else if (finalStep === 'team') soundManager.play('correct');
+    else if (!winnerShown(finalStep)) soundManager.play('reveal');
+    else if (!winnerShown(prev.step)) soundManager.play('fanfare');
+  }, [finalStep, loaded]);
 
   /* ---- Révélation : bonne / mauvaise réponse ---------------------- */
   const revealKey = room?.reveal ? `${room.reveal.questionId}-${startedAt}` : null;

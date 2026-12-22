@@ -10,10 +10,16 @@ import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
 import { summaryHtml } from '../utils/exportSummary';
 import { freeVoters } from './useHostEngine';
-import { Bow, ShakingGift } from '../components/Decor';
+import { ShakingGift } from '../components/Decor';
 import { MysteryFace } from '../components/Mystery';
 import { parseSelfieId } from '../utils/selfies';
 import { AnimatedRanking } from './AnimatedRanking';
+import { FinalSuspense, GiftStep, medalOf } from './FinalSuspense';
+import { MostVoted } from './MostVoted';
+import { TeamStrip } from '../components/Teams';
+import type { FinalStep } from '../utils/finale';
+import { teamRanking } from '../utils/teams';
+import { downloadBlob, souvenirName, souvenirPhoto } from '../utils/souvenirPhoto';
 import { Avatar, Confetti, TimerBar, formatPts, nameColor } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
@@ -628,8 +634,12 @@ function VoteReveal({ room }: { room: RoomState }) {
   const counts = reveal.voteCounts ?? {};
   const max = Math.max(1, ...Object.values(counts));
   const targets = Object.keys(reveal.results)
-    .filter((id) => players[id])
+    .filter((id) => players[id] && counts[id])
     .sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
+  // Personne n'a voté pour eux : pas de ligne vide, seulement les points gagnés avec leur vote.
+  const others = new Map<number, string[]>();
+  for (const [id, r] of Object.entries(reveal.results))
+    if (players[id] && !counts[id] && r.points) others.set(r.points, [...(others.get(r.points) ?? []), id]);
   const votersFor = (tid: string) => Object.entries(reveal.results).filter(([, r]) => r.targetId === tid).map(([id]) => id);
   const commentsFor = (tid: string) => Object.entries(reveal.results).filter(([, r]) => r.targetId === tid && r.comment);
   const isDouble = room.currentQuestion?.kind === 'vote_double';
@@ -637,9 +647,13 @@ function VoteReveal({ room }: { room: RoomState }) {
   const jokers = Object.entries(reveal.results).filter(([id, r]) => r.jokerUsed && players[id]);
   const asleep = Object.entries(reveal.results).filter(([id, r]) => r.asleep && players[id]);
 
-  const row = rowVh(targets.length, Object.values(reveal.results).some((r) => r.comment) ? 42 : 50, 10);
+  const comments = Object.values(reveal.results).filter((r) => r.comment).length;
+  const row = rowVh(targets.length, Math.max(18, (others.size ? 40 : 48) - 5.5 * Math.ceil(comments / 2)), 9);
+  const crowned = (reveal.majorityIds ?? []).filter((id) => players[id] && counts[id]).slice(0, 4);
   return (
-    <div className="flex flex-1 flex-col gap-[1vh] overflow-auto">
+    <div className="flex min-h-0 flex-1 gap-6">
+    {crowned.length > 0 && <MostVoted room={room} ids={crowned} />}
+    <div className="flex min-w-0 flex-1 flex-col gap-[1vh] overflow-auto p-1">
       {targets.map((tid, i) => {
         const p = players[tid];
         const c = counts[tid] ?? 0;
@@ -647,14 +661,14 @@ function VoteReveal({ room }: { room: RoomState }) {
         return (
           <div key={tid} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-[0.6vh] ${top ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
             <Avatar player={p} size={vh(row, 0.75)} />
-            <div className="w-[22%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row, 0.42) }}>{p.name} {top && '👑'}</div>
+            <div className="w-[27%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row, 0.42) }}>{p.name} {top && '👑'}</div>
             <div className="relative flex-1 overflow-hidden rounded-xl bg-white/5" style={{ height: vh(row, 0.6) }}>
               <div
                 className="animate-grow absolute inset-y-0 left-0 rounded-xl"
                 style={{ width: `${(c / max) * 100}%`, background: p.color, animationDelay: `${i * 120}ms` }}
               />
               {!isAnonymous(room) && (
-                <div className="absolute inset-0 flex items-center gap-1 px-2">
+                <div className={`absolute inset-0 flex items-center px-2 ${c > 6 ? '-space-x-[1vw]' : 'gap-1'}`}>
                   {votersFor(tid).map((vid) => players[vid] && <Avatar key={vid} player={players[vid]} size={vh(row, 0.45)} />)}
                 </div>
               )}
@@ -676,6 +690,12 @@ function VoteReveal({ room }: { room: RoomState }) {
           </div>
         );
       })}
+      {[...others].sort((a, b) => b[0] - a[0]).map(([points, ids]) => (
+        <div key={points} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-sapin/75 px-4 py-2 text-xl font-bold ring-1 ring-white/10">
+          <span className="text-2xl font-black text-or">🗳️ {formatPts(points)}</span>
+          {ids.map((id) => <span key={id} style={{ color: nameColor(players[id].color) }}>{players[id].name}</span>)}
+        </div>
+      ))}
       {isDouble && (
         <div className="text-center text-xl">
           🔮 Pronostic exact (+{150 * reveal.multiplier}) :{' '}
@@ -693,6 +713,7 @@ function VoteReveal({ room }: { room: RoomState }) {
         </div>
       )}
       {reveal.multiplier > 1 && <div className="text-center text-2xl font-bold text-canneberge">Finale : points ×{reveal.multiplier} !</div>}
+    </div>
     </div>
   );
 }
@@ -713,10 +734,12 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 /* ------------------------------------------------------------------ */
 
 export function HostLeaderboard({ room }: { room: RoomState }) {
+  const teams = teamRanking(room.players ?? {});
   return (
     <div className="flex h-full flex-col gap-[2vh] p-8">
       <h1 className="text-center font-display text-[7.5vh] leading-none text-or">🏆 Classement</h1>
-      <div className="flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} /></div>
+      <div className="flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={teams.length ? 50 : 63} /></div>
+      <TeamStrip teams={teams} players={room.players ?? {}} />
       <NextCountdown room={room} label="Question suivante" />
     </div>
   );
@@ -729,54 +752,56 @@ export function summaryText(room: RoomState): string {
   const players = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const date = new Date().toLocaleDateString('fr-FR');
   const trophies = finalTrophies(room);
+  const teams = teamRanking(room.players ?? {});
   return [
     `🎄 La Grande Soirée de Noël — ${date}`,
     `Mode : ${room.meta.activeMode ?? '-'} · ${room.meta.totalQuestions} questions`,
     '',
     ...players.map(([, p], i) => `${i + 1}. ${p.name} — ${p.score} pts`),
+    ...(teams.length ? ['', 'Équipes (moyenne par joueur) :'] : []),
+    ...teams.map((t, i) => `${i + 1}. ${t.name} — ${t.average} pts`),
     ...(trophies.length ? ['', 'Trophées :'] : []),
     ...trophies.map((t) => `${t.emoji} ${t.title} : ${t.winners.map((id) => room.players?.[id]?.name).join(' & ')} (${t.detail})`),
   ].join('\n');
 }
 
-export function HostFinal({ room, actions }: { room: RoomState; actions: HostActions }) {
+export function HostFinal({ room, actions, step }: { room: RoomState; actions: HostActions; step: FinalStep }) {
+  return step === 'done' ? <FinalResults room={room} actions={actions} /> : <FinalSuspense room={room} step={step} />;
+}
+
+function FinalResults({ room, actions }: { room: RoomState; actions: HostActions }) {
   const trophies = finalTrophies(room);
   const top = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const podium = [top[1], top[0], top[2]];
-  const heights = ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
-  const medals = ['🥈', '🥇', '🥉'];
-  const papers = ['#1b7a56', '#b8283a', '#23698f'];
+  const teams = teamRanking(room.players ?? {});
+  // Équipes ou nombreux trophées : podium plus bas, équipes à sa droite, pour que tout tienne sans défiler.
+  const compact = teams.length > 0 || trophies.length > 4;
+  const heights = compact ? ['h-24', 'h-32', 'h-20'] : ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
   const exportSummary = async () => {
     // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
     try {
       await navigator.clipboard.writeText(summaryText(room));
     } catch { /* presse-papier indisponible */ }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([summaryHtml(room)], { type: 'text/html' }));
-    a.download = `souvenirs-soiree-noel-${new Date().toISOString().slice(0, 10)}.html`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadBlob(new Blob([summaryHtml(room)], { type: 'text/html' }), `souvenirs-soiree-noel-${new Date().toISOString().slice(0, 10)}.html`);
   };
   return (
-    <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
+    <div className={`flex h-full flex-col px-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4 ${compact ? 'gap-3 py-5' : 'gap-6 py-8'}`}>
       <Confetti />
-      <h1 className="text-center font-display text-8xl leading-none text-or [@media(max-height:820px)]:text-5xl">🎉 Bravo à tous !</h1>
+      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-8xl'} [@media(max-height:820px)]:text-5xl`}>🎉 Bravo à tous !</h1>
+      <div className="flex items-center justify-center gap-10">
       <div className="flex items-end justify-center gap-8">
         {podium.map((entry, i) =>
           entry ? (
-            <div key={entry[0]} className="flex w-72 flex-col items-center gap-2 animate-pop [@media(max-height:820px)]:gap-0.5" style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
-              <Avatar player={entry[1]} size={i === 1 ? 120 : 88} />
+            <div key={entry[0]} className={`flex flex-col items-center animate-pop [@media(max-height:820px)]:gap-0.5 ${compact ? 'w-60 gap-0.5' : 'w-72 gap-2'}`} style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
+              <Avatar player={entry[1]} size={(i === 1 ? 120 : 88) * (compact ? 0.8 : 1)} />
               <div className="text-3xl font-bold" style={{ color: nameColor(entry[1].color) }}>{entry[1].name}</div>
               <div className="text-2xl tabular-nums">{entry[1].score} pts</div>
-              {/* Marche du podium : un cadeau (couvercle, ruban, nœud) */}
-              <div className={`relative mt-5 w-full rounded-b-xl shadow-2xl ${heights[i]}`} style={{ background: `linear-gradient(90deg, transparent 42%, #ffcf5c 42% 58%, transparent 58%), linear-gradient(#ffffff22, #00000033), ${papers[i]}` }}>
-                <div className="absolute -inset-x-3 top-0 h-7 rounded-lg shadow-lg [@media(max-height:820px)]:h-4" style={{ background: `linear-gradient(90deg, transparent 42.5%, #ffe08a 42.5% 57.5%, transparent 57.5%), linear-gradient(#ffffff55, #ffffff18), ${papers[i]}` }} />
-                <Bow className="absolute -top-8 left-1/2 w-24 -translate-x-1/2 [@media(max-height:820px)]:-top-5 [@media(max-height:820px)]:w-16" />
-                <div className="grid h-full place-items-center pt-6 text-7xl drop-shadow-lg [@media(max-height:820px)]:pt-3 [@media(max-height:820px)]:text-4xl">{medals[i]}</div>
-              </div>
+              <GiftStep i={i} small={compact} className={`mt-5 ${heights[i]}`}>{medalOf(entry[1], top)}</GiftStep>
             </div>
-          ) : <div key={i} className="w-72" />,
+          ) : <div key={i} className={compact ? 'w-60' : 'w-72'} />,
         )}
+      </div>
+      {teams.length > 0 && <div className="min-w-0 max-w-2xl flex-1"><TeamStrip teams={teams} players={room.players ?? {}} cols={teams.length > 3 ? 2 : 1} /></div>}
       </div>
       {trophies.length > 0 ? (
         <div className="grid flex-1 auto-rows-min grid-cols-4 gap-3 overflow-auto">
@@ -805,7 +830,8 @@ export function HostFinal({ room, actions }: { room: RoomState; actions: HostAct
         </div>
       )}
       <div className="flex justify-center gap-4">
-        <button className="btn-ghost px-6 py-3 text-xl" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📸 Exporter le résumé</button>
+        <button className="btn-ghost px-6 py-3 text-xl" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📄 Exporter le résumé</button>
+        <button className="btn-ghost px-6 py-3 text-xl" onClick={async () => downloadBlob(await souvenirPhoto(room), souvenirName())} title="Télécharge une image avec le podium et toutes les têtes">📸 Photo souvenir</button>
         <button className="btn-or px-6 py-3 text-xl" onClick={() => actions.backToMenu(true)}>Menu — garder les scores cumulés</button>
         <button className="btn-rouge px-6 py-3 text-xl" onClick={() => actions.backToMenu(false)}>Menu — remettre à 0</button>
       </div>

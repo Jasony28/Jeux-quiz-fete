@@ -6,12 +6,17 @@ import {
 import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/betisier';
 import { GUESS_PREFIX, shrinkImage } from '../lib/photoStore';
 import { backend } from '../lib/backend';
-import { serverNow, useServerNow } from '../lib/hooks';
+import { serverNow, useFinalStep, useServerNow } from '../lib/hooks';
 import { canSkip, eligibleActiveIds, roomPath, skipStatus, sortedPlayers } from '../lib/room';
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Garland, ShakingGift } from '../components/Decor';
 import { Avatar, Confetti, PauseOverlay, formatPts, nameColor } from '../components/ui';
 import { canHide, parseSelfieId } from '../utils/selfies';
+import { Faces } from '../components/Teams';
+import { winnerShown } from '../utils/finale';
+import { teamOf, teamRanking } from '../utils/teams';
+import { SouvenirCard } from './SouvenirCard';
+import { TeamPicker } from './TeamPicker';
 import { rankMoves } from '../utils/rankMoves';
 import { betAmount, wheelEvent } from '../utils/modifiers';
 
@@ -507,6 +512,33 @@ function PhoneRanking({ ranking, playerId, moves }: { ranking: [string, Player][
   );
 }
 
+/** Classement des équipes (moyenne par joueur), sous le classement individuel. */
+function PhoneTeams({ room, playerId }: { room: RoomState; playerId: string }) {
+  const players = room.players ?? {};
+  const teams = teamRanking(players);
+  if (!teams.length) return null;
+  return (
+    <div className="w-full pt-2 text-left">
+      <h2 className="mb-2 font-display text-3xl text-or">Les équipes</h2>
+      <ol className="flex flex-col gap-1.5">
+        {teams.map((t, i) => {
+          const mine = t.name === teamOf(players[playerId]);
+          return (
+            <li key={t.name} className={`flex items-center gap-3 rounded-2xl px-3 py-2 ${mine ? 'bg-or text-sapin' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
+              <span className="w-8 shrink-0 text-center text-xl font-black">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="truncate text-lg font-bold">{t.name}</span>
+                <Faces ids={t.members} players={players} size={26} />
+              </span>
+              <span className="shrink-0 text-right font-black tabular-nums">{t.average.toLocaleString('fr-FR')} pts<span className="block text-xs font-bold opacity-80">par joueur</span></span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 /** Bouton « Passer » : quand tous les joueurs ont appuyé, la TV passe à la suite. */
 function SkipButton({ code, room, playerId }: { code: string; room: RoomState; playerId: string }) {
   const skip = skipStatus(room);
@@ -605,6 +637,10 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   const ranking = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const myRank = ranking.findIndex(([id]) => id === playerId) + 1;
 
+  // Podium à suspense : le téléphone n'affiche rien avant la TV.
+  const finalStep = useFinalStep(room, 700);
+  const suspense = finalStep !== null && !winnerShown(finalStep);
+
   const submit = (s: Omit<Submission, 'submittedAt'>) => {
     navigator.vibrate?.(30);
     backend.set(`${roomPath(code)}/currentSubmissions/${playerId}`, JSON.parse(JSON.stringify({ ...s, submittedAt: serverNow() })));
@@ -621,12 +657,12 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'LOBBY' || phase === 'MODE_MENU') {
     body = (
       <Center>
-        <Avatar player={me} size={120} />
+        <Avatar player={me} size={96} />
         <div className="font-display text-5xl" style={{ color: nameColor(me.color) }}>{me.name}</div>
-        <div className="text-xl">Tu es inscrit ! 🎉</div>
         <div className="opacity-70">{phase === 'LOBBY' ? 'Regarde la TV, la partie va bientôt commencer…' : 'L’hôte choisit le prochain jeu…'}</div>
         {!me.photo && <button className="btn-or mt-4 px-6 py-3 text-lg" onClick={onEdit}>🤳 Ajouter mon selfie</button>}
-        <button className="btn-ghost mt-2 px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>
+        <button className="btn-ghost px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>
+        <TeamPicker code={code} room={room} playerId={playerId} />
       </Center>
     );
   } else if (phase === 'PHOTO_DROP') {
@@ -798,6 +834,14 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         </Center>
       );
     }
+  } else if (suspense) {
+    body = (
+      <Center>
+        <div className="animate-drum text-8xl">🥁</div>
+        <div className="font-display text-5xl text-or">Suspense…</div>
+        <div className="text-xl">Le podium se dévoile sur la TV !</div>
+      </Center>
+    );
   } else if (phase === 'LEADERBOARD' || phase === 'FINAL_AWARDS') {
     const hidden = phase === 'LEADERBOARD' && room.settings.hideLeaderboardBeforeFinal;
     body = (
@@ -806,6 +850,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         {phase === 'FINAL_AWARDS' && myRank <= 3 && <Confetti count={60} />}
         {!hidden && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
         {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} moves={phase === 'LEADERBOARD' ? rankMoves(room).moves : null} />}
+        {!hidden && (phase === 'LEADERBOARD' || finalStep !== 'first') && <PhoneTeams room={room} playerId={playerId} />}
+        {finalStep === 'done' && <SouvenirCard room={room} />}
       </Center>
     );
   } else {
@@ -818,7 +864,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <Avatar player={me} size={36} />
         <div className="flex-1 truncate font-bold" style={{ color: nameColor(me.color) }}>{me.name}</div>
         <div className="font-mono text-sm opacity-60">{code}</div>
-        <div className="font-bold tabular-nums text-or">{room.settings.hideLeaderboardBeforeFinal && phase !== 'FINAL_AWARDS' ? '•••' : `${me.score} pts`}</div>
+        <div className="font-bold tabular-nums text-or">{suspense || (room.settings.hideLeaderboardBeforeFinal && phase !== 'FINAL_AWARDS') ? '•••' : `${me.score} pts`}</div>
       </header>
       <Garland className="h-5" />
       <main className="flex-1">{body}</main>

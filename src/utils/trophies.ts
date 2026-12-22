@@ -71,7 +71,7 @@ export function computeTrophies(history: HistoryEntry[], players: Record<string,
     const mouton = best(blackSheep, 'max');
     push({ id: 'mouton', emoji: '🐑', title: 'Le Mouton Noir', desc: 'Seul contre tous' }, mouton, plural(mouton.value, 'fois'), mouton.value > 0);
     const sn = best(sniper, 'max');
-    push({ id: 'sniper', emoji: '🔫', title: 'Le Sniper Familial', desc: 'A le plus voté contre sa moitié' }, sn, plural(sn.value, 'vote'), sn.value > 0);
+    push({ id: 'sniper', emoji: '🔫', title: 'Le Sniper Familial', desc: 'A le plus voté contre son équipe' }, sn, plural(sn.value, 'vote'), sn.value > 0);
 
     // Duos : votes identiques.
     const duos: Record<string, string[]> = {};
@@ -101,7 +101,7 @@ export function computeTrophies(history: HistoryEntry[], players: Record<string,
       const fus = best(ratios, 'max');
       const pct = (v: number) => `${Math.round(v * 100)} % de votes identiques`;
       if (duoKeys.length === 1 ? fus.value >= 0.5 : true)
-        trophies.push({ id: 'fusionnel', emoji: '💞', title: 'Le Couple Fusionnel', desc: 'Les mêmes votes, toujours',
+        trophies.push({ id: 'fusionnel', emoji: '💞', title: 'Le Duo Fusionnel', desc: 'Les mêmes votes, toujours',
           winners: fus.ids.flatMap((d) => pairOf[d]), detail: `${fus.ids.join(', ')} · ${pct(fus.value)}` });
       const etr = best(ratios, 'min');
       if (duoKeys.length === 1 ? etr.value < 0.5 : etr.value < fus.value)

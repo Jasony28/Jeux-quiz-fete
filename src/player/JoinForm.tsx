@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  AVATARS, DUO_PRESETS, GENERATIONS, MAX_PLAYERS, NAME_MAX_LENGTH, PLAYER_COLORS,
+  AVATARS, GENERATIONS, MAX_PLAYERS, NAME_MAX_LENGTH, PLAYER_COLORS,
 } from '../config/gameConfig';
 import { backend } from '../lib/backend';
 import {
@@ -8,7 +8,8 @@ import {
 } from '../lib/room';
 import { Garland } from '../components/Decor';
 import { Avatar } from '../components/ui';
-import { selfieDataUrl } from '../lib/photoStore';
+import { loadSelfieSource } from '../lib/photoStore';
+import { SelfieCropper } from './SelfieCropper';
 import type { AvatarId, GenerationId, Player, RoomState } from '../types';
 
 /** Bouton photo : `capture` ouvre directement l'appareil photo avant du téléphone. */
@@ -41,8 +42,9 @@ export function JoinForm({ code, room, existingId, onDone }: {
   const [photoError, setPhotoError] = useState(false);
   const [color, setColor] = useState(existing?.color ?? firstFreeColor(room));
   const [generation, setGeneration] = useState<GenerationId | null>(existing?.generation ?? null);
-  const [duoId, setDuoId] = useState(existing?.duoId ?? 'Solo');
-  const [customDuo, setCustomDuo] = useState('');
+  /** Photo d'origine, gardée pour pouvoir la recadrer à nouveau. */
+  const [source, setSource] = useState<HTMLCanvasElement | null>(null);
+  const [cropping, setCropping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -55,7 +57,8 @@ export function JoinForm({ code, room, existingId, onDone }: {
   const pickPhoto = async (file?: File) => {
     if (!file) return;
     try {
-      setPhoto(await selfieDataUrl(file));
+      setSource(await loadSelfieSource(file));
+      setCropping(true);
       setPhotoError(false);
     } catch {
       setPhotoError(true);
@@ -80,7 +83,6 @@ export function JoinForm({ code, room, existingId, onDone }: {
         photo,
         color,
         generation: generation!,
-        duoId: (duoId === '__custom' ? customDuo.trim() : duoId) || 'Solo',
       };
       if (existingId) {
         await backend.update(`${roomPath(code)}/players/${existingId}`, profile);
@@ -90,6 +92,7 @@ export function JoinForm({ code, room, existingId, onDone }: {
       const inGame = !['LOBBY', 'MODE_MENU'].includes(room.meta.phase);
       const player: Player = {
         ...profile,
+        duoId: 'Solo',
         score: inGame && room.settings.lateJoinScoreMode === 'average' ? averageScore(room) : 0,
         active: true,
         isBot: false,
@@ -110,6 +113,13 @@ export function JoinForm({ code, room, existingId, onDone }: {
 
   return (
     <>
+    {cropping && source && (
+      <SelfieCropper
+        source={source}
+        onCancel={() => { setCropping(false); setSource(null); }}
+        onDone={(p) => { setPhoto(p); setCropping(false); }}
+      />
+    )}
     <Garland />
     <div className="mx-auto flex max-w-md flex-col gap-4 p-4 pb-32">
       <h1 className="text-center font-display text-4xl text-or">
@@ -134,7 +144,10 @@ export function JoinForm({ code, room, existingId, onDone }: {
         {photo && (
           <div className="flex flex-col items-center gap-2 pt-4 pb-3">
             <Avatar player={{ avatar, color, photo }} size={128} />
-            <button className="btn-ghost min-h-[44px] px-4" onClick={() => setPhoto(null)}>Retirer la photo</button>
+            <div className="flex gap-2">
+              {source && <button className="btn-ghost min-h-[44px] px-4" onClick={() => setCropping(true)}>Recadrer</button>}
+              <button className="btn-ghost min-h-[44px] px-4" onClick={() => { setPhoto(null); setSource(null); }}>Retirer la photo</button>
+            </div>
           </div>
         )}
         <div className="mb-3 grid grid-cols-2 gap-2">
@@ -187,30 +200,6 @@ export function JoinForm({ code, room, existingId, onDone }: {
             </button>
           ))}
         </div>
-      </section>
-
-      <section className="card p-4">
-        <div className="mb-2 font-semibold">4. Duo / Couple <span className="opacity-60">(optionnel)</span></div>
-        <div className="flex flex-wrap gap-2">
-          {[...DUO_PRESETS, '__custom'].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDuoId(d)}
-              className={`min-h-[44px] rounded-xl px-3 ${duoId === d ? 'bg-or text-sapin' : 'bg-white/10'}`}
-            >
-              {d === '__custom' ? 'Autre…' : d}
-            </button>
-          ))}
-        </div>
-        {duoId === '__custom' && (
-          <input
-            className="mt-2 w-full rounded-xl bg-creme px-3 py-2 text-sapin"
-            maxLength={20}
-            value={customDuo}
-            onChange={(e) => setCustomDuo(e.target.value)}
-            placeholder="Nom du duo"
-          />
-        )}
       </section>
 
       {error && <div className="rounded-xl bg-canneberge/30 p-3 text-center font-bold">{error}</div>}

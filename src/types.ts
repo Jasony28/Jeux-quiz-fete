@@ -109,6 +109,8 @@ export interface Meta {
   remainingMsOnPause: number | null;
   audioPlaying: boolean;
   createdAt: number;
+  /** Début du podium à suspense (0 = résultat affiché directement). */
+  finalAt?: number | null;
   /** Libellé de la bannière INTRO_ROUND. */
   introTitle?: string | null;
   introSubtitle?: string | null;
@@ -187,7 +189,10 @@ export interface Player {
   photo?: string | null;
   color: string;
   generation: GenerationId;
+  /** Nom de l'équipe (« Solo » = sans équipe). */
   duoId: string;
+  /** Heure d'arrivée dans l'équipe. */
+  teamAt?: number | null;
   score: number;
   active: boolean;
   isBot: boolean;

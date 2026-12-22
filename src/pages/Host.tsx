@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RoomState } from '../types';
 import { backend } from '../lib/backend';
-import { serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
+import { useFinalStep, serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
 import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
 import { MODES } from '../config/gameConfig';
 import { Garland, Scene } from '../components/Decor';
@@ -167,8 +167,9 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   const now = useServerNow(200);
   const sound = useSound();
   const backup = useHostBackup(code, room);
-  useHostSounds(room, now);
-  useNarrator(room, code);
+  const finalStep = useFinalStep(room);
+  useHostSounds(room, now, finalStep);
+  useNarrator(room, code, finalStep);
   const voice = useNarratorState();
   const [narratorPanel, setNarratorPanel] = useState(false);
 
@@ -242,7 +243,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
         {phase === 'LOCKED_SUSPENSE' && <HostSuspense />}
         {phase === 'REVEAL' && <HostReveal room={room} actions={actions} />}
         {phase === 'LEADERBOARD' && <HostLeaderboard room={room} />}
-        {phase === 'FINAL_AWARDS' && <HostFinal room={room} actions={actions} />}
+        {phase === 'FINAL_AWARDS' && <HostFinal room={room} actions={actions} step={finalStep ?? 'done'} />}
       </main>
 
       {/* Barre de contrôle Hôte */}
@@ -263,9 +264,11 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
           )}
           {inGame && (
             <>
-              <button className="btn-ghost px-3 py-1.5" onClick={actions.togglePause}>
-                {room.meta.paused ? '▶ Reprendre' : '⏸ Pause'} <span className="kbd">P</span>
-              </button>
+              {!(phase === 'FINAL_AWARDS' && finalStep !== 'done') && (
+                <button className="btn-ghost px-3 py-1.5" onClick={actions.togglePause}>
+                  {room.meta.paused ? '▶ Reprendre' : '⏸ Pause'} <span className="kbd">P</span>
+                </button>
+              )}
               {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE') && (
                 <button className="btn-ghost px-3 py-1.5" onClick={actions.revealNow}>Révéler <span className="kbd">R</span></button>
               )}
@@ -274,7 +277,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
                   🎡 Roue <span className="kbd">W</span>
                 </button>
               )}
-              {['PHOTO_DROP', 'INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) && (
+              {(['PHOTO_DROP', 'INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) || (phase === 'FINAL_AWARDS' && finalStep !== 'done')) && (
                 <button className="btn-or px-3 py-1.5" onClick={actions.next}>Suivant <span className="kbd bg-sapin/20">Espace</span></button>
               )}
               <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>

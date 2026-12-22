@@ -94,8 +94,6 @@ export const PLAYER_COLORS = [
 
 export const REACTION_EMOJIS = ["😂", "😱", "🧢", "💀", "🔥", "❤️"] as const;
 
-export const DUO_PRESETS = ["Solo", "Couple A", "Couple B", "Couple C", "Couple D", "Couple E", "Couple F"] as const;
-
 export const MODES = [
   { id: "famille", emoji: "🎄", label: "Noël en famille", desc: "Qui est le plus susceptible de… ? Votez pour vos proches !" },
   { id: "generations", emoji: "📼", label: "Quiz Générations", desc: "Chaque génération a ses questions. Bonus contre-génération !" },

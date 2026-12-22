@@ -20,6 +20,7 @@ import type {
 import { buildOptions, buildPlaylist } from '../utils/playlist';
 import { computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
+import { finalProgress } from '../utils/finale';
 import { MIN_SELFIES, buildSelfiePlaylist, hideableIds, parseSelfieId } from '../utils/selfies';
 import { hashSeed, shuffle } from '../utils/shuffle';
 import { normalize } from '../utils/fuzzyMatch';
@@ -133,6 +134,8 @@ async function botPhoto(name: string, n: number): Promise<Blob> {
   g.fillText(`n° ${n + 1}`, 400, 370);
   return new Promise((resolve) => c.toBlob((b) => resolve(b!), 'image/jpeg', 0.8));
 }
+
+const finalRunning = (r: RoomState) => (finalProgress(r, serverNow())?.step ?? 'done') !== 'done';
 
 /** Scores du moment (point de départ du prochain classement animé). */
 const currentScores = (r: RoomState) => Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
@@ -545,7 +548,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const r = roomRef.current;
       if (!r) return;
       if (index >= r.meta.totalQuestions) {
-        update({ 'meta/phase': 'FINAL_AWARDS', 'meta/phaseEndsAt': null, 'meta/prep': null });
+        update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null, 'meta/prep': null });
         return;
       }
       const prep: PrepState = { ...(r.meta.prep?.index === index ? r.meta.prep : freshPrep(index)), ...done };
@@ -735,7 +738,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             return once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
           case 'REVEAL': {
             const last = questionIndex + 1 >= totalQuestions;
-            if (last) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/phaseEndsAt': null });
+            if (last) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null });
             if (!r.settings.hideLeaderboardBeforeFinal && (questionIndex + 1) % LEADERBOARD_EVERY === 0)
               return update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': autoAdvanceAt(r) });
             return advanceTo(questionIndex + 1);
@@ -743,6 +746,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           case 'LEADERBOARD':
             update({ rankBase: currentScores(r) });
             return advanceTo(questionIndex + 1);
+          case 'FINAL_AWARDS':
+            // Espace pendant le podium à suspense : résultat complet tout de suite.
+            if (finalRunning(r)) update({ 'meta/finalAt': 0 });
+            return undefined;
           default:
             return undefined;
         }
@@ -761,6 +768,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       togglePause() {
         const r = get();
         const now = serverNow();
+        if (!r.meta.paused && finalRunning(r)) return;
         if (r.meta.paused) {
           update({
             'meta/paused': false,

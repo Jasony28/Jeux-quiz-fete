@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoomState } from '../types';
+import { type FinalStep, finalProgress } from '../utils/finale';
 import { backend } from './backend';
 import { hydrateRoom, roomPath } from './room';
 
@@ -27,6 +28,22 @@ export function useServerNow(intervalMs = 200): number {
     return () => clearInterval(id);
   }, [intervalMs]);
   return now;
+}
+
+/** Étape du podium à suspense (null hors de l'écran final). `delay` : léger retard, pour laisser la TV annoncer d'abord. */
+export function useFinalStep(room: RoomState | null | undefined, delay = 0): FinalStep | null {
+  const [tick, setTick] = useState(0);
+  const progress = room ? finalProgress(room, serverNow() - delay) : null;
+  const step = progress?.step ?? null;
+  const nextIn = progress?.nextIn ?? null;
+  useEffect(() => {
+    if (nextIn === null) return;
+    const id = setTimeout(() => setTick((t) => t + 1), nextIn + 20);
+    return () => clearTimeout(id);
+    // Un seul minuteur par étape : `nextIn` change à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, room?.meta.finalAt, tick]);
+  return step;
 }
 
 /** Garde l'écran allumé (Wake Lock API, protégé par try/catch). */

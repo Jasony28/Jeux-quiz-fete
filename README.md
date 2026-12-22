@@ -4,7 +4,7 @@ Party game familial multijoueur, façon jeux télévisés :
 **1 PC hôte branché sur la TV** (`/host`) + **2 à 12 smartphones** comme manettes (`/play?room=CODE`).
 Aucune application à installer et aucun compte à créer.
 
-> **Phase 1 (socle jouable)** : Lobby 2–12 joueurs (QR code, avatars uniques ou selfie, générations, duos, bots `+1` / `+4`),
+> **Phase 1 (socle jouable)** : Lobby 2–12 joueurs (QR code, avatars uniques ou selfie, générations, équipes, bots `+1` / `+4`),
 > menu des 4 modes, moteur Quiz **Cash / Carré / Duo + bonus vitesse**, validation approximative (fuzzy) et
 > arbitrage par l'hôte, alternance des épreuves du Quiz Musique, pause repas, arrivée tardive et reconnexion automatique.
 >
@@ -141,8 +141,17 @@ La question rapporte ses points habituels, plus la mise si la réponse est juste
 (ou sans réponse) : bonne réponse = mise doublée. La mise est calculée sur le score avant la question ; un score
 nul ou négatif ne met rien en jeu.
 
-**📸 Exporter le résumé** (écran final) : télécharge une page HTML autonome et imprimable (bouton *Imprimer / PDF*)
-avec le podium, le classement et les trophées de chacun, les statistiques des duos (points cumulés, votes identiques)
+**👥 Équipes** : dans le lobby (et au menu), chaque téléphone voit les joueurs connectés et peut créer, rejoindre ou
+quitter une équipe de 2 à 5 joueurs. Le score d'équipe est la moyenne de ses joueurs actifs ; le classement des équipes
+s'affiche à partir de 2 équipes d'au moins 2 joueurs. Stockage : `players/{id}/duoId` (nom) et `teamAt`.
+
+**🥁 Podium à suspense** : 3e, 2e, roulement de tambour, 1er, puis meilleure équipe. Tout est déduit de `meta/finalAt`,
+les téléphones attendent la TV. *Espace* affiche directement le résultat.
+
+**📸 Photo souvenir** (écran final, TV et téléphones) : image JPEG avec le podium, toutes les têtes et la date.
+
+**📄 Exporter le résumé** (écran final) : télécharge une page HTML autonome et imprimable (bouton *Imprimer / PDF*)
+avec le podium, le classement et les trophées de chacun, les équipes (moyenne par joueur, votes identiques)
 et les 3 meilleures justifications (celles qui visaient la personne la plus désignée). Le texte court est aussi copié
 dans le presse-papier.
 
@@ -259,8 +268,8 @@ génération (3 / 4 / 5 / partie complète), bonus rapidité des votes désactiv
   - Jokers utilisables sur *Vote*, *Double Vote* et *Dossier* (pas sur la *Réponse libre*).
 - **Réactions** : 6 emojis sur chaque téléphone (1 envoi / 0,5 s), qui s'envolent sur la TV et disparaissent après 5 s.
 - **Trophées de fin** (calculés depuis l'historique de la partie) : Le Télépathe, L'Ennemi Public n°1,
-  L'Ange de la Maison, Le Mouton Noir, Le Sniper Familial, Le Couple Fusionnel / Les Deux Étrangers
-  (duos de 2 joueurs), La Plume du Réveillon, Le Rapide / L'Escargot.
+  L'Ange de la Maison, Le Mouton Noir, Le Sniper Familial, Le Duo Fusionnel / Les Deux Étrangers
+  (équipes de 2 joueurs), La Plume du Réveillon, Le Rapide / L'Escargot.
 
 ## 🤡 Le Grand Bêtisier : déroulé
 

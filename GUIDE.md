@@ -112,6 +112,11 @@ Avant la soirée, sur l'ordinateur qui affiche la TV : menu → **🤡 Le Grand 
 (photos de famille, de soirées, d'animaux…). Elles restent sur cet ordinateur et ne sont jamais mises en ligne.
 Survolez une miniature puis ✕ pour en retirer une.
 
+## Les équipes
+
+Dans le lobby, chacun touche **Créer une équipe** ou **Rejoindre** sur son téléphone (2 à 5 joueurs, facultatif).
+Le score d'équipe est la moyenne par joueur. Il faut au moins 2 équipes pour avoir un classement.
+
 ## Qui se cache là ?
 
 Menu → **🕵️ Qui se cache là ?** → Lancer. Il faut au moins 3 joueurs avec un selfie : à l'inscription, ou plus tard

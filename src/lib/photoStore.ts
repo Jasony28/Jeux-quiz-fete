@@ -1,3 +1,4 @@
+import { type CropView, cropSide } from '../utils/crop';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { PHOTO_PREFIX } from '../utils/betisier';
 
@@ -35,17 +36,29 @@ export async function shrinkImage(file: Blob, maxSide = 1600, quality = 0.85): P
   );
 }
 
-/** Selfie d'un joueur : carré centré, léger (≈ 20 Ko) car envoyé à tous les écrans. */
-export async function selfieDataUrl(file: Blob, side = 320): Promise<string> {
+/** Photo prête à recadrer (orientation corrigée, 1200 px au plus pour rester fluide). */
+export async function loadSelfieSource(file: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const crop = Math.min(bitmap.width, bitmap.height);
+  const k = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * k));
+  canvas.height = Math.max(1, Math.round(bitmap.height * k));
+  const g = canvas.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas;
+}
+
+/** Selfie d'un joueur : carré recadré, léger (≈ 20 Ko) car envoyé à tous les écrans. */
+export function selfieDataUrl(source: HTMLCanvasElement, view: CropView, side = 320): string {
+  const crop = cropSide(source.width, source.height, view.zoom);
   const canvas = document.createElement('canvas');
   canvas.width = side;
   canvas.height = side;
-  canvas.getContext('2d')!.drawImage(
-    bitmap, (bitmap.width - crop) / 2, (bitmap.height - crop) / 2, crop, crop, 0, 0, side, side,
-  );
-  bitmap.close();
+  const g = canvas.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(source, view.x - crop / 2, view.y - crop / 2, crop, crop, 0, 0, side, side);
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
