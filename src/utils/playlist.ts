@@ -65,7 +65,8 @@ export function buildPlaylist(mode: GameMode, settings: Settings, storage?: Hist
     }
 
     case 'photos':
-      // Les photos sont envoyées par les téléphones pendant la partie (voir le moteur).
+    case 'selfies':
+      // Construites par le moteur : photos envoyées pendant la partie, ou selfies des joueurs.
       return [];
 
     case 'betisier':

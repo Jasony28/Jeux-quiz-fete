@@ -246,6 +246,10 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       if (q.kind === 'whose') {
         const owner = rev.ownerId ? names[rev.ownerId] : null;
         if (!owner) return;
+        if (q.mode === 'selfies') {
+          narrator.say('selfieOwner', { name: owner });
+          return;
+        }
         const guessers = ids.filter((id) => id !== rev.ownerId && !results[id].asleep);
         const found = guessers.filter((id) => results[id].correct);
         const key = guessers.length >= 2 && !found.length ? 'photoNobody' : guessers.length >= 2 && found.length === guessers.length ? 'photoEveryone' : 'photoOwner';

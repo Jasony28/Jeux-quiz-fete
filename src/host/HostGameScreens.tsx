@@ -11,6 +11,9 @@ import { computeTrophies } from '../utils/trophies';
 import { summaryHtml } from '../utils/exportSummary';
 import { freeVoters } from './useHostEngine';
 import { Bow, ShakingGift } from '../components/Decor';
+import { MysteryFace } from '../components/Mystery';
+import { parseSelfieId } from '../utils/selfies';
+import { AnimatedRanking } from './AnimatedRanking';
 import { Avatar, Confetti, TimerBar, formatPts, nameColor } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
@@ -46,6 +49,9 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
   const players = sortedPlayers(room);
   const subs = room.currentSubmissions ?? {};
   const eligible = room.currentQuestion?.eligible ?? {};
+  // « Qui se cache là ? » : pas de selfie sous la tête mystère, ce serait donner la réponse.
+  const hideFaces = room.currentQuestion?.mode === 'selfies';
+  const many = players.length > 6;
   return (
     <div className={`grid gap-2 ${players.length > 6 ? 'grid-cols-6' : 'grid-flow-col auto-cols-fr'}`}>
       {players.map(([id, p]) => {
@@ -54,16 +60,18 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
         return (
           <div
             key={id}
-            className={`flex items-center gap-2 rounded-2xl px-3 py-2 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'} ${p.active ? '' : 'opacity-40'}`}
+            className={`flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'} ${p.active ? '' : 'opacity-40'}`}
           >
-            <Avatar player={p} size={40} dim={!!waiting} />
+            <div className="relative">
+              <Avatar player={hideFaces ? { ...p, photo: null } : p} size={many ? 50 : 60} dim={!!waiting} />
+              {done && <span className="absolute -right-2 -bottom-1 text-2xl leading-none">✅</span>}
+            </div>
             <div className="min-w-0">
-              <div className="truncate font-bold" style={{ color: nameColor(p.color) }}>{p.name}</div>
-              <div className="text-sm tabular-nums opacity-80">
+              <div className={`truncate leading-tight font-extrabold ${many ? 'text-[1.4rem]' : 'text-3xl'}`} style={{ color: nameColor(p.color) }}>{p.name}</div>
+              <div className={`font-bold tabular-nums ${many ? 'text-lg leading-tight' : 'text-xl'}`}>
                 {room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}
               </div>
             </div>
-            {done && <div className="ml-auto text-xl">✅</div>}
           </div>
         );
       })}
@@ -94,12 +102,13 @@ export function QuestionHeader({ room }: { room: RoomState }) {
   const q = room.currentQuestion!;
   const mt = MUSIC_TYPES.find((t) => t.id === q.musicType);
   return (
-    <div className="flex flex-wrap items-center gap-3 text-xl">
+    <div className="flex flex-wrap items-center gap-3 text-2xl">
       <span className="rounded-full bg-white/10 px-4 py-1">
         Question {room.meta.questionIndex + 1} / {room.meta.totalQuestions}
       </span>
       {q.isFinale && <span className="rounded-full bg-canneberge px-4 py-1 font-bold">🔥 FINALE ×2</span>}
-      {q.kind !== 'quiz' && q.mode !== 'betisier' && (
+      {q.mode === 'selfies' && <span className="rounded-full bg-or/20 px-4 py-1 text-or">🕵️ Qui se cache là ?</span>}
+      {q.kind !== 'quiz' && q.mode !== 'betisier' && q.mode !== 'selfies' && (
         <span className="rounded-full bg-or/20 px-4 py-1 text-or">{FAMILLE_KINDS[q.kind].emoji} {FAMILLE_KINDS[q.kind].label}</span>
       )}
       {q.category && <span className="rounded-full bg-or/20 px-4 py-1 text-or">{q.category}</span>}
@@ -143,25 +152,26 @@ function FreeAnswersGrid({ room, reveal = false }: { room: RoomState; reveal?: b
         return (
           <div
             key={a.id}
-            className={`animate-pop flex flex-col gap-2 rounded-3xl px-5 py-4 text-left ${!reveal ? 'bg-creme text-sapin' : top ? 'bg-or/25 ring-4 ring-or' : 'bg-white/10'}`}
+            className={`animate-pop flex flex-col rounded-3xl px-5 text-left ${answers.length > 6 ? 'gap-1 py-2.5' : 'gap-2 py-4'} ${!reveal ? 'bg-creme text-sapin' : top ? 'bg-or/25 ring-4 ring-or' : 'bg-white/10'}`}
             style={{ animationDelay: `${i * 80}ms` }}
           >
-            <div className="text-2xl font-bold leading-snug">« {a.text} »</div>
+            <div className={`font-extrabold leading-snug ${answers.length > 6 ? 'text-2xl' : 'text-3xl'}`}>« {a.text} »</div>
             {reveal && author && (
-              <div className="flex items-center gap-2">
-                <Avatar player={author} size={34} />
-                <span className="font-bold" style={{ color: nameColor(author.color) }}>{author.name}</span>
-                <span className="ml-auto text-lg font-black">{res?.votesReceived ?? 0} 🗳️</span>
-                <span className="text-lg text-or">{res ? formatPts(res.points) : ''}</span>
+              <div className="flex items-center gap-3 text-2xl">
+                <Avatar player={author} size={answers.length > 6 ? 40 : 48} />
+                <span className="min-w-0 truncate font-extrabold" style={{ color: nameColor(author.color) }}>{author.name}</span>
+                {/* Votants empilés : les prénoms et les points gardent la place. */}
+                <span className="ml-auto flex shrink-0 pl-3">
+                  {!isAnonymous(room) && voters.map((v, j) => <span key={j} className={j ? '-ml-3' : ''}><Avatar player={v} size={answers.length > 6 ? 34 : 40} /></span>)}
+                </span>
+                <span className="shrink-0 font-black">{res?.votesReceived ?? 0} 🗳️</span>
+                <span className="shrink-0 font-black text-or">{res ? formatPts(res.points) : ''}</span>
               </div>
             )}
             {reveal && res?.unanimous && (
               <div className="animate-pop text-xl font-black text-or">🏆 CARTON PLEIN ! +{BETISIER_UNANIMITY_BONUS * (room.reveal?.multiplier ?? 1)}</div>
             )}
             {reveal && res?.jokerUsed && <JokerBadge result={res} />}
-            {reveal && !isAnonymous(room) && voters.length > 0 && (
-              <div className="flex gap-1">{voters.map((v, j) => <Avatar key={j} player={v} size={26} />)}</div>
-            )}
           </div>
         );
       })}
@@ -285,7 +295,12 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
       <QuestionHeader room={room} />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 text-center">
         {q.audioUrl && <Equalizer playing={!!room.meta.audioPlaying} />}
-        {q.kind === 'whose' && q.image ? (
+        {q.mode === 'selfies' ? (
+          <div className="flex flex-col items-center gap-5">
+            <MysteryFace key={q.id} room={room} playerId={parseSelfieId(q.id)?.playerId ?? ''} totalMs={(q.timerSeconds ?? room.settings.timerSeconds) * 1000} className="h-[38vh] w-[38vh]" />
+            <h1 className="font-display text-6xl leading-none text-or">{q.prompt}</h1>
+          </div>
+        ) : q.kind === 'whose' && q.image ? (
           <div className="flex w-full max-w-7xl flex-col items-center gap-3">
             <BetisierImage src={q.image} className="max-h-[40vh] max-w-full" />
             <h1 className="font-question text-4xl font-extrabold leading-tight">{q.prompt}</h1>
@@ -318,7 +333,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
           </>
         ) : (
           <div className="text-2xl opacity-80">
-            {betisier ? '✍️ Complétez sur vos téléphones : la réponse la plus drôle gagne ! (💡 bouton « Inspire-moi » si besoin)' : INSTRUCTIONS[q.kind]}
+            {q.mode === 'selfies' ? '⚡ Répondez sur vos téléphones : les plus rapides gagnent plus, mais un seul essai !' : betisier ? '✍️ Complétez sur vos téléphones : la réponse la plus drôle gagne ! (💡 bouton « Inspire-moi » si besoin)' : INSTRUCTIONS[q.kind]}
           </div>
         )}
       </div>
@@ -332,7 +347,8 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
         paused={room.meta.paused}
         remaining={room.meta.remainingMsOnPause}
       />
-      <PlayerStrip room={room} showSubmitted={!voteStep} />
+      {/* Beaucoup de réponses à lire : elles prennent la place du bandeau des joueurs. */}
+      {!(voteStep && (q.freeAnswers?.length ?? 0) > 6) && <PlayerStrip room={room} showSubmitted={!voteStep} />}
     </div>
   );
 }
@@ -525,12 +541,13 @@ function WhoseReveal({ room }: { room: RoomState }) {
     <div className="flex min-h-0 flex-1 gap-8">
       <div className="flex w-[42%] flex-col items-center justify-center gap-4">
         {q.image && <BetisierImage src={q.image} className="max-h-[50vh] max-w-full" />}
+        {q.mode === 'selfies' && owner && <div className="animate-pop"><Avatar player={owner} size="52vh" /></div>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
         <div className="animate-pop flex items-center gap-4 rounded-3xl bg-or px-6 py-4 text-sapin">
           {owner && <Avatar player={owner} size={72} />}
           <div>
-            <div className="text-2xl font-semibold">C'était la photo de…</div>
+            <div className="text-2xl font-semibold">{q.mode === 'selfies' ? 'C’était…' : "C'était la photo de…"}</div>
             <div className="text-6xl font-black">{owner?.name ?? '???'}</div>
           </div>
           {ownerRes && (
@@ -550,8 +567,8 @@ function WhoseReveal({ room }: { room: RoomState }) {
                 style={{ animationDelay: `${i * 70}ms` }}
               >
                 <Avatar player={players[id]} size={40} />
-                <span className="w-32 truncate font-bold" style={{ color: nameColor(players[id].color) }}>{players[id].name}</span>
-                <span className="min-w-0 flex-1 truncate text-lg">
+                <span className="w-40 truncate text-xl font-extrabold" style={{ color: nameColor(players[id].color) }}>{players[id].name}</span>
+                <span className="min-w-0 flex-1 truncate text-xl">
                   {r.asleep ? '😴 Endormi' : anonymous ? (r.correct ? '✅ Trouvé' : '❌ Raté') : <>→ {target?.name ?? '—'} {r.correct ? '✅' : '❌'}</>}
                 </span>
                 <span className={`text-2xl font-black tabular-nums ${r.points > 0 ? 'text-or' : 'opacity-50'}`}>{formatPts(r.points)}</span>
@@ -586,7 +603,7 @@ export function HostPhotoDrop({ room, now, per }: { room: RoomState; now: number
           return (
             <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
               <Avatar player={p} size={48} dim={!done} />
-              <span className="truncate text-xl font-bold" style={{ color: nameColor(p.color) }}>{p.name}</span>
+              <span className="truncate text-2xl font-extrabold" style={{ color: nameColor(p.color) }}>{p.name}</span>
               <span className="ml-auto text-2xl font-black tabular-nums">{done ? '✅' : `${n}/${per}`}</span>
             </div>
           );
@@ -649,7 +666,7 @@ function VoteReveal({ room }: { room: RoomState }) {
             {commentsFor(tid).length > 0 && (
               <div className="flex w-full flex-wrap gap-1.5 pl-[8%]">
                 {commentsFor(tid).map(([vid, r]) => (
-                  <span key={vid} className="rounded-2xl rounded-bl-none bg-creme px-3 py-1 text-lg font-semibold text-sapin">
+                  <span key={vid} className="rounded-2xl rounded-bl-none bg-creme px-3 py-1 text-xl font-semibold text-sapin">
                     {!isAnonymous(room) && players[vid] && <b style={{ color: players[vid].color }}>{players[vid].name} : </b>}
                     {r.comment}
                   </span>
@@ -695,44 +712,11 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 /* LEADERBOARD & FINAL_AWARDS                                          */
 /* ------------------------------------------------------------------ */
 
-const MEDALS = ['🥇', '🥈', '🥉'];
-
-/** `space` : hauteur d'écran (en vh) que le classement peut occuper. */
-export function Ranking({ room, limit, space = 63 }: { room: RoomState; limit?: number; space?: number }) {
-  const players = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score).slice(0, limit);
-  const max = Math.max(1, ...players.map(([, p]) => p.score));
-  const lastPoints = room.reveal?.results ?? {};
-  // Lignes aussi grandes que possible : le classement doit se lire de loin.
-  const row = rowVh(players.length, space, 13);
-  return (
-    <div className="flex flex-col gap-[1vh]">
-      {players.map(([id, p], i) => (
-        <div
-          key={id}
-          className={`flex shrink-0 items-center gap-[2vw] rounded-2xl px-[1.5vw] ${i === 0 ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}
-          style={{ height: vh(row, 1) }}
-        >
-          <div className="min-w-[2ch] text-center font-black text-or" style={{ fontSize: vh(row, 0.6) }}>{MEDALS[i] ?? i + 1}</div>
-          <Avatar player={p} size={vh(row, 0.78)} />
-          <div className="w-[28%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row, 0.5) }}>{p.name}</div>
-          <div className="relative flex-1 overflow-hidden rounded-xl bg-white/5" style={{ height: vh(row, 0.35) }}>
-            <div className="animate-grow h-full rounded-xl" style={{ width: `${(p.score / max) * 100}%`, background: p.color, animationDelay: `${i * 100}ms` }} />
-          </div>
-          <div className="whitespace-nowrap text-right font-black tabular-nums" style={{ fontSize: vh(row, 0.62) }}>{p.score}</div>
-          <div className="min-w-[10%] whitespace-nowrap text-right font-bold text-or" style={{ fontSize: vh(row, 0.36) }}>
-            {lastPoints[id]?.points ? formatPts(lastPoints[id].points) : ''}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function HostLeaderboard({ room }: { room: RoomState }) {
   return (
     <div className="flex h-full flex-col gap-[2vh] p-8">
       <h1 className="text-center font-display text-[7.5vh] leading-none text-or">🏆 Classement</h1>
-      <div className="flex-1 overflow-auto"><Ranking room={room} /></div>
+      <div className="flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} /></div>
       <NextCountdown room={room} label="Question suivante" />
     </div>
   );

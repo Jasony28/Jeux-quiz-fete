@@ -307,6 +307,8 @@ export interface WhoseScoringInput {
   /** Propriétaire de la photo (null : inconnu, personne ne marque). */
   ownerId: string | null;
   multiplier: number;
+  /** « Qui se cache là ? » : bonus aux premiers qui trouvent. */
+  speedBonusMode?: SpeedBonusMode;
 }
 
 /**
@@ -339,6 +341,15 @@ export function computeWhoseResults(input: WhoseScoringInput): {
       r.base = GUESS_POINTS * multiplier;
     } else if (ownerId) fooled++;
     r.points = r.base;
+  }
+  if (input.speedBonusMode) {
+    const found = eligibleIds.filter((id) => results[id].correct).map((id) => ({ id, submittedAt: results[id].submittedAt ?? 0 }));
+    for (const [id, rank] of computeRanks(found)) {
+      const r = results[id];
+      r.rank = rank;
+      r.speedBonus = speedBonus(rank, Math.max(1, eligibleIds.length - 1), input.speedBonusMode) * multiplier;
+      r.points = r.base + r.speedBonus;
+    }
   }
   const owner = ownerId ? results[ownerId] : undefined;
   if (owner) {

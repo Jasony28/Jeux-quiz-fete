@@ -9,6 +9,7 @@ import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode } from '../types';
 import { Bow } from '../components/Decor';
 import { Avatar, nameColor } from '../components/ui';
+import { MIN_SELFIES, canHide, hideableIds } from '../utils/selfies';
 import { countUsed, resetHistory } from '../utils/questionHistory';
 import { soundManager, useSound } from '../utils/soundManager';
 import { narrateWelcome } from './narrator/useNarrator';
@@ -187,12 +188,12 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 
 /** Papier cadeau de chaque jeu (assez foncé pour un titre clair). */
 const MODE_PAPER: Record<GameMode, string> = {
-  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', betisier: '#a8551c', photos: '#b8283a',
+  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8',
 };
 
-const poolSize = (mode: GameMode) => (mode === 'photos' ? 0 : DATA[mode].length);
+const poolSize = (mode: GameMode) => (mode === 'photos' || mode === 'selfies' ? 0 : DATA[mode].length);
 
-const playedCount = (mode: GameMode) => (mode === 'photos' ? 0 : countUsed(mode, DATA[mode]));
+const playedCount = (mode: GameMode) => (mode === 'photos' || mode === 'selfies' ? 0 : countUsed(mode, DATA[mode]));
 
 function PhotoThumb({ id }: { id: string }) {
   const url = useImageUrl(id);
@@ -244,6 +245,24 @@ function PhotoManager({ enabled, onToggle }: { enabled: boolean; onToggle: (v: b
   );
 }
 
+/** « Qui se cache là ? » : qui a mis un selfie, et qui doit encore le faire. */
+function SelfieCheck({ room }: { room: RoomState }) {
+  const players = sortedPlayers(room).filter(([, p]) => p.active);
+  const missing = players.filter(([, p]) => !canHide(p));
+  const ready = players.length - missing.length;
+  return (
+    <div className="col-span-2 row-span-2 flex flex-col gap-2 rounded-xl bg-white/5 px-4 py-3">
+      <div className="text-lg font-bold">🤳 {ready} tête{ready > 1 ? 's' : ''} prête{ready > 1 ? 's' : ''} <span className="font-normal opacity-75">({MIN_SELFIES} minimum)</span></div>
+      <div className="flex flex-wrap gap-3 pt-1">{players.filter(([, p]) => canHide(p)).map(([id, p]) => <Avatar key={id} player={p} size={44} />)}</div>
+      {missing.length > 0 && (
+        <div className="text-sm text-or">
+          Sans selfie : {missing.map(([, p]) => p.name).join(', ')}. Ils peuvent jouer, ou en ajouter un maintenant sur leur téléphone.
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function HostMenu({ room, actions }: { room: RoomState; actions: HostActions }) {
   const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
   const [keepScores, setKeepScores] = useState(true);
@@ -261,7 +280,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         <h1 className="font-display text-6xl leading-none text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
       </div>
-      <div className="grid grid-cols-3 gap-3 xl:grid-cols-6 [@media(max-height:820px)]:gap-2">
+      <div className="grid grid-cols-4 gap-3 xl:grid-cols-7 [@media(max-height:820px)]:gap-2">
         {MODES.map((m) => (
           <button
             key={m.id}
@@ -270,15 +289,17 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             className={`card relative flex flex-col text-left transition ${mode === m.id ? 'z-10 scale-[1.04] ring-4 ring-or' : 'opacity-85 hover:opacity-100'}`}
           >
             {mode === m.id && <Bow className="absolute -top-4 left-1/2 z-10 w-16 -translate-x-1/2" />}
-            <div className="flex min-h-[6.5rem] items-center gap-3 rounded-t-3xl border-b-4 border-or px-4 py-3 [@media(max-height:820px)]:block [@media(max-height:820px)]:min-h-0 [@media(max-height:820px)]:py-2" style={{ background: MODE_PAPER[m.id] }}>
-              <div className="text-5xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
-              <div className="font-display text-2xl leading-tight text-balance [@media(max-height:820px)]:text-xl">
+            <div className="flex min-h-[6.5rem] items-center gap-2 rounded-t-3xl border-b-4 border-or px-3 py-3 [@media(max-height:820px)]:block [@media(max-height:820px)]:min-h-0 [@media(max-height:820px)]:py-2" style={{ background: MODE_PAPER[m.id] }}>
+              <div className="text-4xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
+              <div className="font-display text-[1.4rem] leading-tight text-balance [@media(max-height:820px)]:text-lg">
                 <span className="hidden [@media(max-height:820px)]:inline">{m.emoji} </span>{m.label}
               </div>
             </div>
             <div className="px-4 pt-3 text-sm [@media(max-height:820px)]:pt-2">{m.desc}</div>
             <div className="mt-auto px-4 pt-2 pb-3 text-xs opacity-75">
-              {m.id === 'photos'
+              {m.id === 'selfies'
+                ? `${hideableIds(room).length} tête${hideableIds(room).length > 1 ? 's' : ''} à deviner`
+                : m.id === 'photos'
                 ? 'Vos propres photos · de 1 à 5 par joueur'
                 : `${poolSize(m.id)} ${m.id === 'betisier' ? 'manches' : 'questions'} · ${poolSize(m.id) - playedCount(m.id)} jamais jouées`}
             </div>
@@ -287,13 +308,13 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
       </div>
 
       <div className="card grid min-h-0 flex-1 grid-cols-3 content-start gap-3 overflow-auto p-6 xl:grid-cols-4 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:p-4">
-        <Choice
+        {mode !== 'selfies' && <Choice
           label="Chrono par question"
           value={s.timerSeconds}
           options={TIMER_OPTIONS.map((t) => ({ value: t, label: `${t}s` }))}
           onChange={(v) => set({ timerSeconds: v })}
-        />
-        {mode === 'photos' ? (
+        />}
+        {mode === 'selfies' ? <SelfieCheck room={room} /> : mode === 'photos' ? (
           <Choice
             label="Photos par joueur"
             value={s.photoGuessCount ?? 3}
@@ -315,7 +336,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             onChange={(v) => set({ questionCount: v })}
           />
         )}
-        {isQuizMode(mode) && (
+        {(isQuizMode(mode) || mode === 'selfies') && (
           <Choice
             label="Bonus rapidité"
             value={s.speedBonusMode ?? 'doux'}
@@ -374,6 +395,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             <Toggle label="Bonus rapidité (majorité)" value={s.voteSpeedBonus} onChange={(v) => set({ voteSpeedBonus: v })} />
           </>
         )}
+        {mode === 'selfies' && <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />}
         {mode === 'photos' && (
           <>
             <Toggle label="Mode anonyme (on ne voit pas qui a voté qui)" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />

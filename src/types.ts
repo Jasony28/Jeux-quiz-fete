@@ -341,6 +341,8 @@ export interface RoomState {
   reactions?: Record<string, Reaction>;
   /** Finale Tout ou Rien : mises des joueurs. */
   bets?: Record<string, Bet>;
+  /** Scores au dernier classement affiché : sert à montrer qui monte et qui descend. */
+  rankBase?: Record<string, number> | null;
   /** Bouton « Passer » des téléphones : joueur → étape (voir skipKey) où il a appuyé. */
   skipVotes?: Record<string, string>;
   /**

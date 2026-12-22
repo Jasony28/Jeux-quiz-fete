@@ -185,8 +185,8 @@ export function HostBet({ room, now }: { room: RoomState; now: number }) {
             <div key={id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 transition ${done ? 'bg-or/25 ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
               <Avatar player={p} size={48} dim={!done} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xl font-bold" style={{ color: nameColor(p.color) }}>{p.name}</div>
-                <div className="text-sm tabular-nums opacity-80">{room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}</div>
+                <div className="truncate text-2xl font-extrabold" style={{ color: nameColor(p.color) }}>{p.name}</div>
+                <div className="text-xl font-bold tabular-nums">{room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}</div>
               </div>
               <div className="text-2xl">{done ? '🔒' : '🤔'}</div>
             </div>

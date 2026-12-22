@@ -63,6 +63,20 @@ export const NARRATOR_LINES = {
     'Voici À qui la photo ! Cent points pour chaque bonne réponse. Ouvrez grand les yeux.',
     'À qui la photo ! Vos téléphones n’ont plus de secrets pour personne.',
   ],
+  intro_selfies: [
+    'Qui se cache là ! Une tête se dévoile peu à peu. Reconnaissez-la avant tout le monde.',
+    'Place à Qui se cache là ! Vos selfies vont apparaître, floutés, zoomés, méconnaissables.',
+    'Qui se cache là commence ! Plus vous trouvez vite, plus vous gagnez de points.',
+    'Voici Qui se cache là ! Regardez-vous bien, ça va servir.',
+    'Qui se cache là ! Un nez, une oreille, et il faudra trouver à qui ils sont.',
+  ],
+  selfieOwner: [
+    'C’était {name} !',
+    'Mais oui, c’est {name} !',
+    'Et derrière cette tête se cachait… {name} !',
+    'Sous vos applaudissements : {name} !',
+    'Eh oui, c’était bien {name}. Quel portrait !',
+  ],
   photoDrop: [
     'Sortez vos téléphones ! Choisissez vos photos, et surtout, pas un mot.',
     'C’est le moment de fouiller dans vos galeries. Choisissez bien !',

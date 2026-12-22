@@ -35,8 +35,8 @@ export async function shrinkImage(file: Blob, maxSide = 1600, quality = 0.85): P
   );
 }
 
-/** Selfie d'un joueur : carré centré, très léger (≈ 10 Ko) car envoyé à tous les écrans. */
-export async function selfieDataUrl(file: Blob, side = 192): Promise<string> {
+/** Selfie d'un joueur : carré centré, léger (≈ 20 Ko) car envoyé à tous les écrans. */
+export async function selfieDataUrl(file: Blob, side = 320): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const crop = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement('canvas');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, PHOTO_DROP_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_DROP_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
@@ -20,6 +20,7 @@ import type {
 import { buildOptions, buildPlaylist } from '../utils/playlist';
 import { computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
+import { MIN_SELFIES, buildSelfiePlaylist, hideableIds, parseSelfieId } from '../utils/selfies';
 import { hashSeed, shuffle } from '../utils/shuffle';
 import { normalize } from '../utils/fuzzyMatch';
 import { narrator } from './narrator/narrator';
@@ -133,6 +134,9 @@ async function botPhoto(name: string, n: number): Promise<Blob> {
   return new Promise((resolve) => c.toBlob((b) => resolve(b!), 'image/jpeg', 0.8));
 }
 
+/** Scores du moment (point de départ du prochain classement animé). */
+const currentScores = (r: RoomState) => Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
+
 /** Photos par joueur (réglage, 1 à 5). */
 export const photosPerPlayer = (r: RoomState) => Math.max(1, Math.min(5, r.settings.photoGuessCount ?? PHOTO_GUESS_DEFAULT));
 
@@ -140,7 +144,7 @@ export const photosPerPlayer = (r: RoomState) => Math.max(1, Math.min(5, r.setti
 export function photoOwnerId(r: RoomState): string | null {
   const q = r.currentQuestion;
   if (!q || q.kind !== 'whose') return null;
-  const owner = guessPhotos.owner(q.id);
+  const owner = q.mode === 'selfies' ? parseSelfieId(q.id)?.playerId : guessPhotos.owner(q.id);
   return owner && r.players?.[owner] ? owner : null;
 }
 
@@ -190,11 +194,17 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       for (const [pid, p] of playersOf(r)) if (p.active) eligible[pid] = true;
       const pending = r.meta.pendingModifier;
       const modifier = pending && pending.questionIndex === index && pending.id !== 'normal' ? pending.id : null;
-      const timer = modifier === 'turbo' ? Math.min(TURBO_SECONDS, r.settings.timerSeconds) : r.settings.timerSeconds;
+      const baseTimer = mode === 'selfies' ? Math.min(SELFIE_SECONDS, r.settings.timerSeconds) : r.settings.timerSeconds;
+      const timer = modifier === 'turbo' ? Math.min(TURBO_SECONDS, baseTimer) : baseTimer;
 
       const partyFinale = r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
       let question: PublicQuestion;
-      if (mode === 'photos') {
+      if (mode === 'selfies') {
+        question = {
+          id, mode, kind: 'whose', eligible, isFinale: partyFinale,
+          prompt: SELFIE_PROMPTS[hashSeed(`${code}:${id}`) % SELFIE_PROMPTS.length],
+        };
+      } else if (mode === 'photos') {
         question = {
           id, mode, kind: 'whose', eligible, image: id, isFinale: partyFinale,
           prompt: GUESS_PROMPTS[hashSeed(`${code}:${id}`) % GUESS_PROMPTS.length],
@@ -333,7 +343,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const multiplier = q.isFinale ? 2 : 1;
     const jokersEnabled = r.settings.jokersEnabled;
     if (q.kind === 'whose') {
-      return { multiplier, ...computeWhoseResults({ submissions, eligibleIds, ownerId: photoOwnerId(r), multiplier }) };
+      return { multiplier, ...computeWhoseResults({ submissions, eligibleIds, ownerId: photoOwnerId(r), multiplier, speedBonusMode: q.mode === 'selfies' ? r.settings.speedBonusMode ?? 'doux' : undefined }) };
     }
     if (q.kind === 'free_text') {
       return {
@@ -562,7 +572,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   /** Début d'une partie : bannière du mode puis question 1. */
   const roundPatch = (r: RoomState, mode: GameMode, playlist: string[]): Record<string, unknown> => {
     const m = MODES.find((x) => x.id === mode)!;
-    const unit = mode === 'betisier' ? 'manche' : mode === 'photos' ? 'photo' : 'question';
+    const unit = mode === 'betisier' ? 'manche' : mode === 'photos' ? 'photo' : mode === 'selfies' ? 'tête' : 'question';
     return {
       'meta/phase': 'INTRO_ROUND',
       'meta/activeMode': mode,
@@ -587,6 +597,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       reveal: null,
       history: null,
       bets: null,
+      rankBase: currentScores(r),
     };
   };
 
@@ -671,7 +682,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       startMode(mode: GameMode, resetScores: boolean): string | null {
         const r = get();
         const scores: Record<string, unknown> = {};
-        if (resetScores) for (const [pid] of playersOf(r)) scores[`players/${pid}/score`] = 0;
+        if (resetScores) {
+          for (const [pid] of playersOf(r)) scores[`players/${pid}/score`] = 0;
+          scores.rankBase = Object.fromEntries(playersOf(r).map(([pid]) => [pid, 0]));
+        }
         if (mode === 'photos') {
           // Dépôt des photos d'abord ; la partie démarre quand tout le monde a envoyé les siennes.
           const patch = {
@@ -688,7 +702,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           void guessPhotos.clear().then(() => update(patch));
           return null;
         }
-        const playlist = mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
+        if (mode === 'selfies' && hideableIds(r).length < MIN_SELFIES)
+          return `Il faut au moins ${MIN_SELFIES} selfies. Sur les téléphones : « 🤳 Ajouter mon selfie ».`;
+        const playlist = mode === 'selfies' ? buildSelfiePlaylist(hideableIds(r)) : mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
         if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
         prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
         update({ ...roundPatch(r, mode, playlist), ...scores });
@@ -725,6 +741,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             return advanceTo(questionIndex + 1);
           }
           case 'LEADERBOARD':
+            update({ rankBase: currentScores(r) });
             return advanceTo(questionIndex + 1);
           default:
             return undefined;
@@ -932,7 +949,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           once(`bot-${stepKey}-${pid}`, () => {
             const sub = q.kind === 'quiz' ? botQuizAnswer(q)
               : q.kind === 'free_text' ? botFreeText()
-              : q.kind === 'whose' ? { targetId: pick(eligibleActiveIds(r).filter((id) => id !== pid)) ?? null, submittedAt: 0 }
+              : q.kind === 'whose' ? { targetId: pick((q.mode === 'selfies' ? hideableIds(r) : eligibleActiveIds(r)).filter((id) => id !== pid)) ?? null, submittedAt: 0 }
               : botVote(pid, r);
             backend.set(`${path}/currentSubmissions/${pid}`, clean({ ...sub, submittedAt: now }));
           });

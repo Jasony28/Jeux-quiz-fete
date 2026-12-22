@@ -11,6 +11,8 @@ import { canSkip, eligibleActiveIds, roomPath, skipStatus, sortedPlayers } from 
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Garland, ShakingGift } from '../components/Decor';
 import { Avatar, Confetti, PauseOverlay, formatPts, nameColor } from '../components/ui';
+import { canHide, parseSelfieId } from '../utils/selfies';
+import { rankMoves } from '../utils/rankMoves';
 import { betAmount, wheelEvent } from '../utils/modifiers';
 
 const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string; papier: string }[] = [
@@ -338,17 +340,18 @@ function WhoseAnswer({ room, playerId, code, submit }: {
 }) {
   const q = room.currentQuestion!;
   const [sent, setSent] = useState(false);
-  const mine = myPhotoIds(code, playerId).includes(q.id);
-  const others = sortedPlayers(room).filter(([id, p]) => id !== playerId && p.active && q.eligible[id]);
+  const selfies = q.mode === 'selfies';
+  const mine = selfies ? parseSelfieId(q.id)?.playerId === playerId : myPhotoIds(code, playerId).includes(q.id);
+  const others = sortedPlayers(room).filter(([id, p]) => id !== playerId && p.active && q.eligible[id] && (!selfies || canHide(p)));
   return (
     <div className="flex flex-col gap-2">
       {mine ? (
         <div className="rounded-2xl bg-or/25 p-3 text-center">
-          <div className="text-xl font-bold">🤫 C’est TA photo !</div>
+          <div className="text-xl font-bold">{selfies ? '🤫 C’est TOI !' : '🤫 C’est TA photo !'}</div>
           <div className="text-sm">Fais semblant de chercher : choisis quelqu’un pour brouiller les pistes (ça ne compte pas).</div>
         </div>
       ) : (
-        <div className="text-center text-sm opacity-80">À qui est cette photo ? (+{GUESS_POINTS} si tu trouves)</div>
+        <div className="text-center text-sm opacity-80">{selfies ? 'Qui est-ce ? Vite, mais un seul essai !' : `À qui est cette photo ? (+${GUESS_POINTS} si tu trouves)`}</div>
       )}
       <div className="grid grid-cols-2 gap-2">
         {others.map(([id, p]) => (
@@ -361,7 +364,7 @@ function WhoseAnswer({ room, playerId, code, submit }: {
               submit({ targetId: id });
             }}
           >
-            <Avatar player={p} size={36} />
+            <Avatar player={selfies ? { ...p, photo: null } : p} size={36} />
             <span className="truncate text-lg font-bold" style={{ color: nameColor(p.color) }}>{p.name}</span>
           </button>
         ))}
@@ -474,7 +477,7 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
     flashTimer.current = setTimeout(() => setFlash(null), 300);
   };
   return (
-    <div className="sticky bottom-0 flex justify-around bg-sapin/90 px-2 py-2 backdrop-blur">
+    <div className="flex justify-around bg-sapin/90 px-2 py-2 backdrop-blur">
       {REACTION_EMOJIS.map((e) => (
         <button key={e} className={`h-12 w-12 rounded-full text-3xl transition active:scale-125 ${flash === e ? 'scale-125' : ''}`} onClick={() => send(e)}>
           {e}
@@ -485,7 +488,7 @@ function ReactionBar({ code, playerId }: { code: string; playerId: string }) {
 }
 
 /** Classement complet : tout le monde, du 1er au dernier, sa propre ligne en doré. */
-function PhoneRanking({ ranking, playerId }: { ranking: [string, Player][]; playerId: string }) {
+function PhoneRanking({ ranking, playerId, moves }: { ranking: [string, Player][]; playerId: string; moves: Record<string, number> | null }) {
   return (
     <ol className="flex w-full flex-col gap-1.5 text-left">
       {ranking.map(([id, p], i) => {
@@ -495,6 +498,7 @@ function PhoneRanking({ ranking, playerId }: { ranking: [string, Player][]; play
             <span className={`w-8 shrink-0 text-center text-xl font-black ${mine ? '' : 'text-or'}`}>{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
             <Avatar player={p} size={34} />
             <span className="min-w-0 flex-1 truncate text-lg font-bold" style={mine ? undefined : { color: nameColor(p.color) }}>{p.name}</span>
+            {!!moves?.[id] && <span className={`shrink-0 text-sm font-black ${mine ? '' : moves[id] > 0 ? 'text-houx' : 'text-canneberge'}`}>{moves[id] > 0 ? `▲${moves[id]}` : `▼${-moves[id]}`}</span>}
             <span className="shrink-0 font-black tabular-nums">{p.score.toLocaleString('fr-FR')} pts</span>
           </li>
         );
@@ -512,7 +516,7 @@ function SkipButton({ code, room, playerId }: { code: string; room: RoomState; p
     backend.set(`${roomPath(code)}/skipVotes/${playerId}`, pressed ? null : skip.key);
   };
   return (
-    <div className="px-4 pb-2">
+    <div className="bg-linear-to-t from-sapin/90 from-60% to-transparent px-4 pt-6 pb-3">
       <button className={`${pressed ? 'btn-ghost' : 'btn-or'} w-full py-3 text-lg font-bold`} onClick={toggle}>
         {pressed ? `✅ En attente des autres (${skip.done}/${skip.total})` : `⏭️ Passer (${skip.done}/${skip.total})`}
       </button>
@@ -621,7 +625,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <div className="font-display text-5xl" style={{ color: nameColor(me.color) }}>{me.name}</div>
         <div className="text-xl">Tu es inscrit ! 🎉</div>
         <div className="opacity-70">{phase === 'LOBBY' ? 'Regarde la TV, la partie va bientôt commencer…' : 'L’hôte choisit le prochain jeu…'}</div>
-        {phase === 'LOBBY' && <button className="btn-ghost mt-4 px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>}
+        {!me.photo && <button className="btn-or mt-4 px-6 py-3 text-lg" onClick={onEdit}>🤳 Ajouter mon selfie</button>}
+        <button className="btn-ghost mt-2 px-5 py-3" onClick={onEdit}>✏️ Modifier mon profil</button>
       </Center>
     );
   } else if (phase === 'PHOTO_DROP') {
@@ -682,11 +687,11 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between text-sm opacity-80">
-            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{betisier ? ` · ${q.category ?? '🤡 Bêtisier'}` : q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
+            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{betisier ? ` · ${q.category ?? '🤡 Bêtisier'}` : q.mode === 'selfies' ? ' · 🕵️ Qui se cache là ?' : q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
             <MiniTimer room={room} />
           </div>
           {q.audioUrl && <div className="text-center text-lg font-semibold text-or">🎧 Écoute l'extrait sur la TV !</div>}
-          {q.kind === 'whose' && <div className="text-center text-lg font-semibold text-or">📺 Regarde la photo sur la TV !</div>}
+          {q.kind === 'whose' && <div className="text-center text-lg font-semibold text-or">📺 {q.mode === 'selfies' ? 'Regarde la tête mystère sur la TV !' : 'Regarde la photo sur la TV !'}</div>}
           {betisier && q.image && (isPhotoId(q.image)
             ? <div className="text-center text-lg font-semibold text-or">📺 Regarde la photo sur la TV !</div>
             : <img src={`${import.meta.env.BASE_URL}${q.image}`} alt="" className="mx-auto max-h-48 rounded-2xl" />)}
@@ -725,12 +730,12 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <Center>
           <div className="text-7xl">{isOwner ? '🤫' : myResult.correct ? '🎉' : '❌'}</div>
           <div className="text-2xl font-bold">
-            {isOwner ? 'C’était ta photo !' : myResult.correct ? 'Bien vu !' : 'Raté !'}
+            {isOwner ? (q.mode === 'selfies' ? 'C’était toi !' : 'C’était ta photo !') : myResult.correct ? 'Bien vu !' : 'Raté !'}
           </div>
           <div className="text-lg">
             {isOwner
               ? `${myResult.votesReceived} joueur${myResult.votesReceived > 1 ? 's' : ''} piégé${myResult.votesReceived > 1 ? 's' : ''} (+${GUESS_FOOLED_POINTS} chacun)`
-              : <>C’était la photo de <b>{ownerName}</b></>}
+              : <>{q.mode === 'selfies' ? 'C’était' : 'C’était la photo de'} <b>{ownerName}</b></>}
           </div>
           <div className="animate-pop text-5xl font-black text-or">{formatPts(myResult.points)}</div>
         </Center>
@@ -800,7 +805,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
         {phase === 'FINAL_AWARDS' && myRank <= 3 && <Confetti count={60} />}
         {!hidden && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
-        {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} />}
+        {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} moves={phase === 'LEADERBOARD' ? rankMoves(room).moves : null} />}
       </Center>
     );
   } else {
@@ -817,8 +822,11 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       </header>
       <Garland className="h-5" />
       <main className="flex-1">{body}</main>
-      {me.active && canSkip(room) && <SkipButton code={code} room={room} playerId={playerId} />}
-      {me.active && phase !== 'LOBBY' && phase !== 'MODE_MENU' && <ReactionBar code={code} playerId={playerId} />}
+      {/* Toujours visibles en bas, même quand la page défile (classement à 12 joueurs). */}
+      <div className="sticky bottom-0 z-20">
+        {me.active && canSkip(room) && <SkipButton code={code} room={room} playerId={playerId} />}
+        {me.active && phase !== 'LOBBY' && phase !== 'MODE_MENU' && <ReactionBar code={code} playerId={playerId} />}
+      </div>
       {room.meta.paused && <PauseOverlay />}
     </div>
   );

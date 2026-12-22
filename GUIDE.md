@@ -112,6 +112,11 @@ Avant la soirée, sur l'ordinateur qui affiche la TV : menu → **🤡 Le Grand 
 (photos de famille, de soirées, d'animaux…). Elles restent sur cet ordinateur et ne sont jamais mises en ligne.
 Survolez une miniature puis ✕ pour en retirer une.
 
+## Qui se cache là ?
+
+Menu → **🕵️ Qui se cache là ?** → Lancer. Il faut au moins 3 joueurs avec un selfie : à l'inscription, ou plus tard
+avec le bouton « 🤳 Ajouter mon selfie » du téléphone (tant que la partie n'est pas lancée).
+
 ## À qui la photo ?
 
 Menu → **📸 À qui la photo ?** → Lancer. Chacun choisit ses photos sur son téléphone (bouton « Choisir dans ma

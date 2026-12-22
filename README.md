@@ -281,6 +281,13 @@ Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
   (IndexedDB du navigateur) : rien n'est mis en ligne, les téléphones reçoivent seulement l'énoncé.
 - Fichier : `src/data/betisier.json` — `{ "id", "type": "phrase", "theme", "prompt" (avec « ______ »), "ideas": [2 pistes], "spicy"? }`.
 
+## 🕵️ Qui se cache là ? : déroulé
+
+Le selfie d'un joueur apparaît zoomé, en mosaïque ou flouté, et se dévoile en 30 s. Un seul essai par joueur.
+Il faut au moins 3 joueurs avec selfie (les bots comptent, avec leur avatar). Chaque tête passe une fois et
+environ la moitié repassent, pour qu'on ne puisse pas deviner par élimination. Les joueurs sans selfie peuvent
+répondre mais ne sont jamais cachés. Pendant la question, les selfies sont remplacés par les avatars ailleurs à l'écran.
+
 ## 📸 À qui la photo ? : déroulé
 
 1. **Dépôt** : au lancement, chaque joueur choisit 1 à 5 photos de sa galerie (réglage « Photos par joueur »,
@@ -325,6 +332,7 @@ Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
 | Coup de Poker dans la majorité / hors majorité | ×2 / −75 | ×2 / −150 |
 | Abstention | 0 (badge Endormi) | 0 |
 
+- **Qui se cache là ?** : +100 pour la bonne tête + bonus rapidité ; +50 à la personne cachée par joueur piégé (×2 en finale).
 - **À qui la photo ?** : +100 pour le bon propriétaire ; +50 au propriétaire par joueur piégé (×2 en finale).
 - **Grand Bêtisier** : **+100 par vote reçu** (+200 en finale) ; **🏆 Carton plein +200** (+400 en finale) quand
   tous les autres votants ont choisi la même réponse (2 votants minimum).

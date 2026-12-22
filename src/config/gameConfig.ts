@@ -103,6 +103,7 @@ export const MODES = [
   { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre et paroles en alternance, de tous les styles." },
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
   { id: "photos", emoji: "📸", label: "À qui la photo ?", desc: "Chacun envoie des photos de sa galerie… devinez à qui elles sont !" },
+  { id: "selfies", emoji: "🕵️", label: "Qui se cache là ?", desc: "Un selfie flouté ou zoomé se dévoile… reconnaissez la tête le plus vite possible !" },
 ] as const;
 
 /* ---- À qui la photo ? -------------------------------------------- */
@@ -121,6 +122,17 @@ export const GUESS_PROMPTS = [
   "Cette photo sort de la galerie de qui ?",
   "Qui a cette photo dans son téléphone ?",
   "À votre avis, c'est la photo de qui ?",
+] as const;
+
+/* ---- Qui se cache là ? -------------------------------------------- */
+
+/** Durée du dévoilement d'une tête (le chrono réglé s'applique s'il est plus court). */
+export const SELFIE_SECONDS = 30;
+export const SELFIE_PROMPTS = [
+  "Qui se cache là ?",
+  "Mais à qui est cette tête ?",
+  "Vous reconnaissez cette personne ?",
+  "C'est qui, ça ?",
 ] as const;
 
 /* ---- Le Grand Bêtisier ------------------------------------------- */
