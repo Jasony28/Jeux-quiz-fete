@@ -6,7 +6,7 @@ import { rankMoves } from '../utils/rankMoves';
 const HOLD_MS = 1300;
 const MOVE_MS = 1600;
 const MEDALS = ['🥇', '🥈', '🥉'];
-const vh = (n: number) => `${n.toFixed(2)}vh`;
+const vh = (n: number) => `calc(${n.toFixed(2)}*var(--vh))`;
 
 /** Avancement 0 → 1 : on montre d'abord l'ancien classement, puis tout le monde bouge. */
 function useProgress() {
@@ -54,15 +54,15 @@ export function AnimatedRanking({ room, space = 63 }: { room: RoomState; space?:
           >
             <div className="min-w-[2ch] text-center font-black text-or" style={{ fontSize: vh(row * 0.55 * k) }}>{MEDALS[rank] ?? rank + 1}</div>
             <Avatar player={p} size={vh(row * 0.78)} />
-            <div className="w-[24%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row * 0.5 * k) }}>{p.name}</div>
-            <div className="w-[13%] whitespace-nowrap font-black" style={{ fontSize: vh(row * 0.34 * k) }}>
+            <div className="w-[24%] portrait:w-auto! portrait:flex-1 truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row * 0.5 * k) }}>{p.name}</div>
+            <div className="w-[13%] portrait:hidden! whitespace-nowrap font-black" style={{ fontSize: vh(row * 0.34 * k) }}>
               {done && move !== 0 && (
                 <span className={`animate-pop inline-block rounded-full px-[.8vw] leading-tight ${move > 0 ? 'bg-[#1c6b4f] text-white' : 'bg-white/10 text-creme/80'}`}>
                   {move > 0 ? `▲ +${move}` : `▼ −${-move}`} place{Math.abs(move) > 1 ? 's' : ''}
                 </span>
               )}
             </div>
-            <div className="flex-1 overflow-hidden rounded-xl bg-white/5" style={{ height: vh(row * 0.35) }}>
+            <div className="flex-1 overflow-hidden rounded-xl bg-white/5 portrait:hidden!" style={{ height: vh(row * 0.35) }}>
               <div className="h-full rounded-xl" style={{ width: `${Math.max(0, (scoreAt(id) / max) * 100)}%`, background: p.color }} />
             </div>
             <div className="min-w-[4ch] whitespace-nowrap text-right font-black tabular-nums" style={{ fontSize: vh(row * 0.6 * k) }}>{scoreAt(id)}</div>

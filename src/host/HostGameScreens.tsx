@@ -59,7 +59,7 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
   const hideFaces = room.currentQuestion?.mode === 'selfies';
   const many = players.length > 6;
   return (
-    <div className={`grid gap-2 ${players.length > 6 ? 'grid-cols-6' : 'grid-flow-col auto-cols-fr'}`}>
+    <div className={`grid gap-2 ${players.length > 6 ? 'grid-cols-6' : 'grid-flow-col auto-cols-fr'} mini:gap-1 portrait:grid-flow-row! portrait:grid-cols-3!`}>
       {players.map(([id, p]) => {
         const waiting = showSubmitted && p.active && eligible[id] && !subs[id];
         const done = showSubmitted && !!subs[id];
@@ -265,7 +265,7 @@ function BetisierShow({ room, now }: { room: RoomState; now: number }) {
         <>
           <div className="text-2xl opacity-70">Réponse {idx + 1} / {answers.length}</div>
           <div className="flex w-full max-w-7xl items-center justify-center gap-8">
-            {q.image && <BetisierImage src={q.image} className="max-h-[42vh] w-[38%]" />}
+            {q.image && <BetisierImage src={q.image} className="max-h-[calc(42*var(--vh))] w-[38%]" />}
             <div key={current.id} className="carte-noel animate-pop px-10 py-8 font-question text-5xl font-extrabold leading-snug">
               <BlankPrompt prompt={q.prompt} answer={current.text} />
             </div>
@@ -286,7 +286,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
   const betisier = q.mode === 'betisier';
   if (showStep) {
     return (
-      <div className="flex h-full flex-col gap-6 p-8">
+      <div className="flex h-full flex-col gap-6 p-8 mini:gap-2 mini:p-2">
         <QuestionHeader room={room} />
         <BetisierShow room={room} now={now} />
         <div className="text-center text-xl opacity-70">Préparez votre vote… <span className="kbd">R</span> pour passer au vote</div>
@@ -297,29 +297,29 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
   const subs = voteStep ? room.currentVotes ?? {} : room.currentSubmissions ?? {};
   const submitted = ids.filter((id) => subs[id]).length;
   return (
-    <div className="flex h-full flex-col gap-6 p-8">
+    <div className="flex h-full flex-col gap-6 p-8 mini:gap-2 mini:p-2">
       <QuestionHeader room={room} />
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 text-center mini:gap-3">
         {q.audioUrl && <Equalizer playing={!!room.meta.audioPlaying} />}
         {q.mode === 'selfies' ? (
           <div className="flex flex-col items-center gap-5">
-            <MysteryFace key={q.id} room={room} playerId={parseSelfieId(q.id)?.playerId ?? ''} totalMs={(q.timerSeconds ?? room.settings.timerSeconds) * 1000} className="h-[38vh] w-[38vh]" />
+            <MysteryFace key={q.id} room={room} playerId={parseSelfieId(q.id)?.playerId ?? ''} totalMs={(q.timerSeconds ?? room.settings.timerSeconds) * 1000} className="h-[calc(38*var(--vh))] w-[calc(38*var(--vh))]" />
             <h1 className="font-display text-6xl leading-none text-or">{q.prompt}</h1>
           </div>
         ) : q.kind === 'whose' && q.image ? (
           <div className="flex w-full max-w-7xl flex-col items-center gap-3">
-            <BetisierImage src={q.image} className="max-h-[40vh] max-w-full" />
+            <BetisierImage src={q.image} className="max-h-[calc(40*var(--vh))] max-w-full" />
             <h1 className="font-question text-4xl font-extrabold leading-tight">{q.prompt}</h1>
           </div>
         ) : betisier ? (
           <div className={`flex w-full items-center justify-center gap-10 ${voteStep ? 'max-w-6xl' : 'max-w-7xl'}`}>
-            {q.image && <BetisierImage src={q.image} className={voteStep ? 'max-h-[24vh] w-[22%]' : 'max-h-[50vh] w-[45%]'} />}
-            <h1 className={`font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel px-12 py-9 ${q.image ? 'text-5xl' : 'text-6xl'}`} ${q.image ? 'flex-1 text-left' : ''}`}>
+            {q.image && <BetisierImage src={q.image} className={voteStep ? 'max-h-[calc(24*var(--vh))] w-[22%]' : 'max-h-[calc(50*var(--vh))] w-[45%]'} />}
+            <h1 className={`font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel mini:px-6! mini:py-3! mini:text-4xl! px-12 py-9 ${q.image ? 'text-5xl' : 'text-6xl'}`} ${q.image ? 'flex-1 text-left' : ''}`}>
               <BlankPrompt prompt={q.prompt} />
             </h1>
           </div>
         ) : (
-          <h1 className={`max-w-6xl font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel px-14 ${q.lyrics || q.audioUrl ? 'py-6 text-5xl' : 'py-10 text-6xl'}`}`}>{q.prompt}</h1>
+          <h1 className={`max-w-6xl font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel mini:px-6! mini:py-3! mini:text-4xl! px-14 ${q.lyrics || q.audioUrl ? 'py-6 text-5xl' : 'py-10 text-6xl'}`}`}>{q.prompt}</h1>
         )}
         {q.lyrics && <Lyrics text={q.lyrics} />}
         {q.hint && <div className="text-3xl text-or/90">💡 {q.hint}</div>}
@@ -361,9 +361,9 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
 
 export function HostSuspense() {
   return (
-    <div className="grid h-full place-items-center">
+    <div className="grid h-full place-items-center mini:overflow-hidden">
       <div className="text-center">
-        <ShakingGift className="mx-auto h-72 w-72" />
+        <ShakingGift className="mx-auto h-72 w-72 mini:h-52 mini:w-52" />
         <div className="relative mt-8 font-display text-8xl text-or drop-shadow-lg">Verdict en cours…</div>
       </div>
     </div>
@@ -376,7 +376,7 @@ export function HostSuspense() {
 
 /** Hauteur d'une ligne (en vh) pour que `n` lignes (espacées de 1vh) remplissent `space` vh, sans dépasser `max`. */
 const rowVh = (n: number, space: number, max: number) => Math.min(max, (space - Math.max(0, n - 1)) / Math.max(1, n));
-const vh = (row: number, k: number) => `${(row * k).toFixed(2)}vh`;
+const vh = (row: number, k: number) => `calc(${(row * k).toFixed(2)}*var(--vh))`;
 
 function QuizRevealRow({ id, p, r, actions, compact, row }: {
   id: string; p: Player; r: PlayerResult; actions: HostActions; compact: boolean; row: number;
@@ -386,7 +386,7 @@ function QuizRevealRow({ id, p, r, actions, compact, row }: {
   // Tailles en vh : tout grandit avec la TV et le nombre de joueurs, pour être lisible de loin.
   return (
     <div
-      className={`flex min-w-0 shrink-0 items-center rounded-2xl animate-pop ${compact ? 'gap-2 px-2' : 'gap-4 px-4'} ${r.correct ? 'bg-[#1c6b4f] ring-2 ring-houx' : 'bg-sapin/75 ring-1 ring-white/10'}`}
+      className={`flex min-w-0 shrink-0 items-center rounded-2xl animate-pop ${canArbitrate ? 'mini:min-h-[46px] [@media(pointer:coarse)]:min-h-[46px]' : ''} ${compact ? 'gap-2 px-2' : 'gap-4 px-4'} ${r.correct ? 'bg-[#1c6b4f] ring-2 ring-houx' : 'bg-sapin/75 ring-1 ring-white/10'}`}
       style={{ height: vh(row, 1) }}
     >
       <Avatar player={p} size={vh(row, 0.78)} />
@@ -438,14 +438,14 @@ function NextCountdown({ room, label }: { room: RoomState; label: string }) {
     <div className="mt-1 text-center text-2xl font-semibold opacity-90">⏭️ {skip.done}/{skip.total} veulent passer</div>
   );
   if (!phaseEndsAt && !(paused && remainingMsOnPause)) {
-    return <div><div className="text-center text-lg opacity-70"><span className="kbd">Espace</span> pour continuer</div>{skipLine}</div>;
+    return <div><div className="text-center text-lg opacity-70 mini:hidden"><span className="kbd">Espace</span> pour continuer</div>{skipLine}</div>;
   }
   const left = paused ? remainingMsOnPause ?? 0 : Math.max(0, (phaseEndsAt ?? now) - now);
   return (
     <div>
       <div className="text-center text-2xl">
         <span className="font-semibold text-or">{text} dans {Math.ceil(left / 1000)} s</span>
-        <span className="opacity-60">{paused ? ' · en pause' : ''} · <span className="kbd">Espace</span> pour passer · <span className="kbd">P</span> pour attendre</span>
+        <span className="opacity-60">{paused ? ' · en pause' : ''}<span className="mini:hidden"> · <span className="kbd">Espace</span> pour passer · <span className="kbd">P</span> pour attendre</span></span>
       </div>
       {skipLine}
     </div>
@@ -462,10 +462,10 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
     .sort((a, b) => b[1].points - a[1].points);
 
   return (
-    <div className="flex h-full flex-col gap-5 p-8 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4">
+    <div className="flex h-full flex-col gap-5 p-8 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4 mini:p-2!">
       <QuestionHeader room={room} />
       <div className={`flex items-center justify-center gap-6 ${q.kind === 'whose' ? 'hidden' : ''}`}>
-        {q.mode === 'betisier' && q.image && <BetisierImage src={q.image} className="max-h-[16vh] w-40" />}
+        {q.mode === 'betisier' && q.image && <BetisierImage src={q.image} className="max-h-[calc(16*var(--vh))] w-40" />}
         <h2 className="text-center font-question text-4xl font-extrabold leading-tight text-balance [@media(max-height:820px)]:text-3xl">
           {q.mode === 'betisier' ? <BlankPrompt prompt={q.prompt} /> : q.prompt}
         </h2>
@@ -481,7 +481,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
               </div>
             )}
           </div>
-          <div className={`min-h-0 flex-1 gap-[1vh] overflow-auto p-0.5 ${rows.length > 6 ? 'grid auto-rows-min grid-cols-2 gap-x-3' : 'flex flex-col'}`}>
+          <div className={`min-h-0 flex-1 gap-[calc(1*var(--vh))] overflow-auto p-0.5 portrait:[zoom:0.65] ${rows.length > 6 ? 'grid auto-rows-min grid-cols-2 gap-x-3 portrait:grid-cols-1!' : 'flex flex-col'}`}>
             {rows.map(([id, r]) => (
               <QuizRevealRow
                 key={id} id={id} p={players[id]} r={r} actions={actions} compact={rows.length > 6}
@@ -546,8 +546,8 @@ function WhoseReveal({ room }: { room: RoomState }) {
   return (
     <div className="flex min-h-0 flex-1 gap-8">
       <div className="flex w-[42%] flex-col items-center justify-center gap-4">
-        {q.image && <BetisierImage src={q.image} className="max-h-[50vh] max-w-full" />}
-        {q.mode === 'selfies' && owner && <div className="animate-pop"><Avatar player={owner} size="52vh" /></div>}
+        {q.image && <BetisierImage src={q.image} className="max-h-[calc(50*var(--vh))] max-w-full" />}
+        {q.mode === 'selfies' && owner && <div className="animate-pop"><Avatar player={owner} size="calc(52*var(--vh))" /></div>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
         <div className="animate-pop flex items-center gap-4 rounded-3xl bg-or px-6 py-4 text-sapin">
@@ -653,13 +653,13 @@ function VoteReveal({ room }: { room: RoomState }) {
   return (
     <div className="flex min-h-0 flex-1 gap-6">
     {crowned.length > 0 && <MostVoted room={room} ids={crowned} />}
-    <div className="flex min-w-0 flex-1 flex-col gap-[1vh] overflow-auto p-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-[calc(1*var(--vh))] overflow-auto p-1">
       {targets.map((tid, i) => {
         const p = players[tid];
         const c = counts[tid] ?? 0;
         const top = reveal.majorityIds?.includes(tid);
         return (
-          <div key={tid} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-[0.6vh] ${top ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
+          <div key={tid} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-[calc(0.6*var(--vh))] ${top ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
             <Avatar player={p} size={vh(row, 0.75)} />
             <div className="w-[27%] truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row, 0.42) }}>{p.name} {top && '👑'}</div>
             <div className="relative flex-1 overflow-hidden rounded-xl bg-white/5" style={{ height: vh(row, 0.6) }}>
@@ -736,9 +736,9 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 export function HostLeaderboard({ room }: { room: RoomState }) {
   const teams = teamRanking(room.players ?? {});
   return (
-    <div className="flex h-full flex-col gap-[2vh] p-8">
-      <h1 className="text-center font-display text-[7.5vh] leading-none text-or">🏆 Classement</h1>
-      <div className="flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={teams.length ? 50 : 63} /></div>
+    <div className="flex h-full flex-col gap-[calc(2*var(--vh))] p-8 mini:p-2">
+      <h1 className="text-center font-display text-[calc(7.5*var(--vh))] leading-none text-or">🏆 Classement</h1>
+      <div data-fit className="min-h-0 flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={teams.length ? 50 : 63} /></div>
       <TeamStrip teams={teams} players={room.players ?? {}} />
       <NextCountdown room={room} label="Question suivante" />
     </div>

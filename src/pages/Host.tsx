@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RoomState } from '../types';
 import { backend } from '../lib/backend';
 import { useFinalStep, serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
@@ -17,6 +17,7 @@ import {
 } from '../host/HostGameScreens';
 import { HostAudio } from '../host/HostAudio';
 import { ReactionsOverlay } from '../host/Reactions';
+import { useFitScreen, useTvRoot } from '../host/useTvScale';
 import { useHostSounds } from '../host/useHostSounds';
 import { soundManager, useSound } from '../utils/soundManager';
 import { narrator, useNarratorState } from '../host/narrator/narrator';
@@ -56,28 +57,11 @@ export function explainBackendError(e: unknown): { title: string; hint: string }
   return { title: 'Erreur de connexion', hint: msg };
 }
 
-/**
- * Écran TV : toute l'interface (en rem) suit la taille de l'écran. Référence 1600×900 = 16 px ;
- * 1920×1080 → ×1,2, 2560×1440 → ×1,6 ; un petit écran (voiture, portable) rétrécit pour tout afficher.
- */
-function useTvScale() {
-  useEffect(() => {
-    const root = document.documentElement;
-    const previous = root.style.fontSize;
-    root.style.fontSize = 'clamp(7px, min(1vw, 1.7778vh), 28px)';
-    root.classList.add('tv');
-    return () => {
-      root.style.fontSize = previous;
-      root.classList.remove('tv');
-    };
-  }, []);
-}
-
 export default function Host() {
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   useWakeLock();
-  useTvScale();
+  useTvRoot();
 
   // Reprend la salle précédente (rafraîchissement du PC) ou en crée une nouvelle.
   useEffect(() => {
@@ -172,6 +156,14 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   useNarrator(room, code, finalStep);
   const voice = useNarratorState();
   const [narratorPanel, setNarratorPanel] = useState(false);
+  // Petit écran : les réglages (son, narrateur, menu…) se rangent derrière un bouton ⚙️.
+  const [tools, setTools] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const q = room?.currentQuestion;
+  useFitScreen(mainRef, [
+    room?.meta.phase, room?.meta.step, q?.id, finalStep, room?.meta.questionStartedAt, !!room?.reveal,
+    Object.keys(room?.players ?? {}).length, !!backup.offer,
+  ].join('|'));
 
   // Déblocage automatique du son au premier clic / à la première touche.
   useEffect(() => soundManager.installAutoUnlock(), []);
@@ -192,10 +184,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       else if (k === 'm') soundManager.toggleMute();
       else if (k === 'n') narrator.toggle();
       else if (k === 'w') actions.spinWheel();
-      else if (k === 'f') {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else document.documentElement.requestFullscreen().catch(() => {});
-      }
+      else if (k === 'f') toggleFullscreen();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -231,8 +220,8 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       {/* Décor complet sur les écrans d'ambiance, en retrait dès qu'il y a beaucoup à lire. */}
       <Scene calm={!['LOBBY', 'INTRO_ROUND', 'LOCKED_SUSPENSE'].includes(phase)} moon={phase !== 'LOBBY'} />
       <Snow enabled={room.settings.snow} />
-      <Garland className="relative z-10 -mb-4 shrink-0" />
-      <main className="relative z-10 min-h-0 flex-1">
+      <Garland className="relative z-10 -mb-4 shrink-0 mini:hidden" />
+      <main ref={mainRef} className="relative z-10 min-h-0 flex-1 mini:overflow-y-auto">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
         {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
         {phase === 'PHOTO_DROP' && <HostPhotoDrop room={room} now={now} per={photosPerPlayer(room)} />}
@@ -247,11 +236,11 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       </main>
 
       {/* Barre de contrôle Hôte */}
-      <footer className="relative z-20 flex items-center gap-2 bg-sapin/90 px-4 py-2 text-sm">
-        <span className="font-mono text-lg font-bold tracking-widest text-or">{code}</span>
-        {mode && inGame && <span className="opacity-70">· {mode.emoji} {mode.label}</span>}
-        <span className="opacity-50">· {backendLabel()}</span>
-        <div className="ml-auto flex items-center gap-2">
+      <footer className="relative z-20 flex items-center gap-2 bg-sapin/90 px-4 py-2 text-sm mini:flex-wrap mini:gap-1 mini:bg-sapin mini:px-2 mini:py-0.5">
+        <span className="font-mono text-lg font-bold tracking-widest text-or mini:text-[16px]">{code}</span>
+        {mode && inGame && <span className="opacity-70 mini:hidden">· {mode.emoji} {mode.label}</span>}
+        <span className="opacity-50 mini:hidden">· {backendLabel()}</span>
+        <div className="ml-auto flex items-center gap-2 mini:flex-wrap mini:justify-end mini:gap-1">
           {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && room.currentQuestion?.audioUrl && (
             <HostAudio
               key={`${room.currentQuestion.id}-${room.meta.questionStartedAt}`}
@@ -280,13 +269,17 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
               {(['PHOTO_DROP', 'INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) || (phase === 'FINAL_AWARDS' && finalStep !== 'done')) && (
                 <button className="btn-or px-3 py-1.5" onClick={actions.next}>Suivant <span className="kbd bg-sapin/20">Espace</span></button>
               )}
-              <button className="btn-ghost px-3 py-1.5" onClick={() => actions.backToMenu(true)}>☰ Menu</button>
             </>
           )}
+          <button className="btn-ghost hidden px-3 py-1.5 mini:block" aria-label="Réglages" aria-expanded={tools} onClick={() => setTools((v) => !v)}>⚙️</button>
+          <div
+            className={`flex items-center gap-2 mini:absolute mini:right-2 mini:bottom-full mini:mb-2 mini:max-w-[96vw] mini:flex-wrap mini:justify-end mini:rounded-2xl mini:bg-sapin mini:p-2 mini:ring-2 mini:ring-or ${tools ? '' : 'mini:hidden'}`}
+          >
+          {inGame && <button className="btn-ghost px-3 py-1.5" onClick={() => { setTools(false); actions.backToMenu(true); }}>☰ Menu</button>}
           <button
             className="btn-ghost px-3 py-1.5"
             title="Réglages du narrateur (voix, vitesse, lecture des questions)"
-            onClick={() => setNarratorPanel((v) => !v)}
+            onClick={() => { setTools(false); setNarratorPanel((v) => !v); }}
           >
             {voice.settings.enabled ? '🎙️' : '🤐'} Narrateur <span className="kbd">N</span>
           </button>
@@ -311,8 +304,9 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
             aria-label="Volume général"
             title={`Volume ${Math.round(sound.volume * 100)} %`}
           />
-          <button className="btn-ghost px-3 py-1.5" onClick={() => document.documentElement.requestFullscreen().catch(() => {})}>⛶ <span className="kbd">F</span></button>
-          {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={onNewRoom}>Nouvelle salle</button>}
+          {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={() => { setTools(false); onNewRoom(); }}>Nouvelle salle</button>}
+          </div>
+          <button className="btn-ghost px-3 py-1.5" title="Plein écran" onClick={toggleFullscreen}>⛶ <span className="kbd">F</span></button>
         </div>
       </footer>
       {narratorPanel && <NarratorPanel onClose={() => setNarratorPanel(false)} />}
@@ -320,6 +314,11 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       {room.meta.paused && <PauseOverlay big onResume={actions.togglePause} />}
     </div>
   );
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => {});
 }
 
 const backendLabel = () => (backend.kind === 'firebase' ? 'Firebase' : 'Mode local (même navigateur)');

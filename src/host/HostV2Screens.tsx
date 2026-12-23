@@ -107,7 +107,7 @@ export function HostWheel({ room }: { room: RoomState }) {
 
   return (
     <div className="flex h-full items-center justify-center gap-12 p-8 [@media(max-height:820px)]:gap-8 [@media(max-height:820px)]:p-4">
-      <div className="relative aspect-square h-[min(78vh,40rem)]">
+      <div className="relative aspect-square h-[min(calc(78*var(--vh)),40rem)]">
         {/* Pointeur */}
         <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1 text-6xl drop-shadow-lg">🔻</div>
         <div
@@ -139,7 +139,7 @@ export function HostWheel({ room }: { room: RoomState }) {
             })}
           </svg>
         </div>
-        <div className="absolute left-1/2 top-1/2 grid h-[16%] w-[16%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[6px] border-creme bg-or text-[3.5vh]">🎅</div>
+        <div className="absolute left-1/2 top-1/2 grid h-[16%] w-[16%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[6px] border-creme bg-or text-[calc(3.5*var(--vh))]">🎅</div>
       </div>
       <div className="flex w-[34rem] max-w-[40vw] flex-col gap-4">
         <div className="font-display text-6xl leading-none text-balance text-or [@media(max-height:820px)]:text-4xl">🎡 Roue du Père Noël</div>
@@ -168,7 +168,7 @@ export function HostBet({ room, now }: { room: RoomState; now: number }) {
   const players = sortedPlayers(room).filter(([, p]) => p.active);
   const count = players.filter(([id]) => bets[id]).length;
   return (
-    <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
+    <div className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4 mini:gap-2! mini:p-2!">
       <div className="text-center">
         <div className="animate-pop font-display text-8xl leading-none text-or [@media(max-height:820px)]:text-5xl">💣 Finale Tout ou Rien</div>
         <div className="mt-4 text-3xl [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:text-2xl">
@@ -178,7 +178,7 @@ export function HostBet({ room, now }: { room: RoomState; now: number }) {
           ✅ Bonne réponse : vous <b className="text-or">gagnez votre mise</b> · ❌ Mauvaise : vous la <b className="text-canneberge">perdez</b>
         </div>
       </div>
-      <div className={`grid flex-1 auto-rows-min content-center gap-3 ${players.length > 6 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid flex-1 auto-rows-min content-center gap-3 ${players.length > 6 ? 'grid-cols-4' : 'grid-cols-3'} mini:gap-1.5 portrait:grid-cols-2!`}>
         {players.map(([id, p]) => {
           const done = !!bets[id];
           return (

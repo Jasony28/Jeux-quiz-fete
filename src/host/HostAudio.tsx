@@ -110,7 +110,7 @@ export function HostAudio({ question, paused, ducked, onPlayingChange, onError }
   if (!url) return null;
   if (failed) return <span className="text-sm opacity-70" title="Fichier introuvable ou illisible">🔇 Extrait indisponible — mode texte</span>;
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-white/5 py-0.5 pl-3 pr-0.5">
+    <div className="flex items-center gap-2 rounded-2xl bg-white/5 py-0.5 pl-3 pr-0.5 mini:pl-0.5">
       <audio
         ref={audio}
         src={url}
@@ -136,9 +136,9 @@ export function HostAudio({ question, paused, ducked, onPlayingChange, onError }
         onPlaying={() => report(true)}
         onError={fail}
       />
-      <span className="text-sm opacity-70">🎵 Extrait</span>
-      <button className="btn-ghost px-3 py-1.5" onClick={() => play(true)} title="Relancer l'extrait depuis le début">▶ Relancer</button>
-      <button className="btn-ghost px-3 py-1.5" onClick={pause} title="Mettre l'extrait en pause">⏸ Pause</button>
+      <span className="text-sm opacity-70 mini:hidden">🎵 Extrait</span>
+      <button className="btn-ghost px-3 py-1.5" onClick={() => play(true)} title="Relancer l'extrait depuis le début">▶ <span className="mini:hidden">Relancer</span><span className="hidden mini:inline">Extrait</span></button>
+      <button className="btn-ghost px-3 py-1.5" onClick={pause} title="Mettre l'extrait en pause">⏸ <span className="mini:hidden">Pause</span></button>
     </div>
   );
 }

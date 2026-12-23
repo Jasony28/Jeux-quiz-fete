@@ -18,19 +18,25 @@
 
 /* Le fond est porté par <html> : le décor (.scene, z-index négatif) se glisse entre lui et la page. */
 html { background: #0b2430 linear-gradient(#081a2b 0%, #0f3442 55%, #1b5257 100%) fixed; }
-/*
- * Écran TV sur un écran tactile ou petit (voiture, tablette) : l'interface rétrécit
- * (voir useTvScale), mais les boutons gardent une taille touchable au doigt (44 px).
- */
-@media (pointer: coarse), (max-height: 720px) {
-  html.tv button, html.tv label.btn-or {
-    min-height: 44px;
-    min-width: 44px;
-    font-size: max(1em, 13px);
-  }
-  html.tv input[type="checkbox"] { width: 28px; height: 28px; }
-  html.tv input[type="range"] { min-height: 32px; }
+/* 1 % de la hauteur utile de l'écran TV ; ajusté en direct par useTvScale. */
+:root { --vh: 1vh; }
+html { text-size-adjust: 100%; }
+
+/* Petit écran TV (voiture, tablette, téléphone), et tenu en hauteur : classes posées par useTvScale. */
+/* Écran très bas (voiture, téléphone à l’horizontale), sur toutes les pages. */
+@custom-variant short (@media (max-height: 520px) and (min-width: 480px));
+@custom-variant mini (&:where(html.mini *));
+@custom-variant portrait (&:where(html.mini.portrait *));
+
+/* L'interface rétrécit, mais les boutons gardent une taille touchable au doigt (44 px). */
+@media (pointer: coarse) {
+  html.tv button, html.tv label.btn-or { min-height: 44px; min-width: 44px; }
 }
+html.mini button, html.mini label.btn-or { min-height: 44px; min-width: 44px; font-size: max(1em, 14px); touch-action: manipulation; }
+html.mini input[type="checkbox"] { width: 28px; height: 28px; flex-shrink: 0; }
+html.mini input[type="range"] { min-height: 44px; width: 120px; }
+html.mini label { min-height: 44px; font-size: max(1em, 13px); }
+html.mini .kbd { display: none; }
 
 html, body, #root { min-height: 100%; height: 100%; }
 body {
