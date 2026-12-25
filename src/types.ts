@@ -1,4 +1,4 @@
-import type { AVATARS, GENERATIONS, MODES, MUSIC_TYPES, INTENSITIES } from './config/gameConfig';
+import type { AVATARS, GENERATIONS, MODES, ROUND_TYPES, INTENSITIES } from './config/gameConfig';
 
 export type Phase =
   | 'LOBBY'
@@ -19,7 +19,7 @@ export type Phase =
 export type GameMode = (typeof MODES)[number]['id'];
 export type GenerationId = (typeof GENERATIONS)[number]['id'];
 export type AvatarId = (typeof AVATARS)[number]['id'];
-export type MusicType = (typeof MUSIC_TYPES)[number]['id'];
+export type MusicType = (typeof ROUND_TYPES)[number]['id'];
 export type Intensity = (typeof INTENSITIES)[number]['id'];
 export type Difficulty = 'cash' | 'carre' | 'duo';
 export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier' | 'whose';
@@ -53,7 +53,7 @@ export interface QuizQuestion {
   hint?: string;
   /* Quiz Générations */
   generation?: GenerationId;
-  /* Quiz Musique */
+  /* Quiz Musique et Quiz Dessins animés : épreuve */
   musicType?: MusicType;
   /** Paroles avec trou « _____ » (type paroles). */
   lyrics?: string;

@@ -99,6 +99,7 @@ export const MODES = [
   { id: "generations", emoji: "📼", label: "Quiz Générations", desc: "Chaque génération a ses questions. Bonus contre-génération !" },
   { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
   { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre et paroles en alternance, de tous les styles." },
+  { id: "dessins", emoji: "🧸", label: "Dessins animés & Films", desc: "Génériques, personnages et répliques cultes, du Club Dorothée à Cars." },
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
   { id: "photos", emoji: "📸", label: "À qui la photo ?", desc: "Chacun envoie des photos de sa galerie… devinez à qui elles sont !" },
   { id: "selfies", emoji: "🕵️", label: "Qui se cache là ?", desc: "Un selfie flouté ou zoomé se dévoile… reconnaissez la tête le plus vite possible !" },
@@ -183,6 +184,16 @@ export const MUSIC_TYPES = [
   { id: "titre", label: "Trouve le titre", emoji: "💿" },
   { id: "paroles", label: "Complète les paroles", emoji: "📝" },
 ] as const;
+
+/** Épreuves du Quiz Dessins animés. */
+export const TOON_TYPES = [
+  { id: "generique", label: "Générique ou chanson", emoji: "🎶" },
+  { id: "personnage", label: "Quel personnage ?", emoji: "🧸" },
+  { id: "replique", label: "Réplique culte", emoji: "💬" },
+] as const;
+
+/** Toutes les épreuves qui s'alternent dans un quiz (musique + dessins animés). */
+export const ROUND_TYPES = [...MUSIC_TYPES, ...TOON_TYPES] as const;
 
 export const INTENSITIES = [
   { id: "doux", label: "Doux" },

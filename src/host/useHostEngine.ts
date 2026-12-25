@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_DROP_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
-  MUSIC_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
+  ROUND_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
 import { DATA, getBetisierQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
@@ -559,8 +559,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (!prep.intro) {
         const next = { ...prep, intro: false };
         const id = r.meta.playlist?.[index];
-        if (r.meta.activeMode === 'musique' && id && !finale) {
-          const mt = MUSIC_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
+        if ((r.meta.activeMode === 'musique' || r.meta.activeMode === 'dessins') && id && !finale) {
+          const mt = ROUND_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
           if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS, next);
         }
         const famFinale = isPartyMode(r.meta.activeMode) && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
@@ -876,7 +876,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
-    prefetchPreviews(DATA.musique.map((q) => q.itunesId ?? 0).filter(Boolean));
+    for (const list of [DATA.musique, DATA.dessins]) prefetchPreviews(list.map((q) => q.itunesId ?? 0).filter(Boolean));
   }, []);
 
   /* ---- Boucle d'horloge (auto-transitions + bots) ----------------- */

@@ -1,7 +1,7 @@
 import { GENERATIONS } from '../config/gameConfig';
 import { DATA } from '../data';
 import type { GameMode, MusicType, QuizQuestion, Settings } from '../types';
-import { MUSIC_TYPE_ORDER, alternateMusicTypes } from './musicOrder';
+import { MUSIC_TYPE_ORDER, TOON_TYPE_ORDER, alternateMusicTypes } from './musicOrder';
 import { type HistoryStorage, pickFresh } from './questionHistory';
 import { shuffle } from './shuffle';
 import { buildBetisierPlaylist } from './betisier';
@@ -30,15 +30,16 @@ export function buildPlaylist(mode: GameMode, settings: Settings, storage?: Hist
     case 'culture_g':
       return pickFresh(mode, DATA.culture_g, settings.questionCount, storage).map((q) => q.id);
 
-    case 'musique': {
-      // Chaque sous-paquet (artiste, titre, paroles) est tiré séparément, puis on alterne.
-      const types: MusicType[] = [...MUSIC_TYPE_ORDER];
-      const buckets = types.map((t) => DATA.musique.filter((q) => (q.musicType ?? 'artiste') === t));
+    case 'musique':
+    case 'dessins': {
+      // Chaque sous-paquet (une épreuve : artiste, titre… ou générique, personnage…) est tiré séparément, puis on alterne.
+      const types: MusicType[] = mode === 'musique' ? MUSIC_TYPE_ORDER : TOON_TYPE_ORDER;
+      const buckets = types.map((t) => DATA[mode].filter((q) => (q.musicType ?? types[0]) === t));
       const counts = settings.questionCount > 0
         ? spreadCount(settings.questionCount, buckets.map((b) => b.length))
         : buckets.map((b) => b.length);
       const picked = buckets.flatMap((b, i) => (counts[i] > 0 ? pickFresh(mode, b, counts[i], storage) : []));
-      return alternateMusicTypes(picked).map((q) => q.id);
+      return alternateMusicTypes(picked, types).map((q) => q.id);
     }
 
     case 'generations': {

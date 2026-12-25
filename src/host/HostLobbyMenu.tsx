@@ -198,7 +198,7 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 
 /** Papier cadeau de chaque jeu (assez foncé pour un titre clair). */
 const MODE_PAPER: Record<GameMode, string> = {
-  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8',
+  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', dessins: '#1f6f78', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8',
 };
 
 const poolSize = (mode: GameMode) => (mode === 'photos' || mode === 'selfies' ? 0 : DATA[mode].length);
@@ -295,7 +295,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         </button>
       </div>
       {error && <div className="hidden text-center font-bold text-canneberge mini:block">{error}</div>}
-      <div className="grid grid-cols-4 gap-3 xl:grid-cols-7 portrait:grid-cols-2! [@media(max-height:820px)]:gap-2">
+      <div className="grid grid-cols-4 gap-3 xl:grid-cols-8 portrait:grid-cols-2! [@media(max-height:820px)]:gap-2">
         {MODES.map((m) => (
           <button
             key={m.id}

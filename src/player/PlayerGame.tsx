@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, MUSIC_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
+  BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, ROUND_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
   BETISIER_UNANIMITY_BONUS, GUESS_FOOLED_POINTS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_POINTS, VOTE_POINTS,
 } from '../config/gameConfig';
 import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/betisier';
@@ -675,7 +675,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'INTRO_ROUND') {
     body = <Center><div className="font-display text-5xl leading-tight text-balance text-or">{room.meta.introTitle}</div><div className="text-lg opacity-80">{room.meta.introSubtitle}</div><div className="mt-4 opacity-70">Regarde la TV 📺</div></Center>;
   } else if (phase === 'QUESTION' && q) {
-    const mt = MUSIC_TYPES.find((t) => t.id === q.musicType);
+    const mt = ROUND_TYPES.find((t) => t.id === q.musicType);
     if (!q.eligible[playerId]) {
       body = <Center><div className="text-5xl">⏳</div><div className="text-xl font-bold">Bienvenue ! Tu rejoins la partie à la prochaine question.</div></Center>;
     } else if (showStep) {

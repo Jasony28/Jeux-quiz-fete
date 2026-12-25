@@ -1,6 +1,7 @@
 import type { BetisierQuestion, FamilleQuestion, GameMode, QuizQuestion } from '../types';
 import betisier from './betisier.json';
 import cultureG from './culture_g.json';
+import dessinsAnimes from './dessins_animes.json';
 import generations from './generations.json';
 import musique from './musique.json';
 import noelFamille from './noel_famille.json';
@@ -9,6 +10,7 @@ export const DATA = {
   culture_g: cultureG as QuizQuestion[],
   generations: generations as QuizQuestion[],
   musique: musique as QuizQuestion[],
+  dessins: dessinsAnimes as QuizQuestion[],
   famille: noelFamille as FamilleQuestion[],
   betisier: betisier as BetisierQuestion[],
 };

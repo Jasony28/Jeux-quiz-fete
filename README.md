@@ -73,7 +73,7 @@ Les questions sont tirées au hasard (mélange Fisher–Yates) et le PC hôte **
 (`localStorage`, clé `usedQuestionIds_{mode}`) : une question n'est pas reposée tant que tout son paquet
 n'a pas été joué. Paquet épuisé : les dernières questions jamais jouées sont prises d'abord, complétées par
 les plus anciennes, puis un nouveau cycle démarre. Le Quiz Musique tire chaque épreuve (artiste, titre,
-paroles) séparément avant de les alterner ; l'ordre des propositions Carré / Duo change à chaque partie.
+paroles) séparément avant de les alterner, le Quiz Dessins animés aussi (générique, personnage, réplique) ; l'ordre des propositions Carré / Duo change à chaque partie.
 Le menu affiche, pour chaque mode, le nombre de questions jamais jouées et un bouton
 **↺ Réinitialiser l'historique des questions** (à utiliser après des parties de test).
 
@@ -171,7 +171,7 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
     ├── config/gameConfig.ts     # constantes : joueurs max, chronos, avatars, couleurs, points…
     ├── types.ts                 # types partagés (schéma RTDB, questions, résultats)
     ├── data/                    # questions JSON (à remplacer par vos fichiers complets)
-    │   ├── culture_g.json  generations.json  musique.json  noel_famille.json
+    │   ├── culture_g.json  generations.json  musique.json  noel_famille.json  dessins_animes.json
     │   └── index.ts
     ├── lib/
     │   ├── backend/             # Firebase RTDB ou mode local (même interface)
@@ -197,7 +197,7 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
 
 ## Format des fichiers de questions (`src/data/`)
 
-**Quiz** (`culture_g.json`, `generations.json`, `musique.json`) :
+**Quiz** (`culture_g.json`, `generations.json`, `musique.json`, `dessins_animes.json`) :
 
 ```jsonc
 {
@@ -213,7 +213,7 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
 
   "generation": "gen_80_90",            // generations.json uniquement
 
-  "musicType": "artiste",               // musique.json : artiste | titre | paroles
+  "musicType": "artiste",               // musique.json : artiste | titre | paroles · dessins_animes.json : generique | personnage | replique
   "lyrics": "Aux Champs-Élysées… à midi ou à _____", // type paroles : le trou est « _____ »
   "yearTolerance": 1,                   // réponse = une année (facultatif) : ±N ans = moitié des points en Cash (0 = ±2 ans par défaut)
   "itunesId": 83445997,                 // extrait officiel de 30 s (iTunes), joué sur la TV

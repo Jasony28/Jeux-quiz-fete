@@ -1,6 +1,7 @@
 import type { MusicType } from '../types';
 
 export const MUSIC_TYPE_ORDER: MusicType[] = ['artiste', 'titre', 'paroles'];
+export const TOON_TYPE_ORDER: MusicType[] = ['generique', 'personnage', 'replique'];
 
 /**
  * Alterne automatiquement artiste → titre → paroles tant qu'il reste

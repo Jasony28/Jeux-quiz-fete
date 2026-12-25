@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GENERATIONS, INTENSITIES, MUSIC_TYPES } from '../../config/gameConfig';
+import { GENERATIONS, INTENSITIES, MUSIC_TYPES, TOON_TYPES } from '../../config/gameConfig';
 import { DATA } from '../../data';
 import type { QuizQuestion, Settings } from '../../types';
 import { buildOptions, buildPlaylist, spreadCount } from '../playlist';
+import { fuzzyMatch } from '../fuzzyMatch';
 import { type HistoryStorage, countUsed, getUsedIds, pickFresh, resetHistory } from '../questionHistory';
 
 const memory = (): HistoryStorage => {
@@ -13,9 +14,9 @@ const settings = (patch: Partial<Settings> = {}): Settings =>
   ({ questionCount: 0, perGenerationCount: 3, intensities: ['doux', 'epice', 'dossiers'], ...patch }) as Settings;
 
 describe('banques de questions', () => {
-  const quiz: [string, QuizQuestion[]][] = [['culture_g', DATA.culture_g], ['generations', DATA.generations], ['musique', DATA.musique]];
+  const quiz: [string, QuizQuestion[]][] = [['culture_g', DATA.culture_g], ['generations', DATA.generations], ['musique', DATA.musique], ['dessins', DATA.dessins]];
   it('aucun id en double, toutes banques confondues', () => {
-    const ids = [...DATA.culture_g, ...DATA.generations, ...DATA.musique, ...DATA.famille].map((q) => q.id);
+    const ids = [...DATA.culture_g, ...DATA.generations, ...DATA.musique, ...DATA.dessins, ...DATA.famille].map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
   it.each(quiz)('%s : format complet et cohérent', (_, list) => {
@@ -48,6 +49,16 @@ describe('banques de questions', () => {
     for (const q of DATA.famille) {
       expect(['vote_classic', 'vote_double', 'free_text', 'dossier'], q.id).toContain(q.type);
       expect(intensities, q.id).toContain(q.intensity);
+    }
+  });
+});
+
+describe('réponses Cash', () => {
+  it('dessins animés : bonnes réponses et variantes acceptées, mauvaises refusées', () => {
+    for (const q of DATA.dessins) {
+      const ok = (s: string) => fuzzyMatch(s, q.answer, q.acceptedAnswers, { wrongOptions: q.wrongOptions });
+      for (const a of [q.answer, ...(q.acceptedAnswers ?? [])]) expect(ok(a), `${q.id} ${a}`).toBe(true);
+      for (const w of q.wrongOptions) expect(ok(w), `${q.id} ${w}`).toBe(false);
     }
   });
 });
@@ -106,6 +117,19 @@ describe('tirage sans répétition', () => {
       expect(types.slice(0, 3)).toEqual(['artiste', 'titre', 'paroles']);
       expect(types.slice(3, 6)).toEqual(['artiste', 'titre', 'paroles']);
     }
+  });
+
+  it('Quiz Dessins animés : 130 questions, épreuves alternées, chaque générique a son extrait', () => {
+    expect(DATA.dessins).toHaveLength(130);
+    const types = TOON_TYPES.map((t) => t.id as string);
+    for (const q of DATA.dessins) {
+      expect(types, q.id).toContain(q.musicType);
+      expect(!!q.itunesId, q.id).toBe(q.musicType === 'generique');
+    }
+    const storage = memory();
+    const games = [0, 1, 2].map(() => buildPlaylist('dessins', settings({ questionCount: 12 }), storage));
+    expect(new Set(games.flat()).size).toBe(36);
+    for (const g of games) expect(g.slice(0, 6).map((id) => DATA.dessins.find((q) => q.id === id)!.musicType)).toEqual([...types, ...types]);
   });
 
   it('Noël en famille : respecte les intensités, pas de répétition', () => {

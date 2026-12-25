@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { MODES, MUSIC_TYPES, WHEEL_EVENTS } from '../../config/gameConfig';
+import { MODES, ROUND_TYPES, WHEEL_EVENTS } from '../../config/gameConfig';
 import { getQuizQuestion } from '../../data';
 import { serverNow } from '../../lib/hooks';
 import { playersOf } from '../../lib/room';
@@ -205,7 +205,7 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       } else {
         const id = m.playlist?.[m.questionIndex];
         const mt = id ? getQuizQuestion(id)?.musicType : null;
-        if (mt && MUSIC_TYPES.some((t) => t.id === mt)) narrator.say(`intro_${mt}` as NarratorLineKey);
+        if (mt && ROUND_TYPES.some((t) => t.id === mt)) narrator.say(`intro_${mt}` as NarratorLineKey);
       }
       return;
     }

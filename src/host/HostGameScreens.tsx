@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BASE_POINTS, BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, MUSIC_TYPES } from '../config/gameConfig';
+import { BASE_POINTS, BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, ROUND_TYPES } from '../config/gameConfig';
 import { useImageUrl } from '../lib/photoStore';
 import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
 import { narrator } from './narrator/narrator';
@@ -106,7 +106,7 @@ export function HostIntro({ room }: { room: RoomState }) {
 
 export function QuestionHeader({ room }: { room: RoomState }) {
   const q = room.currentQuestion!;
-  const mt = MUSIC_TYPES.find((t) => t.id === q.musicType);
+  const mt = ROUND_TYPES.find((t) => t.id === q.musicType);
   return (
     <div className="flex flex-wrap items-center gap-3 text-2xl">
       <span className="rounded-full bg-white/10 px-4 py-1">
