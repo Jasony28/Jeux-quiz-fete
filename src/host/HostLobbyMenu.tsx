@@ -277,33 +277,63 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
   const [mode, setMode] = useState<GameMode>(room.meta.activeMode ?? 'culture_g');
   const [keepScores, setKeepScores] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Multi-quiz : jeux choisis, dans l'ordre où ils seront joués.
+  const [multi, setMulti] = useState(false);
+  const [picked, setPicked] = useState<GameMode[]>([]);
   const [, refresh] = useReducer((x: number) => x + 1, 0);
   const s = room.settings;
   const set = (patch: Partial<Settings>) => actions.updateSettings(patch);
-  const countOptions = [5, 10, 12, 16, 20].filter((n) => n < poolSize(mode)).map((n) => ({ value: n, label: String(n) }));
+  const active: GameMode[] = multi ? picked : [mode];
+  const has = (id: GameMode) => active.includes(id);
+  /** Jeux dont on règle le nombre de questions. */
+  const counted = active.filter((m) => m !== 'selfies' && m !== 'photos' && m !== 'generations');
+  const pool = Math.max(0, ...counted.map(poolSize));
+  const countOptions = [5, 10, 12, 16, 20].filter((n) => n < pool).map((n) => ({ value: n, label: String(n) }));
 
-  const launch = () => setError(actions.startMode(mode, !keepScores));
+  const choose = (id: GameMode) => {
+    setError(null);
+    if (!multi) setMode(id);
+    else setPicked((list) => (list.includes(id) ? list.filter((m) => m !== id) : [...list, id]));
+  };
+  const toggleMulti = () => {
+    setError(null);
+    if (!multi && !picked.length) setPicked([mode]);
+    setMulti(!multi);
+  };
+  const launch = () => setError(multi ? actions.startMarathon(picked) : actions.startMode(mode, !keepScores));
+  const launchLabel = multi ? `Lancer ${picked.length} jeu${picked.length > 1 ? 'x' : ''}` : `Lancer ${MODES.find((m) => m.id === mode)?.label}`;
 
   return (
     <div data-scroll="mini" className="flex h-full flex-col gap-6 p-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:px-6 [@media(max-height:820px)]:py-4 mini:h-auto! mini:min-h-full mini:px-2! mini:pt-0! mini:pb-2!">
       <div className="flex items-center justify-between gap-2 mini:sticky mini:top-0 mini:z-20 mini:-mx-2 mini:bg-sapin mini:p-2">
-        <h1 className="mini:hidden font-display text-6xl leading-none text-or [@media(max-height:820px)]:text-4xl">Choisissez un jeu</h1>
+        <h1 className="mini:hidden font-display text-6xl leading-none text-or [@media(max-height:820px)]:text-4xl">{multi ? 'Choisissez vos jeux' : 'Choisissez un jeu'}</h1>
+        <button className={`${multi ? 'btn-or' : 'btn-ghost'} ml-auto px-4 py-2 mini:ml-0`} aria-pressed={multi} onClick={toggleMulti}>
+          {multi ? '✅' : '🎯'} Multi-quiz
+        </button>
         <button className="btn-ghost px-4 py-2" onClick={actions.backToLobby}>← Lobby / QR code</button>
         {/* Petit écran : le lancement reste toujours visible en haut, le reste défile. */}
         <button className="btn-or hidden min-w-0 flex-1 truncate px-4 py-2 text-xl mini:block" onClick={launch}>
-          Lancer {MODES.find((m) => m.id === mode)?.label} →
+          {launchLabel} →
         </button>
       </div>
       {error && <div className="hidden text-center font-bold text-canneberge mini:block">{error}</div>}
+      {multi && (
+        <div className="text-center text-lg">
+          Touchez les jeux dans l’ordre où vous voulez y jouer. Chaque jeu a son classement, et le <b className="text-or">classement total</b> arrive à la fin.
+        </div>
+      )}
       <div className="grid grid-cols-4 gap-3 xl:grid-cols-8 portrait:grid-cols-2! [@media(max-height:820px)]:gap-2">
         {MODES.map((m) => (
           <button
             key={m.id}
-            onClick={() => setMode(m.id)}
-            aria-pressed={mode === m.id}
-            className={`card relative flex flex-col text-left transition ${mode === m.id ? 'z-10 scale-[1.04] ring-4 ring-or' : 'opacity-85 hover:opacity-100'}`}
+            onClick={() => choose(m.id)}
+            aria-pressed={has(m.id)}
+            className={`card relative flex flex-col text-left transition ${has(m.id) ? 'z-10 scale-[1.04] ring-4 ring-or' : 'opacity-85 hover:opacity-100'}`}
           >
-            {mode === m.id && <Bow className="absolute -top-4 left-1/2 z-10 w-16 -translate-x-1/2" />}
+            {!multi && mode === m.id && <Bow className="absolute -top-4 left-1/2 z-10 w-16 -translate-x-1/2" />}
+            {multi && has(m.id) && (
+              <span className="absolute -top-3 -right-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-or text-xl font-black text-sapin">{picked.indexOf(m.id) + 1}</span>
+            )}
             <div className="flex min-h-[6.5rem] items-center gap-2 rounded-t-3xl border-b-4 border-or px-3 py-3 [@media(max-height:820px)]:block [@media(max-height:820px)]:min-h-0 [@media(max-height:820px)]:py-2" style={{ background: MODE_PAPER[m.id] }}>
               <div className="text-4xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
               <div className="font-display text-[1.4rem] leading-tight text-balance [@media(max-height:820px)]:text-lg">
@@ -323,35 +353,38 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
       </div>
 
       <div className="card grid min-h-0 flex-1 mini:flex-none mini:overflow-visible portrait:grid-cols-1! grid-cols-3 content-start gap-3 overflow-auto p-6 xl:grid-cols-4 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:p-4">
-        {mode !== 'selfies' && <Choice
+        {active.some((m) => m !== 'selfies') && <Choice
           label="Chrono par question"
           value={s.timerSeconds}
           options={TIMER_OPTIONS.map((t) => ({ value: t, label: `${t}s` }))}
           onChange={(v) => set({ timerSeconds: v })}
         />}
-        {mode === 'selfies' ? <SelfieCheck room={room} /> : mode === 'photos' ? (
+        {has('selfies') && <SelfieCheck room={room} />}
+        {has('photos') && (
           <Choice
             label="Photos par joueur"
             value={s.photoGuessCount ?? 3}
             options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
             onChange={(v) => set({ photoGuessCount: v })}
           />
-        ) : mode === 'generations' ? (
+        )}
+        {has('generations') && (
           <Choice
             label="Questions par génération"
             value={s.perGenerationCount}
             options={[3, 4, 5].map((n) => ({ value: n, label: String(n) })).concat({ value: 0, label: 'Partie complète' })}
             onChange={(v) => set({ perGenerationCount: v })}
           />
-        ) : (
+        )}
+        {counted.length > 0 && (
           <Choice
-            label="Nombre de questions"
+            label={multi ? 'Nombre de questions (par jeu)' : 'Nombre de questions'}
             value={s.questionCount}
-            options={[...countOptions, { value: 0, label: `Toutes (${poolSize(mode)})` }]}
+            options={[...countOptions, { value: 0, label: multi ? 'Toutes' : `Toutes (${pool})` }]}
             onChange={(v) => set({ questionCount: v })}
           />
         )}
-        {(isQuizMode(mode) || mode === 'selfies') && (
+        {(active.some(isQuizMode) || has('selfies')) && (
           <Choice
             label="Bonus rapidité"
             value={s.speedBonusMode ?? 'doux'}
@@ -381,10 +414,10 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
           ]}
           onChange={(v) => set({ wheelMode: v })}
         />
-        {isQuizMode(mode) && (
+        {active.some(isQuizMode) && (
           <Toggle label="💣 Finale Tout ou Rien (mises)" value={s.allOrNothingFinale ?? true} onChange={(v) => set({ allOrNothingFinale: v })} />
         )}
-        {mode === 'famille' && (
+        {has('famille') && (
           <>
             <div className="rounded-xl bg-white/5 px-3 py-2">
               <div className="mb-1.5 text-sm opacity-80">Intensités (cumulables)</div>
@@ -404,34 +437,31 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
               </div>
             </div>
             <Toggle label="Auto-vote autorisé" value={s.allowSelfVote} onChange={(v) => set({ allowSelfVote: v })} />
-            <Toggle label="Mode anonyme" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
             <Toggle label="Jokers actifs (3 par joueur)" value={s.jokersEnabled} onChange={(v) => set({ jokersEnabled: v })} />
-            <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <Toggle label="Bonus rapidité (majorité)" value={s.voteSpeedBonus} onChange={(v) => set({ voteSpeedBonus: v })} />
           </>
         )}
-        {mode === 'selfies' && <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />}
-        {mode === 'photos' && (
+        {(has('famille') || has('photos') || has('betisier')) && (
+          <Toggle label="Mode anonyme (on ne voit pas qui a voté qui)" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
+        )}
+        {active.some((m) => !isQuizMode(m)) && <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />}
+        {has('photos') && (
           <>
-            <Toggle label="Mode anonyme (on ne voit pas qui a voté qui)" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
-            <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <div className="col-span-full rounded-xl bg-white/5 px-3 py-2 text-sm opacity-80">
-              📸 Au lancement, chacun envoie ses photos depuis son téléphone (2 min max., <span className="kbd">Espace</span> pour commencer plus tôt).
+              📸 Au lancement, chacun envoie ses photos depuis son téléphone (sans limite de temps, <span className="kbd">Espace</span> pour commencer sans attendre tout le monde).
               Les photos de la partie précédente sont effacées de ce PC. +100 si tu trouves le bon propriétaire ; le propriétaire gagne +50 par joueur piégé.
             </div>
           </>
         )}
-        {mode === 'betisier' && (
+        {has('betisier') && (
           <>
             <Toggle label="🌶️ Questions piquantes (adultes)" value={!!s.betisierSpicy} onChange={(v) => set({ betisierSpicy: v })} />
-            <Toggle label="Mode anonyme" value={s.anonymousMode} onChange={(v) => set({ anonymousMode: v })} />
-            <Toggle label="Finale ×2" value={s.finaleDoublePoints} onChange={(v) => set({ finaleDoublePoints: v })} />
             <PhotoManager enabled={s.betisierPhotos !== false} onToggle={(v) => set({ betisierPhotos: v })} />
           </>
         )}
         <Toggle label="Suspense total (classement caché)" value={s.hideLeaderboardBeforeFinal} onChange={(v) => set({ hideLeaderboardBeforeFinal: v })} />
         <Toggle label="Neige ❄" value={s.snow} onChange={(v) => set({ snow: v })} />
-        <Toggle label="Garder les scores cumulés" value={keepScores} onChange={setKeepScores} />
+        {!multi && <Toggle label="Garder les scores cumulés" value={keepScores} onChange={setKeepScores} />}
       </div>
 
       <div className="flex items-center justify-end gap-4">
@@ -448,7 +478,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         </button>
         {error && <div className="text-canneberge mini:hidden">{error}</div>}
         <button className="mini:hidden btn-or px-12 py-5 text-3xl [@media(max-height:820px)]:py-3 [@media(max-height:820px)]:text-2xl" onClick={launch}>
-          Lancer {MODES.find((m) => m.id === mode)?.label} →
+          {launchLabel} →
         </button>
       </div>
     </div>

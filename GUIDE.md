@@ -106,6 +106,11 @@ Astuces :
 - Si vous avez fait des parties de test, cliquez sur **↺ Réinitialiser l'historique des questions** dans le menu
   juste avant le réveillon : toutes les questions redeviennent « jamais jouées ».
 
+## Plusieurs quiz à la suite
+
+Menu → **🎯 Multi-quiz** → touchez les jeux dans l'ordre où vous voulez y jouer → Lancer. Chaque quiz a son
+classement, et le classement total de tous les quiz s'affiche à la fin.
+
 ## Le Grand Bêtisier avec vos photos
 
 Avant la soirée, sur l'ordinateur qui affiche la TV : menu → **🤡 Le Grand Bêtisier** → **➕ Ajouter des photos**

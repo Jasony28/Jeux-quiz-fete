@@ -1,3 +1,4 @@
+import { modeLabel } from './marathon';
 import { AVATARS, MODES } from '../config/gameConfig';
 import { cheatersOf, rankedRoom } from '../lib/room';
 import { getBetisierQuestion, getFamilleQuestion } from '../data';
@@ -88,6 +89,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
   const duos = duoStats(ranked, history);
   const best = bestJustifications(history);
   const mode = MODES.find((m) => m.id === room.meta.activeMode);
+  const marathon = room.meta.marathon;
   const name = (id: string) => escapeHtml(players[id]?.name ?? '?');
   const colored = (id: string) => `<b style="color:${escapeHtml(players[id]?.color ?? '#000')}">${name(id)}</b>`;
   const trophiesOf = (id: string) => trophies.filter((t: Trophy) => t.winners.includes(id));
@@ -154,7 +156,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
 </style></head>
 <body><main>
   <h1>🎄 La Grande Soirée de Noël</h1>
-  <div class="sub">${escapeHtml(dateStr)}${mode ? ` · ${mode.emoji} ${escapeHtml(mode.label)}` : ''} · ${room.meta.totalQuestions} questions · ${Object.keys(players).length} joueurs</div>
+  <div class="sub">${escapeHtml(dateStr)}${marathon ? ` · ${marathon.modes.map((m) => escapeHtml(modeLabel(m))).join(', ')}` : mode ? ` · ${mode.emoji} ${escapeHtml(mode.label)}` : ''} · ${marathon ? history.length : room.meta.totalQuestions} questions · ${Object.keys(players).length} joueurs</div>
   <div class="podium">${podiumHtml}</div>
   <h2>🏆 Classement final</h2>
   <table><thead><tr><th></th><th>Joueur</th><th class="num">Points</th><th>Trophées</th></tr></thead><tbody>${rows}</tbody></table>

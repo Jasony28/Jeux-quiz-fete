@@ -124,6 +124,14 @@ export interface Meta {
   pendingModifier?: { id: ModifierId; questionIndex: number } | null;
   /** Étapes déjà franchies avant la question `index` (roue, bannière, mises). */
   prep?: PrepState | null;
+  /** Multi-quiz : jeux choisis, joués à la suite (`index` = jeu en cours). */
+  marathon?: { modes: GameMode[]; index: number } | null;
+}
+
+/** Multi-quiz : points de chaque joueur dans un jeu terminé. */
+export interface GameScore {
+  mode: GameMode;
+  points: Record<string, number>;
 }
 
 export interface WheelSpin {
@@ -342,6 +350,8 @@ export interface RoomState {
   hostOverrides?: Record<string, boolean>;
   reveal?: RevealData | null;
   history?: Record<string, HistoryEntry>;
+  /** Multi-quiz : résultats des jeux terminés (g0, g1…). */
+  gameScores?: Record<string, GameScore> | null;
   /** free_text : votes (votant → id de réponse) et auteurs (id de réponse → joueur). */
   currentVotes?: Record<string, string>;
   freeAuthors?: Record<string, string>;

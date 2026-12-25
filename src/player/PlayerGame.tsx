@@ -1,3 +1,4 @@
+import { modeLabel } from '../utils/marathon';
 import { useEffect, useRef, useState } from 'react';
 import {
   BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, ROUND_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
@@ -850,6 +851,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       <Center>
         <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (!myRank ? '🚨' : myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
         {phase === 'FINAL_AWARDS' && myRank >= 1 && myRank <= 3 && <Confetti count={60} />}
+        {room.meta.marathon && !hidden && (phase === 'FINAL_AWARDS' || room.meta.questionIndex + 1 >= room.meta.totalQuestions) && (
+          <div className="font-display text-3xl text-or">{phase === 'FINAL_AWARDS' ? 'Classement total' : room.meta.activeMode && modeLabel(room.meta.activeMode)}</div>
+        )}
         {!myRank && <div className="text-3xl font-black text-balance">Hors classement pour triche !</div>}
         {!hidden && myRank > 0 && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
         {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} moves={phase === 'LEADERBOARD' ? rankMoves(room).moves : null} />}

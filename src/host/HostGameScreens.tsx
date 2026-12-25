@@ -20,6 +20,7 @@ import { TeamStrip } from '../components/Teams';
 import type { FinalStep } from '../utils/finale';
 import { teamRanking } from '../utils/teams';
 import { downloadBlob, souvenirName, souvenirPhoto } from '../utils/souvenirPhoto';
+import { gameWinners, marathonStep, modeLabel } from '../utils/marathon';
 import { Avatar, Confetti, TimerBar, formatPts, nameColor } from '../components/ui';
 import type { HostActions } from './useHostEngine';
 
@@ -432,7 +433,11 @@ function QuizRevealRow({ id, p, r, actions, compact, row }: {
 function NextCountdown({ room, label }: { room: RoomState; label: string }) {
   const now = useServerNow(250);
   const { phaseEndsAt, paused, remainingMsOnPause, questionIndex, totalQuestions } = room.meta;
-  const text = room.meta.phase === 'REVEAL' && questionIndex + 1 >= totalQuestions ? 'Résultats finaux' : label;
+  const over = questionIndex + 1 >= totalQuestions;
+  const multi = marathonStep(room);
+  const text = !over ? label
+    : multi && room.meta.phase === 'REVEAL' ? 'Classement du jeu'
+    : multi?.next ? 'Jeu suivant' : multi ? 'Classement total' : 'Résultats finaux';
   const skip = skipStatus(room);
   const skipLine = skip.total > 0 && (
     <div className="mt-1 text-center text-2xl font-semibold opacity-90">⏭️ {skip.done}/{skip.total} veulent passer</div>
@@ -733,10 +738,17 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 
 export function HostLeaderboard({ room }: { room: RoomState }) {
   const teams = teamRanking(room.players ?? {});
+  const multi = marathonStep(room);
+  const over = !!multi && room.meta.questionIndex + 1 >= room.meta.totalQuestions;
   return (
     <div className="flex h-full flex-col gap-[calc(2*var(--vh))] p-8 mini:p-2">
-      <h1 className="text-center font-display text-[calc(7.5*var(--vh))] leading-none text-or">🏆 Classement</h1>
-      <div data-fit className="min-h-0 flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={teams.length ? 50 : 63} /></div>
+      <h1 className="text-center font-display text-[calc(7.5*var(--vh))] leading-none text-or">🏆 {over && room.meta.activeMode ? modeLabel(room.meta.activeMode) : 'Classement'}</h1>
+      {over && (
+        <div className="text-center text-[calc(3*var(--vh))] font-bold">
+          Fin du jeu {multi.index + 1}/{multi.total} · <span className="text-or">{multi.next ? `Ensuite : ${modeLabel(multi.next)}` : 'Place au classement total !'}</span>
+        </div>
+      )}
+      <div data-fit className="min-h-0 flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={(teams.length ? 50 : 63) - (over ? 6 : 0)} /></div>
       <TeamStrip teams={teams} players={room.players ?? {}} />
       <NextCountdown room={room} label="Question suivante" />
     </div>
@@ -753,12 +765,16 @@ export function summaryText(full: RoomState): string {
   const date = new Date().toLocaleDateString('fr-FR');
   const trophies = finalTrophies(room);
   const teams = teamRanking(room.players ?? {});
+  const winners = gameWinners(room);
   return [
     `🎄 La Grande Soirée de Noël — ${date}`,
-    `Mode : ${room.meta.activeMode ?? '-'} · ${room.meta.totalQuestions} questions`,
+    room.meta.marathon
+      ? `Multi-quiz : ${room.meta.marathon.modes.map(modeLabel).join(', ')}`
+      : `Mode : ${room.meta.activeMode ?? '-'} · ${room.meta.totalQuestions} questions`,
     '',
     ...players.map(([, p], i) => `${i + 1}. ${p.name} — ${p.score} pts`),
     ...(cheaters.length ? [`🚨 Hors classement pour triche : ${cheaters.map(([, p]) => p.name).join(', ')}`] : []),
+    ...(winners.length ? ['', 'Vainqueur de chaque jeu :', ...winners.map((g) => `${modeLabel(g.mode)} : ${g.names.join(' & ')} (${g.points} pts)`)] : []),
     ...(teams.length ? ['', 'Équipes (moyenne par joueur) :'] : []),
     ...teams.map((t, i) => `${i + 1}. ${t.name} — ${t.average} pts`),
     ...(trophies.length ? ['', 'Trophées :'] : []),
@@ -778,7 +794,8 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
   const podium = [top[1], top[0], top[2]];
   const teams = teamRanking(room.players ?? {});
   // Équipes ou nombreux trophées : podium plus bas, équipes à sa droite, pour que tout tienne sans défiler.
-  const compact = teams.length > 0 || trophies.length > 4;
+  const winners = gameWinners(room);
+  const compact = teams.length > 0 || trophies.length > 4 || winners.length > 0;
   const heights = compact ? ['h-24', 'h-32', 'h-20'] : ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
   const exportSummary = async () => {
     // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
@@ -790,7 +807,16 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
   return (
     <div className={`flex h-full flex-col px-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4 ${compact ? 'gap-3 py-5' : 'gap-6 py-8'}`}>
       <Confetti />
-      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-8xl'} [@media(max-height:820px)]:text-5xl`}>🎉 Bravo à tous !</h1>
+      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-8xl'} [@media(max-height:820px)]:text-5xl`}>{winners.length ? '🎉 Classement total !' : '🎉 Bravo à tous !'}</h1>
+      {winners.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2 text-lg">
+          {winners.map((g) => (
+            <span key={g.mode} className="rounded-full bg-sapin/75 px-4 py-1 ring-1 ring-white/10">
+              {modeLabel(g.mode)} : <b className="text-or">🥇 {g.names.join(' & ')}</b> <span className="tabular-nums opacity-75">{g.points} pts</span>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-center gap-10">
       <div className="flex items-end justify-center gap-8">
         {podium.map((entry, i) =>

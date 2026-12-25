@@ -22,6 +22,7 @@ import { useHostSounds } from '../host/useHostSounds';
 import { soundManager, useSound } from '../utils/soundManager';
 import { narrator, useNarratorState } from '../host/narrator/narrator';
 import { useNarrator } from '../host/narrator/useNarrator';
+import { marathonStep } from '../utils/marathon';
 import { CheaterPanel } from '../host/CheaterPanel';
 import { NarratorPanel } from '../host/narrator/NarratorPanel';
 
@@ -209,6 +210,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   const { phase } = room.meta;
   const inGame = !['LOBBY', 'MODE_MENU'].includes(phase);
   const mode = MODES.find((m) => m.id === room.meta.activeMode);
+  const multi = marathonStep(room);
 
   const localOnline = backend.kind === 'local' && !['localhost', '127.0.0.1'].includes(location.hostname);
   return (
@@ -240,7 +242,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       {/* Barre de contrôle Hôte */}
       <footer className="relative z-20 flex items-center gap-2 bg-sapin/90 px-4 py-2 text-sm mini:flex-wrap mini:gap-1 mini:bg-sapin mini:px-2 mini:py-0.5">
         <span className="font-mono text-lg font-bold tracking-widest text-or mini:text-[16px]">{code}</span>
-        {mode && inGame && <span className="opacity-70 mini:hidden">· {mode.emoji} {mode.label}</span>}
+        {mode && inGame && <span className="opacity-70 mini:hidden">· {multi ? `Jeu ${multi.index + 1}/${multi.total} · ` : ''}{mode.emoji} {mode.label}</span>}
         <span className="opacity-50 mini:hidden">· {backendLabel()}</span>
         <div className="ml-auto flex items-center gap-2 mini:flex-wrap mini:justify-end mini:gap-1">
           {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && room.currentQuestion?.audioUrl && (
@@ -277,6 +279,15 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
           <div
             className={`flex items-center gap-2 mini:absolute mini:right-2 mini:bottom-full mini:mb-2 mini:max-w-[96vw] mini:flex-wrap mini:justify-end mini:rounded-2xl mini:bg-sapin mini:p-2 mini:ring-2 mini:ring-or ${tools ? '' : 'mini:hidden'}`}
           >
+          {multi && inGame && phase !== 'FINAL_AWARDS' && (
+            <button
+              className="btn-ghost px-3 py-1.5"
+              title="Arrêter ce jeu (les points déjà gagnés comptent) et passer à la suite"
+              onClick={() => { setTools(false); if (confirm(multi.last ? 'Arrêter ce jeu et afficher le classement total ?' : 'Arrêter ce jeu et passer au suivant ?')) actions.skipGame(); }}
+            >
+              ⏭️ Passer ce jeu
+            </button>
+          )}
           {inGame && <button className="btn-ghost px-3 py-1.5" onClick={() => { setTools(false); actions.backToMenu(true); }}>☰ Menu</button>}
           {inGame && (
             <button

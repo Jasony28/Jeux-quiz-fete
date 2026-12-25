@@ -82,6 +82,14 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
 (30 / 45 / 60 / 90 s). Après la révélation d'un quiz, l'hôte peut cliquer **✓ Accepter quand même** /
 **✗ Refuser** sur les réponses Cash : les bonus vitesse et contre-génération de toute la question sont recalculés.
 
+### 🎯 Multi-quiz
+
+Menu → **🎯 Multi-quiz**, puis toucher les jeux dans l'ordre voulu (2 minimum) → Lancer. Les jeux s'enchaînent tout
+seuls. Chaque jeu repart de 0 et se termine par son propre classement ; après le dernier, le podium montre le
+**classement total** (somme des points de tous les jeux) et le vainqueur de chaque jeu. Le nombre de questions
+s'applique à chaque jeu. « ⏭️ Passer ce jeu » arrête le jeu en cours (points gardés) et lance le suivant ;
+« ☰ Menu » arrête le multi-quiz. Avec « Suspense total », les classements de fin de jeu sont cachés.
+
 ### 🚨 Tricheur
 
 Pendant une partie, l'hôte clique sur **🚨 Tricheur** en bas de l'écran et désigne le joueur. Il continue à jouer, mais il est

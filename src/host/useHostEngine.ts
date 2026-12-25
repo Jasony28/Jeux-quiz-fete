@@ -15,13 +15,14 @@ import {
 } from '../lib/room';
 import { soundManager } from '../utils/soundManager';
 import type {
-  Difficulty, GameMode, HistoryEntry, JokerId, Player, PrepState, PublicQuestion, RevealData, RoomState,
+  Difficulty, GameMode, HistoryEntry, JokerId, Meta, Player, PrepState, PublicQuestion, RevealData, RoomState,
   Settings, Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
 import { computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
 import { finalProgress } from '../utils/finale';
+import { currentGameScore, finishedGames, modeLabel, totalScores } from '../utils/marathon';
 import { MIN_SELFIES, buildSelfiePlaylist, hideableIds, parseSelfieId } from '../utils/selfies';
 import { hashSeed, shuffle } from '../utils/shuffle';
 import { normalize } from '../utils/fuzzyMatch';
@@ -54,6 +55,12 @@ export function wheelTarget(r: RoomState): number | null {
   if (target === null || target >= totalQuestions || isAllOrNothing(r, target)) return null;
   return target;
 }
+
+/** Multi-quiz : « Jeu 2/4 · » dans la bannière. */
+const stepLabel = (m: Meta['marathon']) => (m ? `Jeu ${m.index + 1}/${m.modes.length} · ` : '');
+
+/** Clé d'une question dans l'historique (unique sur toute une soirée multi-quiz). */
+const historyKey = (r: RoomState) => `r${r.meta.roundIndex}q${r.meta.questionIndex}`;
 
 const freshPrep = (index: number): PrepState => ({ index, wheel: false, intro: false, bet: false });
 
@@ -437,7 +444,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       ...scorePatch(scores, r),
       ...jokerPatch,
       reveal,
-      [`history/q${r.meta.questionIndex}`]: history,
+      [`history/${historyKey(r)}`]: history,
       'meta/phase': 'REVEAL',
       'meta/phaseEndsAt': autoAdvanceAt(r),
       'meta/audioPlaying': false,
@@ -460,7 +467,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         'reveal/swap': swap,
         'reveal/modifierNote': modifierNote,
         ...(r.meta.phaseEndsAt ? { 'meta/phaseEndsAt': Math.max(r.meta.phaseEndsAt, autoAdvanceAt(r) ?? 0) } : {}),
-        [`history/q${r.meta.questionIndex}/points`]: Object.fromEntries(
+        [`history/${historyKey(r)}/points`]: Object.fromEntries(
           Object.entries(results).map(([id, res]) => [id, res.points]),
         ),
       });
@@ -544,12 +551,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
    * (épreuve du Quiz Musique, finale ×2), mises Tout ou Rien, puis la question.
    * `done` marque l'étape qui vient de se terminer.
    */
+  const endGameRef = useRef<() => void>(() => {});
   const advanceTo = useCallback(
     (index: number, done: Partial<Omit<PrepState, 'index'>> = {}) => {
       const r = roomRef.current;
       if (!r) return;
       if (index >= r.meta.totalQuestions) {
-        update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null, 'meta/prep': null });
+        endGameRef.current();
         return;
       }
       const prep: PrepState = { ...(r.meta.prep?.index === index ? r.meta.prep : freshPrep(index)), ...done };
@@ -570,11 +578,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (!prep.bet && finale) return startBet(index, prep);
       startQuestion(index);
     },
-    [roomRef, startQuestion, showIntro, startWheel, startBet, update],
+    [roomRef, startQuestion, showIntro, startWheel, startBet],
   );
 
-  /** Début d'une partie : bannière du mode puis question 1. */
-  const roundPatch = (r: RoomState, mode: GameMode, playlist: string[]): Record<string, unknown> => {
+  /** Début d'une partie : bannière du mode puis question 1. `step` : « Jeu 2/4 » du multi-quiz. */
+  const roundPatch = (r: RoomState, mode: GameMode, playlist: string[], step = ''): Record<string, unknown> => {
     const m = MODES.find((x) => x.id === mode)!;
     const unit = mode === 'betisier' ? 'manche' : mode === 'photos' ? 'photo' : mode === 'selfies' ? 'tête' : 'question';
     return {
@@ -585,7 +593,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       'meta/questionIndex': 0,
       'meta/roundIndex': r.meta.roundIndex + 1,
       'meta/introTitle': `${m.emoji} ${m.label}`,
-      'meta/introSubtitle': `${playlist.length} ${unit}${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
+      'meta/introSubtitle': `${step}${playlist.length} ${unit}${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
       'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
       'meta/paused': false,
       'meta/remainingMsOnPause': null,
@@ -599,7 +607,6 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       freeAuthors: null,
       hostOverrides: null,
       reveal: null,
-      history: null,
       bets: null,
       rankBase: currentScores(r),
     };
@@ -665,9 +672,84 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const r = roomRef.current;
     if (!r || r.meta.phase !== 'PHOTO_DROP') return;
     if (!dropReady(r)) return;
-    update({ ...roundPatch(r, 'photos', shuffle(usablePhotos(r))), 'meta/roundIndex': r.meta.roundIndex, photoUploads: null });
+    update({ ...roundPatch(r, 'photos', shuffle(usablePhotos(r)), stepLabel(r.meta.marathon)), 'meta/roundIndex': r.meta.roundIndex, photoUploads: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomRef, update]);
+
+  /* ---- Lancement et enchaînement des jeux ------------------------- */
+
+  /** Prépare un jeu et l'envoie avec `extra` (scores, multi-quiz…). Renvoie un message si c'est impossible. */
+  const launchGame = (r: RoomState, mode: GameMode, extra: Record<string, unknown>, marathon: Meta['marathon']): string | null => {
+    const step = stepLabel(marathon);
+    if (mode === 'photos') {
+      // Dépôt des photos d'abord ; la partie démarre quand tout le monde a envoyé les siennes.
+      const patch = {
+        ...roundPatch(r, mode, []),
+        ...extra,
+        'meta/marathon': marathon ?? null,
+        'meta/phase': 'PHOTO_DROP',
+        'meta/introTitle': null,
+        'meta/introSubtitle': null,
+        // Pas de chrono : on attend tout le monde, ou Espace.
+        'meta/phaseEndsAt': null,
+        'meta/prep': null,
+        photoUploads: null,
+        photoCounts: null,
+      };
+      void guessPhotos.clear().then(() => update(patch));
+      return null;
+    }
+    if (mode === 'selfies' && hideableIds(r).length < MIN_SELFIES)
+      return `Il faut au moins ${MIN_SELFIES} selfies. Sur les téléphones : « 🤳 Ajouter mon selfie ».`;
+    const playlist = mode === 'selfies' ? buildSelfiePlaylist(hideableIds(r)) : mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
+    if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
+    prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
+    update({ ...roundPatch(r, mode, playlist, step), ...extra, 'meta/marathon': marathon ?? null });
+    return null;
+  };
+
+  const zeroScores = (r: RoomState): Record<string, unknown> => ({
+    ...Object.fromEntries(playersOf(r).map(([pid]) => [`players/${pid}/score`, 0])),
+    rankBase: Object.fromEntries(playersOf(r).map(([pid]) => [pid, 0])),
+  });
+  const noCheaters = (r: RoomState) => Object.fromEntries(playersOf(r).map(([pid]) => [`players/${pid}/cheater`, null]));
+
+  /** Multi-quiz : enregistre le jeu terminé, puis lance le suivant (scores à 0) ou affiche le classement total. */
+  const closeGame = () => {
+    const r = roomRef.current;
+    const marathon = r?.meta.marathon;
+    if (!r || !marathon) return;
+    once(`close-${code}-${r.meta.roundIndex}`, () => {
+      const score = currentGameScore(r);
+      const saved = score ? { [`gameScores/g${marathon.index}`]: score } : {};
+      // Un jeu devenu impossible (plus assez de selfies…) est sauté.
+      for (let i = marathon.index + 1; i < marathon.modes.length; i++)
+        if (launchGame(r, marathon.modes[i], { ...saved, ...zeroScores(r) }, { ...marathon, index: i }) === null) return;
+      update({
+        ...saved,
+        ...scorePatch(totalScores(r, [...finishedGames(r), ...(score ? [score] : [])]), r),
+        'meta/phase': 'FINAL_AWARDS',
+        'meta/finalAt': serverNow(),
+        'meta/phaseEndsAt': null,
+        'meta/paused': false,
+        'meta/remainingMsOnPause': null,
+        'meta/audioPlaying': false,
+        'meta/prep': null,
+      });
+    });
+  };
+
+  /** Dernière question passée : podium, ou classement du jeu en multi-quiz. */
+  const endGame = () => {
+    const r = roomRef.current;
+    if (!r) return;
+    if (!r.meta.marathon) update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null, 'meta/prep': null });
+    else if (r.settings.hideLeaderboardBeforeFinal) closeGame();
+    else update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': autoAdvanceAt(r) });
+  };
+  useEffect(() => {
+    endGameRef.current = endGame;
+  });
 
   /* ---- Actions Hôte ---------------------------------------------- */
 
@@ -681,38 +763,23 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
       startMode(mode: GameMode, resetScores: boolean): string | null {
         const r = get();
-        const scores: Record<string, unknown> = {};
-        if (resetScores) {
-          for (const [pid] of playersOf(r)) {
-            scores[`players/${pid}/score`] = 0;
-            scores[`players/${pid}/cheater`] = null;
-          }
-          scores.rankBase = Object.fromEntries(playersOf(r).map(([pid]) => [pid, 0]));
-        }
-        if (mode === 'photos') {
-          // Dépôt des photos d'abord ; la partie démarre quand tout le monde a envoyé les siennes.
-          const patch = {
-            ...roundPatch(r, mode, []),
-            ...scores,
-            'meta/phase': 'PHOTO_DROP',
-            'meta/introTitle': null,
-            'meta/introSubtitle': null,
-            // Pas de chrono : on attend tout le monde, ou Espace.
-            'meta/phaseEndsAt': null,
-            'meta/prep': null,
-            photoUploads: null,
-            photoCounts: null,
-          };
-          void guessPhotos.clear().then(() => update(patch));
-          return null;
-        }
-        if (mode === 'selfies' && hideableIds(r).length < MIN_SELFIES)
-          return `Il faut au moins ${MIN_SELFIES} selfies. Sur les téléphones : « 🤳 Ajouter mon selfie ».`;
-        const playlist = mode === 'selfies' ? buildSelfiePlaylist(hideableIds(r)) : mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
-        if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
-        prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
-        update({ ...roundPatch(r, mode, playlist), ...scores });
-        return null;
+        return launchGame(r, mode, { ...(resetScores ? { ...zeroScores(r), ...noCheaters(r) } : {}), history: null, gameScores: null }, null);
+      },
+
+      /** Multi-quiz : plusieurs jeux à la suite, classement total à la fin. */
+      startMarathon(modes: GameMode[]): string | null {
+        const r = get();
+        if (modes.length < 2) return 'Choisissez au moins 2 jeux.';
+        if (modes.includes('selfies') && hideableIds(r).length < MIN_SELFIES)
+          return `« Qui se cache là ? » : il faut au moins ${MIN_SELFIES} selfies. Ajoutez-en ou retirez ce jeu.`;
+        if (modes.includes('famille') && !r.settings.intensities.length)
+          return `${modeLabel('famille')} : choisissez au moins une intensité.`;
+        return launchGame(r, modes[0], { ...zeroScores(r), ...noCheaters(r), history: null, gameScores: null }, { modes, index: 0 });
+      },
+
+      /** Multi-quiz : arrête le jeu en cours (points déjà gagnés gardés) et passe au suivant. */
+      skipGame() {
+        if (get().meta.marathon && get().meta.phase !== 'FINAL_AWARDS') closeGame();
       },
 
       /** Touche Espace. */
@@ -739,12 +806,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             return once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
           case 'REVEAL': {
             const last = questionIndex + 1 >= totalQuestions;
-            if (last) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null });
+            if (last) return endGame();
             if (!r.settings.hideLeaderboardBeforeFinal && (questionIndex + 1) % LEADERBOARD_EVERY === 0)
               return update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': autoAdvanceAt(r) });
             return advanceTo(questionIndex + 1);
           }
           case 'LEADERBOARD':
+            if (r.meta.marathon && questionIndex + 1 >= totalQuestions) return closeGame();
             update({ rankBase: currentScores(r) });
             return advanceTo(questionIndex + 1);
           case 'FINAL_AWARDS':
@@ -852,6 +920,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/prep': null,
           'meta/wheel': null,
           'meta/pendingModifier': null,
+          'meta/marathon': null,
           currentQuestion: null,
           currentSubmissions: null,
           currentVotes: null,
