@@ -34,6 +34,7 @@ export default function Home() {
             </Link>
           ))}
         </div>
+        <Link to="/compte" className="btn-ghost inline-flex min-h-[44px] items-center px-5">👤 Mon compte</Link>
       </div>
     </div>
   );

@@ -2,6 +2,31 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 14"
+        },
+        "avatar": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "color": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "generation": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "photo": {
+          ".validate": "newData.isString() && newData.val().length <= 200000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "rooms": {
       "$room": {
         ".read": true,

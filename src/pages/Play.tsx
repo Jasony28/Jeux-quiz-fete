@@ -5,6 +5,8 @@ import { useRoom, useWakeLock } from '../lib/hooks';
 import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode } from '../lib/room';
 import { Garland, Scene } from '../components/Decor';
 import { Snow } from '../components/ui';
+import { useAccount } from '../lib/account';
+import { AccountChoice, AccountLink } from '../player/AccountPanel';
 import { JoinForm } from '../player/JoinForm';
 import { PlayerGame } from '../player/PlayerGame';
 
@@ -29,6 +31,7 @@ function CodeEntry() {
         autoComplete="off"
       />
       <button className="btn-or min-h-[56px] w-full text-xl" disabled={code.length !== 4}>Entrer</button>
+      <AccountLink />
     </form>
     </>
   );
@@ -49,6 +52,8 @@ export default function Play() {
 
 function PlayRoom({ code }: { code: string }) {
   const room = useRoom(code);
+  const account = useAccount();
+  const [guest, setGuest] = useState(false);
   // Reconnexion automatique : { roomCode, playerId } dans localStorage.
   const [playerId, setPlayerId] = useState<string | null>(() => {
     const s = loadPlayerSession();
@@ -97,6 +102,9 @@ function PlayRoom({ code }: { code: string }) {
       </div>
     );
   }
+  if (account.status === 'loading') return <div className="grid h-full place-items-center text-2xl">Connexion…</div>;
+  // Nouveau joueur sur cet appareil : Google ou invité. Ensuite, le profil enregistré suffit.
+  if (account.status === 'guest' && !guest && !account.profile.name) return <AccountChoice onGuest={() => setGuest(true)} />;
   return (
     <>
       {removed && <div className="bg-canneberge/40 p-3 text-center text-sm">Tu as été retiré de la partie. Tu peux te réinscrire.</div>}

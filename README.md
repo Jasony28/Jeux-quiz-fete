@@ -41,8 +41,23 @@ navigation privée ou les bots.
 Pour développer sans projet Firebase, l'émulateur officiel fonctionne aussi :
 `VITE_FIREBASE_EMULATOR=127.0.0.1:9000` (avec `firebase emulators:start --only database`).
 
-> Les règles sont volontairement ouvertes sur `rooms/{CODE}` (jeu familial, pas de compte) mais valident le
+> Les règles sont volontairement ouvertes sur `rooms/{CODE}` (jeu familial, compte facultatif) mais valident le
 > format du code de salle, des joueurs et des réponses. Les salles ne contiennent aucune donnée sensible.
+
+### Comptes joueurs (Google ou invité)
+
+Les joueurs jouent en **invité** (profil gardé sur l'appareil) ou se connectent avec **Google** (profil retrouvé sur
+tous leurs appareils). Le nom, la photo, l'avatar, la couleur et la génération se modifient dans **👤 Mon compte** (`/compte`).
+Dans la console Firebase :
+
+1. **Authentication > Sign-in method** : activer **Google**.
+2. **Authentication > Settings > Domaines autorisés** : ajouter le domaine du site (ex. `jasony28.github.io`).
+3. **Realtime Database > Règles** : ajouter le bloc `profiles` de `database.rules.json`. Sans lui, la connexion marche
+   mais le profil reste sur l'appareil.
+
+`profiles/{uid}` n'est lisible et modifiable que par son propriétaire ; l'adresse e-mail n'y est jamais enregistrée.
+« Effacer mon profil » n'efface que les données du jeu, pas l'utilisateur Firebase Authentication.
+Tests avec les émulateurs : `VITE_FIREBASE_EMULATOR=127.0.0.1:9000` et `VITE_FIREBASE_AUTH_EMULATOR=127.0.0.1:9099`.
 
 ## Déploiement
 
