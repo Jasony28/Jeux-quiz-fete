@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MODES, ROUND_TYPES, WHEEL_EVENTS } from '../../config/gameConfig';
 import { getQuizQuestion } from '../../data';
 import { serverNow } from '../../lib/hooks';
-import { playersOf } from '../../lib/room';
+import { playersOf, rankedRoom } from '../../lib/room';
 import type { PlayerResult, RoomState } from '../../types';
 import { useSound } from '../../utils/soundManager';
 import type { FinalStep } from '../../utils/finale';
@@ -163,7 +163,8 @@ function topIds(scores: Record<string, number>): string[] {
 }
 
 /** Podium à suspense : chaque place est annoncée au moment où elle s'affiche, jamais avant. */
-function narrateFinal(r: RoomState, step: FinalStep, before: FinalStep | null) {
+function narrateFinal(full: RoomState, step: FinalStep, before: FinalStep | null) {
+  const r = rankedRoom(full);
   const players = r.players ?? {};
   const ranking = playersOf(r).sort((a, b) => b[1].score - a[1].score || a[1].joinedAt - b[1].joinedAt);
   const winner = () => {
@@ -172,8 +173,8 @@ function narrateFinal(r: RoomState, step: FinalStep, before: FinalStep | null) {
   };
   if (!ranking.length) return;
   if (step === 'intro') narrator.say('finalSuspense');
-  else if (step === 'third') narrator.say('finalThird', { name: ranking[2][1].name });
-  else if (step === 'second') narrator.say('finalSecond', { name: ranking[1][1].name });
+  else if (step === 'third' && ranking[2]) narrator.say('finalThird', { name: ranking[2][1].name });
+  else if (step === 'second' && ranking[1]) narrator.say('finalSecond', { name: ranking[1][1].name });
   else if (step === 'first') narrator.enqueue([winner()]);
   else if (step === 'team') {
     const best = teamRanking(players)[0];

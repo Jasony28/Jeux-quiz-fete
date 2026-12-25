@@ -1,5 +1,5 @@
 import type { Player, RoomState } from '../types';
-import { sortedPlayers } from '../lib/room';
+import { rankedRoom, sortedPlayers } from '../lib/room';
 import { avatarEmoji } from '../components/ui';
 import { teamRanking } from './teams';
 
@@ -20,7 +20,8 @@ const loadPhoto = (src?: string | null) =>
   });
 
 /** Image de fin de soirée (podium, toutes les têtes, date), au format portrait des messageries. */
-export async function souvenirPhoto(room: RoomState, date = new Date()): Promise<Blob> {
+export async function souvenirPhoto(full: RoomState, date = new Date()): Promise<Blob> {
+  const room = rankedRoom(full);
   const players = room.players ?? {};
   const ranking = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const photos = new Map(await Promise.all(ranking.map(async ([id, p]) => [id, await loadPhoto(p.photo)] as const)));

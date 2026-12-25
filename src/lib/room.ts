@@ -81,6 +81,17 @@ export function sortedPlayers(room: RoomState | null): [string, Player][] {
   return playersOf(room).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
 }
 
+export const cheatersOf = (room: RoomState | null) => sortedPlayers(room).filter(([, p]) => p.cheater);
+
+/** Salle sans les tricheurs : base du classement final (podium, équipes, trophées, souvenirs). */
+export function rankedRoom(room: RoomState): RoomState {
+  if (!cheatersOf(room).length) return room;
+  return { ...room, players: Object.fromEntries(playersOf(room).filter(([, p]) => !p.cheater)) };
+}
+
+/** Il doit toujours rester quelqu'un au classement. */
+export const canDisqualify = (room: RoomState) => playersOf(room).filter(([, p]) => !p.cheater).length > 1;
+
 export const isRoomFull = (room: RoomState | null) => playersOf(room).length >= MAX_PLAYERS;
 
 export function takenAvatars(room: RoomState | null, exceptId?: string): Set<string> {

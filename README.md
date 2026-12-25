@@ -82,6 +82,12 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
 (30 / 45 / 60 / 90 s). Après la révélation d'un quiz, l'hôte peut cliquer **✓ Accepter quand même** /
 **✗ Refuser** sur les réponses Cash : les bonus vitesse et contre-génération de toute la question sont recalculés.
 
+### 🚨 Tricheur
+
+Pendant une partie, l'hôte clique sur **🚨 Tricheur** en bas de l'écran et désigne le joueur. Il continue à jouer, mais il est
+retiré du classement final (podium, équipes, trophées, photo souvenir, export) et cité « hors classement ». C'est annulable,
+même sur l'écran final. La sanction s'efface quand les scores sont remis à 0.
+
 ### Questions sans répétition
 
 Les questions sont tirées au hasard (mélange Fisher–Yates) et le PC hôte **retient celles déjà jouées**

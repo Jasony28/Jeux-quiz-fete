@@ -54,7 +54,7 @@ export function AnimatedRanking({ room, space = 63 }: { room: RoomState; space?:
           >
             <div className="min-w-[2ch] text-center font-black text-or" style={{ fontSize: vh(row * 0.55 * k) }}>{MEDALS[rank] ?? rank + 1}</div>
             <Avatar player={p} size={vh(row * 0.78)} />
-            <div className="w-[24%] portrait:w-auto! portrait:flex-1 truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row * 0.5 * k) }}>{p.name}</div>
+            <div className="w-[24%] portrait:w-auto! portrait:flex-1 truncate font-bold" style={{ color: nameColor(p.color), fontSize: vh(row * 0.5 * k) }}>{p.cheater && '🚨 '}{p.name}</div>
             <div className="w-[13%] portrait:hidden! whitespace-nowrap font-black" style={{ fontSize: vh(row * 0.34 * k) }}>
               {done && move !== 0 && (
                 <span className={`animate-pop inline-block rounded-full px-[.8vw] leading-tight ${move > 0 ? 'bg-[#1c6b4f] text-white' : 'bg-white/10 text-creme/80'}`}>

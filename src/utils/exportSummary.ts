@@ -1,4 +1,5 @@
 import { AVATARS, MODES } from '../config/gameConfig';
+import { cheatersOf, rankedRoom } from '../lib/room';
 import { getBetisierQuestion, getFamilleQuestion } from '../data';
 import type { HistoryEntry, Player, RoomState } from '../types';
 import { computeTrophies, type Trophy } from './trophies';
@@ -80,9 +81,11 @@ const avatarEmoji = (p?: Player) => AVATARS.find((a) => a.id === p?.avatar)?.emo
 export function summaryHtml(room: RoomState, date = new Date()): string {
   const players = room.players ?? {};
   const history = Object.values(room.history ?? {});
-  const ranking = Object.entries(players).sort((a, b) => b[1].score - a[1].score);
-  const trophies = computeTrophies(history, players);
-  const duos = duoStats(players, history);
+  const ranked = rankedRoom(room).players ?? {};
+  const cheaters = cheatersOf(room);
+  const ranking = Object.entries(ranked).sort((a, b) => b[1].score - a[1].score);
+  const trophies = computeTrophies(history, ranked);
+  const duos = duoStats(ranked, history);
   const best = bestJustifications(history);
   const mode = MODES.find((m) => m.id === room.meta.activeMode);
   const name = (id: string) => escapeHtml(players[id]?.name ?? '?');
@@ -151,10 +154,11 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
 </style></head>
 <body><main>
   <h1>🎄 La Grande Soirée de Noël</h1>
-  <div class="sub">${escapeHtml(dateStr)}${mode ? ` · ${mode.emoji} ${escapeHtml(mode.label)}` : ''} · ${room.meta.totalQuestions} questions · ${ranking.length} joueurs</div>
+  <div class="sub">${escapeHtml(dateStr)}${mode ? ` · ${mode.emoji} ${escapeHtml(mode.label)}` : ''} · ${room.meta.totalQuestions} questions · ${Object.keys(players).length} joueurs</div>
   <div class="podium">${podiumHtml}</div>
   <h2>🏆 Classement final</h2>
   <table><thead><tr><th></th><th>Joueur</th><th class="num">Points</th><th>Trophées</th></tr></thead><tbody>${rows}</tbody></table>
+  ${cheaters.length ? `<p>🚨 Hors classement pour triche : ${cheaters.map(([id]) => colored(id)).join(', ')}</p>` : ''}
   ${trophies.length ? `<h2>🎖️ Trophées</h2><div class="grid">${trophyCards}</div>` : ''}
   ${duos.length ? `<h2>👥 Équipes</h2><table><thead><tr><th>Équipe</th><th>Membres</th><th class="num">Moyenne</th><th>Complicité</th></tr></thead><tbody>${duoRows}</tbody></table>` : ''}
   ${best.length ? `<h2>💬 Meilleures justifications</h2>${quotes}` : ''}

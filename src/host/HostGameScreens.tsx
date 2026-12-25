@@ -4,7 +4,7 @@ import { useImageUrl } from '../lib/photoStore';
 import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
 import { narrator } from './narrator/narrator';
 import { wheelEvent } from '../utils/modifiers';
-import { eligibleActiveIds, skipStatus, sortedPlayers } from '../lib/room';
+import { cheatersOf, eligibleActiveIds, rankedRoom, skipStatus, sortedPlayers } from '../lib/room';
 import { useServerNow } from '../lib/hooks';
 import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
@@ -73,7 +73,7 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
               {done && <span className="absolute -right-2 -bottom-1 text-2xl leading-none">✅</span>}
             </div>
             <div className="min-w-0">
-              <div className={`truncate leading-tight font-extrabold ${many ? 'text-[1.4rem]' : 'text-3xl'}`} style={{ color: nameColor(p.color) }}>{p.name}</div>
+              <div className={`truncate leading-tight font-extrabold ${many ? 'text-[1.4rem]' : 'text-3xl'}`} style={{ color: nameColor(p.color) }}>{p.cheater && '🚨 '}{p.name}</div>
               <div className={`font-bold tabular-nums ${many ? 'text-lg leading-tight' : 'text-xl'}`}>
                 {room.settings.hideLeaderboardBeforeFinal ? '•••' : `${p.score} pts`}
               </div>
@@ -748,7 +748,9 @@ export function HostLeaderboard({ room }: { room: RoomState }) {
 export const finalTrophies = (room: RoomState) =>
   computeTrophies(Object.values(room.history ?? {}), room.players ?? {});
 
-export function summaryText(room: RoomState): string {
+export function summaryText(full: RoomState): string {
+  const room = rankedRoom(full);
+  const cheaters = cheatersOf(full);
   const players = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const date = new Date().toLocaleDateString('fr-FR');
   const trophies = finalTrophies(room);
@@ -758,6 +760,7 @@ export function summaryText(room: RoomState): string {
     `Mode : ${room.meta.activeMode ?? '-'} · ${room.meta.totalQuestions} questions`,
     '',
     ...players.map(([, p], i) => `${i + 1}. ${p.name} — ${p.score} pts`),
+    ...(cheaters.length ? [`🚨 Hors classement pour triche : ${cheaters.map(([, p]) => p.name).join(', ')}`] : []),
     ...(teams.length ? ['', 'Équipes (moyenne par joueur) :'] : []),
     ...teams.map((t, i) => `${i + 1}. ${t.name} — ${t.average} pts`),
     ...(trophies.length ? ['', 'Trophées :'] : []),
@@ -766,10 +769,12 @@ export function summaryText(room: RoomState): string {
 }
 
 export function HostFinal({ room, actions, step }: { room: RoomState; actions: HostActions; step: FinalStep }) {
-  return step === 'done' ? <FinalResults room={room} actions={actions} /> : <FinalSuspense room={room} step={step} />;
+  return step === 'done' ? <FinalResults full={room} actions={actions} /> : <FinalSuspense room={rankedRoom(room)} step={step} />;
 }
 
-function FinalResults({ room, actions }: { room: RoomState; actions: HostActions }) {
+function FinalResults({ full, actions }: { full: RoomState; actions: HostActions }) {
+  const room = rankedRoom(full);
+  const cheaters = cheatersOf(full);
   const trophies = finalTrophies(room);
   const top = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
   const podium = [top[1], top[0], top[2]];
@@ -780,9 +785,9 @@ function FinalResults({ room, actions }: { room: RoomState; actions: HostActions
   const exportSummary = async () => {
     // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
     try {
-      await navigator.clipboard.writeText(summaryText(room));
+      await navigator.clipboard.writeText(summaryText(full));
     } catch { /* presse-papier indisponible */ }
-    downloadBlob(new Blob([summaryHtml(room)], { type: 'text/html' }), `souvenirs-soiree-noel-${new Date().toISOString().slice(0, 10)}.html`);
+    downloadBlob(new Blob([summaryHtml(full)], { type: 'text/html' }), `souvenirs-soiree-noel-${new Date().toISOString().slice(0, 10)}.html`);
   };
   return (
     <div className={`flex h-full flex-col px-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4 ${compact ? 'gap-3 py-5' : 'gap-6 py-8'}`}>
@@ -828,6 +833,9 @@ function FinalResults({ room, actions }: { room: RoomState; actions: HostActions
             </div>
           ))}
         </div>
+      )}
+      {cheaters.length > 0 && (
+        <div className="text-center text-xl font-bold">🚨 Hors classement pour triche : {cheaters.map(([, p]) => p.name).join(', ')}</div>
       )}
       <div className="flex justify-center gap-4">
         <button className="btn-ghost px-6 py-3 text-xl" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📄 Exporter le résumé</button>

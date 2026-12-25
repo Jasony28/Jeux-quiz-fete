@@ -11,8 +11,9 @@ import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
 import {
-  averageScore, eligibleActiveIds, playersOf, roomPath, skipStatus,
+  averageScore, canDisqualify, eligibleActiveIds, playersOf, roomPath, skipStatus,
 } from '../lib/room';
+import { soundManager } from '../utils/soundManager';
 import type {
   Difficulty, GameMode, HistoryEntry, JokerId, Player, PrepState, PublicQuestion, RevealData, RoomState,
   Settings, Submission,
@@ -686,7 +687,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         const r = get();
         const scores: Record<string, unknown> = {};
         if (resetScores) {
-          for (const [pid] of playersOf(r)) scores[`players/${pid}/score`] = 0;
+          for (const [pid] of playersOf(r)) {
+            scores[`players/${pid}/score`] = 0;
+            scores[`players/${pid}/cheater`] = null;
+          }
           scores.rankBase = Object.fromEntries(playersOf(r).map(([pid]) => [pid, 0]));
         }
         if (mode === 'photos') {
@@ -829,6 +833,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         if (p) update({ [`players/${pid}/active`]: !p.active });
       },
 
+      /** Tricheur : retiré du classement final (annulable). */
+      toggleCheater: (pid: string) => {
+        const r = get();
+        const p = r.players?.[pid];
+        if (!p || (!p.cheater && !canDisqualify(r))) return;
+        update({ [`players/${pid}/cheater`]: p.cheater ? null : true });
+        if (!p.cheater) soundManager.play('chambrage');
+      },
+
       removePlayer: (pid: string) => update({ [`players/${pid}`]: null, [`currentSubmissions/${pid}`]: null }),
 
       backToMenu(keepScores: boolean) {
@@ -850,7 +863,11 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           reveal: null,
           bets: null,
         };
-        if (!keepScores) for (const [pid] of playersOf(r)) patch[`players/${pid}/score`] = 0;
+        if (!keepScores)
+          for (const [pid] of playersOf(r)) {
+            patch[`players/${pid}/score`] = 0;
+            patch[`players/${pid}/cheater`] = null;
+          }
         update(patch);
       },
 

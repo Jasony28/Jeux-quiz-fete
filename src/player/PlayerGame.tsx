@@ -7,7 +7,7 @@ import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/
 import { GUESS_PREFIX, shrinkImage } from '../lib/photoStore';
 import { backend } from '../lib/backend';
 import { serverNow, useFinalStep, useServerNow } from '../lib/hooks';
-import { canSkip, eligibleActiveIds, roomPath, skipStatus, sortedPlayers } from '../lib/room';
+import { canSkip, eligibleActiveIds, rankedRoom, roomPath, skipStatus, sortedPlayers } from '../lib/room';
 import type { Difficulty, JokerId, Player, RoomState, Submission } from '../types';
 import { Garland, ShakingGift } from '../components/Decor';
 import { Avatar, Confetti, PauseOverlay, formatPts, nameColor } from '../components/ui';
@@ -502,7 +502,7 @@ function PhoneRanking({ ranking, playerId, moves }: { ranking: [string, Player][
           <li key={id} className={`flex items-center gap-3 rounded-2xl px-3 py-1.5 ${mine ? 'bg-or text-sapin' : 'bg-sapin/75 ring-1 ring-white/10'}`}>
             <span className={`w-8 shrink-0 text-center text-xl font-black ${mine ? '' : 'text-or'}`}>{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
             <Avatar player={p} size={34} />
-            <span className="min-w-0 flex-1 truncate text-lg font-bold" style={mine ? undefined : { color: nameColor(p.color) }}>{p.name}</span>
+            <span className="min-w-0 flex-1 truncate text-lg font-bold" style={mine ? undefined : { color: nameColor(p.color) }}>{p.cheater && '🚨 '}{p.name}</span>
             {!!moves?.[id] && <span className={`shrink-0 text-sm font-black ${mine ? '' : moves[id] > 0 ? 'text-houx' : 'text-canneberge'}`}>{moves[id] > 0 ? `▲${moves[id]}` : `▼${-moves[id]}`}</span>}
             <span className="shrink-0 font-black tabular-nums">{p.score.toLocaleString('fr-FR')} pts</span>
           </li>
@@ -634,7 +634,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   const mySub = room.currentSubmissions?.[playerId];
   const myVote = room.currentVotes?.[playerId];
   const myResult = room.reveal?.results?.[playerId];
-  const ranking = sortedPlayers(room).sort((a, b) => b[1].score - a[1].score);
+  // Classement final : sans les tricheurs désignés par l'hôte.
+  const standings = phase === 'FINAL_AWARDS' ? rankedRoom(room) : room;
+  const ranking = sortedPlayers(standings).sort((a, b) => b[1].score - a[1].score);
   const myRank = ranking.findIndex(([id]) => id === playerId) + 1;
 
   // Podium à suspense : le téléphone n'affiche rien avant la TV.
@@ -846,12 +848,13 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     const hidden = phase === 'LEADERBOARD' && room.settings.hideLeaderboardBeforeFinal;
     body = (
       <Center>
-        <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
-        {phase === 'FINAL_AWARDS' && myRank <= 3 && <Confetti count={60} />}
-        {!hidden && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
+        <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (!myRank ? '🚨' : myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
+        {phase === 'FINAL_AWARDS' && myRank >= 1 && myRank <= 3 && <Confetti count={60} />}
+        {!myRank && <div className="text-3xl font-black text-balance">Hors classement pour triche !</div>}
+        {!hidden && myRank > 0 && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
         {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} moves={phase === 'LEADERBOARD' ? rankMoves(room).moves : null} />}
-        {!hidden && (phase === 'LEADERBOARD' || finalStep !== 'first') && <PhoneTeams room={room} playerId={playerId} />}
-        {finalStep === 'done' && <SouvenirCard room={room} />}
+        {!hidden && (phase === 'LEADERBOARD' || finalStep !== 'first') && <PhoneTeams room={standings} playerId={playerId} />}
+        {finalStep === 'done' && <SouvenirCard key={ranking.map(([id]) => id).join()} room={room} />}
       </Center>
     );
   } else {

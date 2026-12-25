@@ -1,4 +1,5 @@
 import type { RoomState } from '../types';
+import { rankedRoom } from '../lib/room';
 import { teamRanking } from './teams';
 
 /** Étapes du podium à suspense, dans l'ordre. « done » : tout est affiché. */
@@ -8,14 +9,15 @@ const DURATION: Record<Exclude<FinalStep, 'done'>, number> = { intro: 3500, thir
 
 /** Déroulé, déduit de l'heure de début (`meta.finalAt`) : TV et téléphones restent synchronisés. */
 function timeline(room: RoomState): Exclude<FinalStep, 'done'>[] {
-  const n = Object.keys(room.players ?? {}).length;
+  const players = rankedRoom(room).players ?? {};
+  const n = Object.keys(players).length;
   return [
     'intro',
     ...(n >= 3 ? ['third' as const] : []),
     ...(n >= 2 ? ['second' as const] : []),
     'drum',
     'first',
-    ...(teamRanking(room.players ?? {}).length ? ['team' as const] : []),
+    ...(teamRanking(players).length ? ['team' as const] : []),
   ];
 }
 

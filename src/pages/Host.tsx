@@ -22,6 +22,7 @@ import { useHostSounds } from '../host/useHostSounds';
 import { soundManager, useSound } from '../utils/soundManager';
 import { narrator, useNarratorState } from '../host/narrator/narrator';
 import { useNarrator } from '../host/narrator/useNarrator';
+import { CheaterPanel } from '../host/CheaterPanel';
 import { NarratorPanel } from '../host/narrator/NarratorPanel';
 
 let pendingRoom: Promise<string> | null = null;
@@ -156,6 +157,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
   useNarrator(room, code, finalStep);
   const voice = useNarratorState();
   const [narratorPanel, setNarratorPanel] = useState(false);
+  const [cheaterPanel, setCheaterPanel] = useState(false);
   // Petit écran : les réglages (son, narrateur, menu…) se rangent derrière un bouton ⚙️.
   const [tools, setTools] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -276,10 +278,19 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
             className={`flex items-center gap-2 mini:absolute mini:right-2 mini:bottom-full mini:mb-2 mini:max-w-[96vw] mini:flex-wrap mini:justify-end mini:rounded-2xl mini:bg-sapin mini:p-2 mini:ring-2 mini:ring-or ${tools ? '' : 'mini:hidden'}`}
           >
           {inGame && <button className="btn-ghost px-3 py-1.5" onClick={() => { setTools(false); actions.backToMenu(true); }}>☰ Menu</button>}
+          {inGame && (
+            <button
+              className="btn-ghost px-3 py-1.5"
+              title="Retirer un tricheur du classement final"
+              onClick={() => { setTools(false); setNarratorPanel(false); setCheaterPanel((v) => !v); }}
+            >
+              🚨 Tricheur
+            </button>
+          )}
           <button
             className="btn-ghost px-3 py-1.5"
             title="Réglages du narrateur (voix, vitesse, lecture des questions)"
-            onClick={() => { setTools(false); setNarratorPanel((v) => !v); }}
+            onClick={() => { setTools(false); setCheaterPanel(false); setNarratorPanel((v) => !v); }}
           >
             {voice.settings.enabled ? '🎙️' : '🤐'} Narrateur <span className="kbd">N</span>
           </button>
@@ -310,6 +321,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
         </div>
       </footer>
       {narratorPanel && <NarratorPanel onClose={() => setNarratorPanel(false)} />}
+      {inGame && cheaterPanel && <CheaterPanel room={room} actions={actions} onClose={() => setCheaterPanel(false)} />}
       {inGame && <ReactionsOverlay room={room} />}
       {room.meta.paused && <PauseOverlay big onResume={actions.togglePause} />}
     </div>

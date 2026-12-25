@@ -195,6 +195,8 @@ export interface Player {
   teamAt?: number | null;
   score: number;
   active: boolean;
+  /** Désigné tricheur par l'hôte : joue encore, mais hors du classement final. */
+  cheater?: boolean | null;
   isBot: boolean;
   joinedAtQuestion: number;
   joinedAt: number;
