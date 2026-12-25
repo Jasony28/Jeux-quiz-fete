@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_DROP_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   ROUND_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
@@ -664,11 +664,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
   const finishDrop = useCallback(() => {
     const r = roomRef.current;
     if (!r || r.meta.phase !== 'PHOTO_DROP') return;
-    if (!dropReady(r)) {
-      // Temps écoulé sans assez de photos : retour au menu.
-      update({ 'meta/phase': 'MODE_MENU', 'meta/phaseEndsAt': null, photoUploads: null, photoCounts: null });
-      return;
-    }
+    if (!dropReady(r)) return;
     update({ ...roundPatch(r, 'photos', shuffle(usablePhotos(r))), 'meta/roundIndex': r.meta.roundIndex, photoUploads: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomRef, update]);
@@ -701,7 +697,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             'meta/phase': 'PHOTO_DROP',
             'meta/introTitle': null,
             'meta/introSubtitle': null,
-            'meta/phaseEndsAt': serverNow() + PHOTO_DROP_SECONDS * 1000,
+            // Pas de chrono : on attend tout le monde, ou Espace.
+            'meta/phaseEndsAt': null,
             'meta/prep': null,
             photoUploads: null,
             photoCounts: null,
@@ -916,8 +913,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         const counts = r.photoCounts ?? {};
         const active = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
         const allSent = active.length >= 2 && active.every((id) => (counts[id] ?? 0) >= per);
-        const timeUp = !!m.phaseEndsAt && now >= m.phaseEndsAt;
-        if ((allSent && dropReady(r)) || (timeUp && ingesting.current === 0)) once(`drop-${m.roundIndex}`, finishDrop);
+        if (allSent && dropReady(r)) once(`drop-${m.roundIndex}`, finishDrop);
       }
 
       if (m.phase === 'INTRO_ROUND' && m.phaseEndsAt && now >= m.phaseEndsAt) {

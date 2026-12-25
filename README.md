@@ -322,7 +322,7 @@ répondre mais ne sont jamais cachés. Pendant la question, les selfies sont rem
 
 1. **Dépôt** : au lancement, chaque joueur choisit 1 à 5 photos de sa galerie (réglage « Photos par joueur »,
    3 par défaut). Le téléphone montre un aperçu (✕ pour retirer), réduit les photos (1024 px, JPEG) puis les envoie.
-   La TV affiche qui a fini (✅) ; la partie démarre quand tout le monde a envoyé ses photos, au bout de 2 minutes,
+   La TV affiche qui a fini (✅) ; la partie démarre quand tout le monde a envoyé ses photos (sans limite de temps),
    ou avec `Espace` (photos d'au moins 2 joueurs).
 2. **Jeu** : les photos passent sur la TV dans un **ordre 100 % aléatoire**. Chacun choisit sur son téléphone à
    qui appartient la photo. Le propriétaire voit « 🤫 C'est TA photo » et choisit quelqu'un pour brouiller les

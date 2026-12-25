@@ -226,7 +226,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
       <main ref={mainRef} className="relative z-10 min-h-0 flex-1 mini:overflow-y-auto">
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
         {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
-        {phase === 'PHOTO_DROP' && <HostPhotoDrop room={room} now={now} per={photosPerPlayer(room)} />}
+        {phase === 'PHOTO_DROP' && <HostPhotoDrop room={room} per={photosPerPlayer(room)} />}
         {phase === 'INTRO_ROUND' && <HostIntro room={room} />}
         {phase === 'WHEEL' && <HostWheel room={room} />}
         {phase === 'FINALE_BET' && <HostBet room={room} now={now} />}

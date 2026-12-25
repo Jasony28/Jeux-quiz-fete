@@ -588,12 +588,11 @@ function WhoseReveal({ room }: { room: RoomState }) {
 }
 
 /** « À qui la photo ? » : dépôt des photos depuis les téléphones. */
-export function HostPhotoDrop({ room, now, per }: { room: RoomState; now: number; per: number }) {
+export function HostPhotoDrop({ room, per }: { room: RoomState; per: number }) {
   const players = sortedPlayers(room).filter(([, p]) => p.active);
   const counts = room.photoCounts ?? {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const senders = players.filter(([id]) => (counts[id] ?? 0) > 0).length;
-  const left = room.meta.paused ? room.meta.remainingMsOnPause ?? 0 : Math.max(0, (room.meta.phaseEndsAt ?? now) - now);
   return (
     <div className="flex h-full flex-col items-center gap-8 p-10 text-center">
       <div className="font-display text-8xl leading-none text-or">📸 Envoyez vos photos !</div>
@@ -616,8 +615,7 @@ export function HostPhotoDrop({ room, now, per }: { room: RoomState; now: number
         })}
       </div>
       <div className="mt-auto text-2xl">
-        <b className="text-or">{total}</b> photo{total > 1 ? 's' : ''} reçue{total > 1 ? 's' : ''} ·
-        {' '}début dans <b className="tabular-nums">{Math.ceil(left / 1000)} s</b>
+        <b className="text-or">{total}</b> photo{total > 1 ? 's' : ''} reçue{total > 1 ? 's' : ''}
         <span className="opacity-60"> · </span>
         {senders >= 2
           ? <span className="opacity-80"><span className="kbd">Espace</span> pour commencer sans attendre</span>

@@ -111,7 +111,6 @@ export const MODES = [
 export const GUESS_POINTS = 100;
 /** Pour le propriétaire, par joueur qui s'est trompé. */
 export const GUESS_FOOLED_POINTS = 50;
-export const PHOTO_DROP_SECONDS = 120;
 export const PHOTO_GUESS_DEFAULT = 3;
 /** Photos envoyées par les téléphones : petites (transit par le serveur). */
 export const GUESS_PHOTO_MAX_SIDE = 1024;
