@@ -4,12 +4,14 @@ import { useImageUrl } from '../lib/photoStore';
 import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
 import { narrator } from './narrator/narrator';
 import { wheelEvent } from '../utils/modifiers';
-import { cheatersOf, eligibleActiveIds, rankedRoom, skipStatus, sortedPlayers } from '../lib/room';
+import { cheatersOf, rankedRoom, skipStatus, sortedPlayers } from '../lib/room';
 import { useServerNow } from '../lib/hooks';
 import type { Player, PlayerResult, RoomState } from '../types';
 import { computeTrophies } from '../utils/trophies';
 import { summaryHtml } from '../utils/exportSummary';
-import { freeVoters } from './useHostEngine';
+import { answeringIds, freeVoters } from './useHostEngine';
+import { BluffOptions, BluffReveal } from './HostBluff';
+import { bluffAuthor } from '../utils/bluff';
 import { ShakingGift } from '../components/Decor';
 import { MysteryFace } from '../components/Mystery';
 import { parseSelfieId } from '../utils/selfies';
@@ -56,12 +58,13 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
   const subs = room.currentSubmissions ?? {};
   const eligible = room.currentQuestion?.eligible ?? {};
   // « Qui se cache là ? » : pas de selfie sous la tête mystère, ce serait donner la réponse.
+  const author = bluffAuthor(room);
   const hideFaces = room.currentQuestion?.mode === 'selfies';
   const many = players.length > 6;
   return (
     <div className={`grid gap-2 ${players.length > 6 ? 'grid-cols-6' : 'grid-flow-col auto-cols-fr'} mini:gap-1 portrait:grid-flow-row! portrait:grid-cols-3!`}>
       {players.map(([id, p]) => {
-        const waiting = showSubmitted && p.active && eligible[id] && !subs[id];
+        const waiting = showSubmitted && p.active && eligible[id] && !subs[id] && id !== author;
         const done = showSubmitted && !!subs[id];
         return (
           <div
@@ -70,6 +73,7 @@ export function PlayerStrip({ room, showSubmitted }: { room: RoomState; showSubm
           >
             <div className="relative">
               <Avatar player={hideFaces ? { ...p, photo: null } : p} size={many ? 50 : 60} dim={!!waiting} />
+              {showSubmitted && id === author && <span className="absolute -right-2 -bottom-1 text-2xl leading-none">🤥</span>}
               {done && <span className="absolute -right-2 -bottom-1 text-2xl leading-none">✅</span>}
             </div>
             <div className="min-w-0">
@@ -136,6 +140,7 @@ const INSTRUCTIONS = {
   vote_double: '🔮 Votez… puis pronostiquez qui aura la majorité !',
   free_text: '✍️ Écrivez la réponse la plus drôle (60 caractères max)',
   whose: '📱 Devinez sur vos téléphones à qui appartient cette photo !',
+  bluff: '📱 Une seule réponse est vraie : trouvez-la sur vos téléphones !',
 } as const;
 
 /** Grille des réponses libres : 2 colonnes (≤ 6) ou 3 colonnes (≤ 12). */
@@ -293,7 +298,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
       </div>
     );
   }
-  const ids = voteStep ? freeVoters(room) : eligibleActiveIds(room);
+  const ids = voteStep ? freeVoters(room) : answeringIds(room);
   const subs = voteStep ? room.currentVotes ?? {} : room.currentSubmissions ?? {};
   const submitted = ids.filter((id) => subs[id]).length;
   return (
@@ -321,6 +326,7 @@ export function HostQuestion({ room, now }: { room: RoomState; now: number }) {
         ) : (
           <h1 className={`max-w-6xl font-question font-extrabold leading-tight text-balance ${voteStep ? 'text-4xl' : `carte-noel mini:px-6! mini:py-3! mini:text-4xl! px-14 ${q.lyrics || q.audioUrl ? 'py-6 text-5xl' : 'py-10 text-6xl'}`}`}>{q.prompt}</h1>
         )}
+        {q.kind === 'bluff' && <BluffOptions room={room} />}
         {q.lyrics && <Lyrics text={q.lyrics} />}
         {q.hint && <div className="text-3xl text-or/90">💡 {q.hint}</div>}
         {q.kind === 'quiz' ? (
@@ -492,6 +498,8 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
         </>
       ) : q.kind === 'whose' ? (
         <WhoseReveal room={room} />
+      ) : q.kind === 'bluff' ? (
+        <BluffReveal room={room} />
       ) : q.kind === 'free_text' ? (
         <div className="flex-1 overflow-auto"><FreeAnswersGrid room={room} reveal /></div>
       ) : (

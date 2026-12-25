@@ -110,6 +110,16 @@ export function computeTrophies(history: HistoryEntry[], players: Record<string,
     }
   }
 
+  // Pinocchio d'or : joueurs piégés au Grand Bluff.
+  const fooled: Record<string, number> = {};
+  for (const h of history) {
+    if (h.kind !== 'bluff') continue;
+    for (const [id, n] of Object.entries(h.votesReceived ?? {})) if (exists(id)) fooled[id] = (fooled[id] ?? 0) + n;
+  }
+  const pin = best(fooled, 'max');
+  push({ id: 'pinocchio', emoji: '🤥', title: 'Le Pinocchio d’or', desc: 'Le plus grand menteur de la soirée' }, pin,
+    `${plural(pin.value, 'joueur')} piégé${pin.value > 1 ? 's' : ''}`, pin.value > 0);
+
   // Plume du Réveillon : justifications écrites.
   const plume: Record<string, number> = {};
   for (const h of history) for (const id of Object.keys(h.comments ?? {})) if (exists(id)) plume[id] = (plume[id] ?? 0) + 1;

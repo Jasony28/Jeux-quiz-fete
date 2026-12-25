@@ -62,6 +62,7 @@ export const FAMILLE_KINDS = {
   free_text: { emoji: "✍️", label: "Réponse libre" },
   dossier: { emoji: "📁", label: "Dossier" },
   whose: { emoji: "📸", label: "À qui la photo ?" },
+  bluff: { emoji: "🤥", label: "Le Grand Bluff" },
 } as const;
 
 export const GENERATIONS = [
@@ -103,6 +104,7 @@ export const MODES = [
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
   { id: "photos", emoji: "📸", label: "À qui la photo ?", desc: "Chacun envoie des photos de sa galerie… devinez à qui elles sont !" },
   { id: "selfies", emoji: "🕵️", label: "Qui se cache là ?", desc: "Un selfie flouté ou zoomé se dévoile… reconnaissez la tête le plus vite possible !" },
+  { id: "bluff", emoji: "🤥", label: "Le Grand Bluff", desc: "Inventez 2 mensonges sur votre question… et piégez tous les autres !" },
 ] as const;
 
 /* ---- À qui la photo ? -------------------------------------------- */
@@ -132,6 +134,16 @@ export const SELFIE_PROMPTS = [
   "Vous reconnaissez cette personne ?",
   "C'est qui, ça ?",
 ] as const;
+
+/* ---- Le Grand Bluff ----------------------------------------------- */
+
+/** Vraie réponse trouvée. */
+export const BLUFF_TRUTH_POINTS = 100;
+/** Pour l'auteur, par joueur tombé dans un de ses mensonges. */
+export const BLUFF_FOOLED_POINTS = 100;
+/** Temps d'écriture : pour la première question, puis pour chaque question en plus. */
+export const BLUFF_WRITE_SECONDS = 120;
+export const BLUFF_WRITE_EXTRA_SECONDS = 60;
 
 /* ---- Le Grand Bêtisier ------------------------------------------- */
 

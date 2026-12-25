@@ -4,8 +4,11 @@ import type { Bet, GameMode, ModifierId, PlayerResult, QuestionKind } from '../t
 /** Événements de la roue compatibles avec un mode. */
 export function wheelEventsFor(mode: GameMode | null | undefined): ModifierId[] {
   if (!mode) return [];
-  const quiz = mode !== 'famille' && mode !== 'betisier' && mode !== 'photos' && mode !== 'selfies';
-  return WHEEL_EVENTS.filter((e) => e.modes === 'all' || (e.modes === 'quiz') === quiz).map((e) => e.id);
+  const quiz = mode !== 'famille' && mode !== 'betisier' && mode !== 'photos' && mode !== 'selfies' && mode !== 'bluff';
+  return WHEEL_EVENTS.filter((e) => e.modes === 'all' || (e.modes === 'quiz') === quiz)
+    // Au Grand Bluff, tout l'intérêt est de voir qui s'est fait piéger.
+    .filter((e) => mode !== 'bluff' || e.id !== 'anonymous')
+    .map((e) => e.id);
 }
 
 export const wheelEvent = (id: ModifierId | null | undefined) => WHEEL_EVENTS.find((e) => e.id === id);

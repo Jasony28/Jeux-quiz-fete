@@ -1,7 +1,7 @@
 import { useReducer, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS, WHEEL_EVERY,
+  BLUFF_FOOLED_POINTS, BLUFF_TRUTH_POINTS, GENERATIONS, INTENSITIES, MAX_PLAYERS, MODES, SPEED_BONUS_MODES, TIMER_OPTIONS, WHEEL_EVERY,
 } from '../config/gameConfig';
 import { DATA, isQuizMode } from '../data';
 import { MAX_PHOTOS, addPhotos, clearPhotos, removePhoto, useImageUrl, usePhotoIds } from '../lib/photoStore';
@@ -198,7 +198,7 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 
 /** Papier cadeau de chaque jeu (assez foncé pour un titre clair). */
 const MODE_PAPER: Record<GameMode, string> = {
-  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', dessins: '#1f6f78', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8',
+  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', dessins: '#1f6f78', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8', bluff: '#8a3b2a',
 };
 
 const poolSize = (mode: GameMode) => (mode === 'photos' || mode === 'selfies' ? 0 : DATA[mode].length);
@@ -295,7 +295,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
         </button>
       </div>
       {error && <div className="hidden text-center font-bold text-canneberge mini:block">{error}</div>}
-      <div className="grid grid-cols-4 gap-3 xl:grid-cols-8 portrait:grid-cols-2! [@media(max-height:820px)]:gap-2">
+      <div className="grid grid-cols-5 gap-3 xl:grid-cols-9 portrait:grid-cols-2! [@media(max-height:820px)]:gap-2">
         {MODES.map((m) => (
           <button
             key={m.id}
@@ -304,9 +304,9 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             className={`card relative flex flex-col text-left transition ${mode === m.id ? 'z-10 scale-[1.04] ring-4 ring-or' : 'opacity-85 hover:opacity-100'}`}
           >
             {mode === m.id && <Bow className="absolute -top-4 left-1/2 z-10 w-16 -translate-x-1/2" />}
-            <div className="flex min-h-[6.5rem] items-center gap-2 rounded-t-3xl border-b-4 border-or px-3 py-3 [@media(max-height:820px)]:block [@media(max-height:820px)]:min-h-0 [@media(max-height:820px)]:py-2" style={{ background: MODE_PAPER[m.id] }}>
+            <div className="flex min-h-[6.5rem] items-center gap-1.5 rounded-t-3xl border-b-4 border-or px-2.5 py-3 [@media(max-height:820px)]:block [@media(max-height:820px)]:min-h-0 [@media(max-height:820px)]:py-2" style={{ background: MODE_PAPER[m.id] }}>
               <div className="text-4xl [@media(max-height:820px)]:hidden">{m.emoji}</div>
-              <div className="font-display text-[1.4rem] leading-tight text-balance [@media(max-height:820px)]:text-lg">
+              <div className="font-display text-[1.2rem] leading-tight text-balance [@media(max-height:820px)]:text-lg">
                 <span className="hidden [@media(max-height:820px)]:inline">{m.emoji} </span>{m.label}
               </div>
             </div>
@@ -335,6 +335,13 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             value={s.photoGuessCount ?? 3}
             options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
             onChange={(v) => set({ photoGuessCount: v })}
+          />
+        ) : mode === 'bluff' ? (
+          <Choice
+            label="Questions par joueur"
+            value={s.bluffPerPlayer ?? 1}
+            options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))}
+            onChange={(v) => set({ bluffPerPlayer: v })}
           />
         ) : mode === 'generations' ? (
           <Choice
@@ -420,6 +427,12 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
               Les photos de la partie précédente sont effacées de ce PC. +100 si tu trouves le bon propriétaire ; le propriétaire gagne +50 par joueur piégé.
             </div>
           </>
+        )}
+        {mode === 'bluff' && (
+          <div className="col-span-full rounded-xl bg-white/5 px-3 py-2 text-sm opacity-80">
+            🤥 Au lancement, chacun reçoit sur son téléphone une question différente avec la vraie réponse, et invente 2 mensonges.
+            Ensuite, tout le monde répond aux questions des autres : +{BLUFF_TRUTH_POINTS} si tu trouves la vérité, +{BLUFF_FOOLED_POINTS} pour l’auteur par joueur piégé.
+          </div>
         )}
         {mode === 'betisier' && (
           <>

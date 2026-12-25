@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   betisierSpicy: false,
   betisierPhotos: true,
   photoGuessCount: 3,
+  bluffPerPlayer: 1,
 };
 
 export function initialMeta(now: number): Meta {

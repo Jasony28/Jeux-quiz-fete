@@ -5,6 +5,8 @@ export type Phase =
   | 'MODE_MENU'
   /** « À qui la photo ? » : les joueurs envoient leurs photos depuis leur téléphone. */
   | 'PHOTO_DROP'
+  /** « Le Grand Bluff » : chacun invente deux mensonges pour sa question. */
+  | 'BLUFF_WRITE'
   | 'INTRO_ROUND'
   | 'QUESTION'
   | 'LOCKED_SUSPENSE'
@@ -22,8 +24,8 @@ export type AvatarId = (typeof AVATARS)[number]['id'];
 export type MusicType = (typeof ROUND_TYPES)[number]['id'];
 export type Intensity = (typeof INTENSITIES)[number]['id'];
 export type Difficulty = 'cash' | 'carre' | 'duo';
-export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier' | 'whose';
-export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text' | 'whose'>;
+export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier' | 'whose' | 'bluff';
+export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text' | 'whose' | 'bluff'>;
 export type JokerId = 'double' | 'shield' | 'poker';
 /** Événements de la Roue du Père Noël. */
 export type ModifierId = 'double' | 'turbo' | 'poison' | 'immunity' | 'cash_only' | 'anonymous' | 'swap' | 'normal';
@@ -89,6 +91,24 @@ export interface BetisierQuestion {
   spicy?: boolean;
   /** Pistes d'inspiration (bouton « Inspire-moi »). */
   ideas: string[];
+}
+
+/** Le Grand Bluff : une anecdote vraie, et de fausses réponses de secours. */
+export interface BluffQuestion {
+  id: string;
+  category: string;
+  prompt: string;
+  truth: string;
+  /** Utilisées si l'auteur n'a pas écrit ses mensonges à temps (et par les bots). */
+  decoys: string[];
+}
+
+/** Question confiée à un joueur, avec la vraie réponse (montrée sur son téléphone seulement). */
+export interface BluffTask {
+  id: string;
+  prompt: string;
+  category: string;
+  truth: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -180,6 +200,8 @@ export interface Settings {
   betisierPhotos?: boolean;
   /** « À qui la photo ? » : photos à envoyer par joueur. */
   photoGuessCount?: number;
+  /** « Le Grand Bluff » : questions par joueur. */
+  bluffPerPlayer?: number;
 }
 
 export interface Player {
@@ -231,6 +253,9 @@ export interface PublicQuestion {
   image?: string | null;
   /** Bêtisier : pistes d'inspiration. */
   ideas?: string[];
+  /** Grand Bluff : auteur des mensonges et les 3 propositions (1 vraie, 2 fausses). */
+  authorId?: string | null;
+  bluffOptions?: { id: string; text: string }[];
   /** free_text (étape vote) : réponses anonymisées, ordre mélangé. */
   freeAnswers?: { id: string; text: string }[];
   /** Joueurs concernés par cette question (snapshot au démarrage). */
@@ -306,6 +331,9 @@ export interface RevealData {
   modifierNote?: string | null;
   /** « À qui la photo ? » : propriétaire de la photo. */
   ownerId?: string | null;
+  /** Grand Bluff : la vraie proposition, et celles écrites par l'auteur. */
+  truthId?: string | null;
+  lieIds?: string[];
   /** Échange de Noël : joueurs dont les scores totaux ont été échangés. */
   swap?: { from: string; to: string } | null;
 }
@@ -359,6 +387,9 @@ export interface RoomState {
   photoUploads?: Record<string, Record<string, PhotoUpload>>;
   /** Nombre de photos reçues par joueur (confirmé par l'hôte). */
   photoCounts?: Record<string, number>;
+  /** Grand Bluff : questions confiées à chaque joueur, et mensonges écrits (joueur → « n0 » → a / b). */
+  bluffTasks?: Record<string, BluffTask[]>;
+  bluffLies?: Record<string, Record<string, { a: string; b: string }>>;
 }
 
 export interface PhotoUpload {

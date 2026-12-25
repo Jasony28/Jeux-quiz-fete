@@ -16,6 +16,7 @@ import { Faces } from '../components/Teams';
 import { winnerShown } from '../utils/finale';
 import { teamOf, teamRanking } from '../utils/teams';
 import { SouvenirCard } from './SouvenirCard';
+import { PlayerBluffAnswer, PlayerBluffAuthor, PlayerBluffResult, PlayerBluffWrite } from './PlayerBluff';
 import { TeamPicker } from './TeamPicker';
 import { rankMoves } from '../utils/rankMoves';
 import { betAmount, wheelEvent } from '../utils/modifiers';
@@ -29,7 +30,7 @@ const DIFFS: { id: Difficulty; label: string; desc: string; emoji: string; papie
 /** Un papier cadeau par proposition. */
 const PAPIERS = ['#b8283a', '#1b7a56', '#23698f', '#a8551c'];
 
-function Center({ children }: { children: React.ReactNode }) {
+export function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>;
 }
 
@@ -670,6 +671,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'PHOTO_DROP') {
     const per = Math.max(1, Math.min(5, room.settings.photoGuessCount ?? 3));
     body = <PlayerPhotoDrop key={room.meta.roundIndex} code={code} room={room} playerId={playerId} per={per} />;
+  } else if (phase === 'BLUFF_WRITE') {
+    body = <PlayerBluffWrite key={room.meta.roundIndex} code={code} room={room} playerId={playerId} timer={<MiniTimer room={room} />} />;
   } else if (phase === 'WHEEL') {
     body = <PlayerWheel room={room} />;
   } else if (phase === 'FINALE_BET') {
@@ -680,6 +683,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     const mt = ROUND_TYPES.find((t) => t.id === q.musicType);
     if (!q.eligible[playerId]) {
       body = <Center><div className="text-5xl">⏳</div><div className="text-xl font-bold">Bienvenue ! Tu rejoins la partie à la prochaine question.</div></Center>;
+    } else if (q.kind === 'bluff' && q.authorId === playerId) {
+      body = <PlayerBluffAuthor room={room} playerId={playerId} />;
     } else if (showStep) {
       body = (
         <Center>
@@ -710,7 +715,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <Center>
           <div className="text-6xl">📨</div>
           <div className="font-display text-4xl leading-tight">Réponse envoyée !</div>
-          {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{mySub.answerValue}</div>}
+          {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{q.bluffOptions?.find((o) => o.id === mySub.answerValue)?.text ?? mySub.answerValue}</div>}
           {mySub.freeText && (
             <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">
               {betisier ? <PhoneBlank prompt={q.prompt} answer={mySub.freeText} /> : `« ${mySub.freeText} »`}
@@ -742,7 +747,9 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
             </div>
           )}
           {q.hint && <div className="text-center text-or">💡 {q.hint}</div>}
-          {q.kind === 'whose' ? (
+          {q.kind === 'bluff' ? (
+            <PlayerBluffAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
+          ) : q.kind === 'whose' ? (
             <WhoseAnswer key={room.meta.questionStartedAt} room={room} playerId={playerId} code={code} submit={submit} />
           ) : q.kind === 'quiz' ? (
             <QuizAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
@@ -761,6 +768,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'REVEAL') {
     if (!myResult) body = <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
     else if (myResult.asleep) body = <Center><div className="text-7xl">😴</div><div className="font-display text-4xl leading-tight">Endormi !</div><div className="opacity-70">Pas de réponse cette fois.</div></Center>;
+    else if (q?.kind === 'bluff') body = <PlayerBluffResult room={room} playerId={playerId} result={myResult} />;
     else if (q?.kind === 'whose') {
       const ownerName = room.reveal?.answer || '???';
       const isOwner = room.reveal?.ownerId === playerId;

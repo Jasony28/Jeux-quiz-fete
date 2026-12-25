@@ -11,6 +11,7 @@ import { HostBet, HostWheel } from '../host/HostV2Screens';
 import {
   BACKUP_EVERY_MS, clearBackup, loadBackup, restoredState, saveBackup, shouldOfferRestore, type HostBackup,
 } from '../lib/hostBackup';
+import { HostBluffWrite } from '../host/HostBluff';
 import { HostLobby, HostMenu } from '../host/HostLobbyMenu';
 import {
   HostFinal, HostIntro, HostLeaderboard, HostPhotoDrop, HostQuestion, HostReveal, HostSuspense,
@@ -227,6 +228,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
         {phase === 'LOBBY' && <HostLobby code={code} room={room} actions={actions} />}
         {phase === 'MODE_MENU' && <HostMenu room={room} actions={actions} />}
         {phase === 'PHOTO_DROP' && <HostPhotoDrop room={room} per={photosPerPlayer(room)} />}
+        {phase === 'BLUFF_WRITE' && <HostBluffWrite room={room} now={now} />}
         {phase === 'INTRO_ROUND' && <HostIntro room={room} />}
         {phase === 'WHEEL' && <HostWheel room={room} />}
         {phase === 'FINALE_BET' && <HostBet room={room} now={now} />}
@@ -268,7 +270,7 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
                   🎡 Roue <span className="kbd">W</span>
                 </button>
               )}
-              {(['PHOTO_DROP', 'INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) || (phase === 'FINAL_AWARDS' && finalStep !== 'done')) && (
+              {(['PHOTO_DROP', 'BLUFF_WRITE', 'INTRO_ROUND', 'REVEAL', 'LEADERBOARD', 'LOCKED_SUSPENSE', 'WHEEL', 'FINALE_BET'].includes(phase) || (phase === 'FINAL_AWARDS' && finalStep !== 'done')) && (
                 <button className="btn-or px-3 py-1.5" onClick={actions.next}>Suivant <span className="kbd bg-sapin/20">Espace</span></button>
               )}
             </>

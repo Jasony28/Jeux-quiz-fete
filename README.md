@@ -335,6 +335,22 @@ répondre mais ne sont jamais cachés. Pendant la question, les selfies sont rem
   partie précédente sont effacées du PC au lancement suivant. Le propriétaire de chaque photo n'est jamais
   écrit sur le serveur avant la révélation.
 
+## 🤥 Le Grand Bluff : déroulé
+
+1. **Mensonges** (2 min, +1 min par question en plus) : chaque joueur reçoit sur son téléphone une question **différente**
+   avec sa vraie réponse, et invente **2 fausses réponses**. Un mensonge égal à la vérité est refusé.
+   La TV affiche qui a fini ; `Espace` n'attend plus les retardataires (dès qu'un joueur a fini).
+2. **Questions** : les questions passent une à une, avec 3 propositions (1 vraie, 2 fausses). Tout le monde répond,
+   sauf l'auteur, qui garde son sérieux.
+3. **Révélation** : la vérité, et qui est tombé dans quel mensonge.
+
+- **Points** : +100 pour la vérité ; l'auteur gagne **+100 par joueur piégé**. Pas de finale ×2 (elle n'avantagerait
+  que l'auteur de la dernière question).
+- Réglage « Questions par joueur » : 1 (par défaut), 2 ou 3. Il faut au moins 2 joueurs.
+- Pas écrit à temps ? Le jeu glisse des fausses réponses toutes prêtes (`decoys`), qui ne rapportent rien à l'auteur.
+- Trophée : 🤥 Le Pinocchio d'or.
+- Fichier : `src/data/bluff.json` — `{ "id", "category", "prompt", "truth" (courte), "decoys": [3 fausses réponses] }`.
+
 ## Barème
 
 | | Cash | Carré | Duo |

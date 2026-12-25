@@ -1,4 +1,4 @@
-import { BASE_POINTS, CONTRE_GENERATION_BONUS, GUESS_FOOLED_POINTS, GUESS_POINTS, VOTE_POINTS } from '../config/gameConfig';
+import { BLUFF_FOOLED_POINTS, BLUFF_TRUTH_POINTS, BASE_POINTS, CONTRE_GENERATION_BONUS, GUESS_FOOLED_POINTS, GUESS_POINTS, VOTE_POINTS } from '../config/gameConfig';
 import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, SpeedBonusMode, Submission, VoteKind } from '../types';
 import { fuzzyMatch, isNumericAnswer, normalize } from './fuzzyMatch';
 import { computeRanks, speedBonus } from './speedBonus';
@@ -357,4 +357,48 @@ export function computeWhoseResults(input: WhoseScoringInput): {
     owner.base = owner.points = fooled * GUESS_FOOLED_POINTS * multiplier;
   }
   return { results, voteCounts };
+}
+
+/* ------------------------------------------------------------------ */
+/* Le Grand Bluff                                                      */
+/* ------------------------------------------------------------------ */
+
+export interface BluffScoringInput {
+  submissions: Record<string, Submission>;
+  eligibleIds: string[];
+  authorId: string | null;
+  truthId: string;
+  /** Propositions écrites par l'auteur (les fausses réponses de secours ne lui rapportent rien). */
+  lieIds: string[];
+  multiplier: number;
+}
+
+/**
+ * +100 pour chaque joueur qui trouve la vérité ; l'auteur gagne +100 par joueur tombé
+ * dans un de ses mensonges (`votesReceived` = nombre de joueurs piégés).
+ */
+export function computeBluffResults(input: BluffScoringInput): { results: Record<string, PlayerResult> } {
+  const { submissions, eligibleIds, authorId, truthId, lieIds, multiplier } = input;
+  const results: Record<string, PlayerResult> = {};
+  let fooled = 0;
+  for (const pid of eligibleIds) {
+    const r = emptyResult();
+    results[pid] = r;
+    if (pid === authorId) continue;
+    const sub = submissions[pid];
+    r.answerValue = sub?.answerValue ?? null;
+    r.submittedAt = sub?.submittedAt ?? null;
+    if (!r.answerValue) {
+      r.asleep = true;
+    } else if (r.answerValue === truthId) {
+      r.correct = r.exact = true;
+      r.base = r.points = BLUFF_TRUTH_POINTS * multiplier;
+    } else if (lieIds.includes(r.answerValue)) fooled++;
+  }
+  const author = authorId ? results[authorId] : undefined;
+  if (author) {
+    author.votesReceived = fooled;
+    author.base = author.points = fooled * BLUFF_FOOLED_POINTS * multiplier;
+  }
+  return { results };
 }

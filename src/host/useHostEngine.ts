@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  AVATARS, BLUFF_WRITE_EXTRA_SECONDS, BLUFF_WRITE_SECONDS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   ROUND_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
-import { DATA, getBetisierQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
+import { DATA, getBetisierQuestion, getBluffQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
 import { GUESS_PREFIX, guessPhotos, photoIds, shrinkImage } from '../lib/photoStore';
 import { buildBetisierPlaylist, fillPlayers, isPhotoId, photoQuestion } from '../utils/betisier';
+import {
+  MIN_BLUFF_PLAYERS, bluffAuthor, bluffOptions, bluffReady, buildBluffPlaylist, dealBluff, liesDone, parseBluffId, writtenLies,
+} from '../utils/bluff';
+import { pickFresh } from '../utils/questionHistory';
 import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
@@ -19,7 +23,7 @@ import type {
   Settings, Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
-import { computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
+import { computeBluffResults, computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
 import { finalProgress } from '../utils/finale';
 import { MIN_SELFIES, buildSelfiePlaylist, hideableIds, parseSelfieId } from '../utils/selfies';
@@ -152,6 +156,21 @@ export function photoOwnerId(r: RoomState): string | null {
   return owner && r.players?.[owner] ? owner : null;
 }
 
+/** Grand Bluff : les 3 propositions d'une manche. Toujours le même tirage pour une même partie. */
+function bluffRound(code: string, r: RoomState, id: string) {
+  const ref = parseBluffId(id);
+  const task = ref ? r.bluffTasks?.[ref.playerId]?.[ref.n] : undefined;
+  if (!ref || !task) return null;
+  const decoys = getBluffQuestion(task.id)?.decoys ?? [];
+  return { ...bluffOptions(task, writtenLies(r, ref.playerId, ref.n), decoys, `${code}:${r.meta.roundIndex}:${id}`), task, authorId: ref.playerId };
+}
+
+/** Joueurs dont on attend la réponse (au Grand Bluff, l'auteur regarde les autres se tromper). */
+export function answeringIds(r: RoomState): string[] {
+  const author = bluffAuthor(r);
+  return eligibleActiveIds(r).filter((id) => id !== author);
+}
+
 function botFreeText(): Submission {
   return { freeText: pick(BOT_FREE_TEXTS), submittedAt: 0 };
 }
@@ -201,7 +220,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const baseTimer = mode === 'selfies' ? Math.min(SELFIE_SECONDS, r.settings.timerSeconds) : r.settings.timerSeconds;
       const timer = modifier === 'turbo' ? Math.min(TURBO_SECONDS, baseTimer) : baseTimer;
 
-      const partyFinale = r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+      // Grand Bluff : pas de finale ×2, elle n'avantagerait que l'auteur de la dernière question.
+      const partyFinale = mode !== 'bluff' && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
       let question: PublicQuestion;
       if (mode === 'selfies') {
         question = {
@@ -212,6 +232,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         question = {
           id, mode, kind: 'whose', eligible, image: id, isFinale: partyFinale,
           prompt: GUESS_PROMPTS[hashSeed(`${code}:${id}`) % GUESS_PROMPTS.length],
+        };
+      } else if (mode === 'bluff') {
+        const b = bluffRound(code, r, id);
+        if (!b) return;
+        question = {
+          id, mode, kind: 'bluff', eligible, prompt: b.task.prompt, category: b.task.category,
+          authorId: b.authorId, bluffOptions: b.options,
         };
       } else if (mode === 'betisier') {
         const bq = isPhotoId(id) ? photoQuestion(id, `${code}:${r.meta.roundIndex}`) : getBetisierQuestion(id);
@@ -349,6 +376,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     if (q.kind === 'whose') {
       return { multiplier, ...computeWhoseResults({ submissions, eligibleIds, ownerId: photoOwnerId(r), multiplier, speedBonusMode: q.mode === 'selfies' ? r.settings.speedBonusMode ?? 'doux' : undefined }) };
     }
+    if (q.kind === 'bluff') {
+      const b = bluffRound(code, r, q.id);
+      return {
+        multiplier,
+        ...computeBluffResults({
+          submissions, eligibleIds, authorId: q.authorId ?? null, truthId: b?.truthId ?? '', lieIds: b?.lieIds ?? [], multiplier,
+        }),
+      };
+    }
     if (q.kind === 'free_text') {
       return {
         multiplier,
@@ -402,13 +438,16 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const { results, multiplier, voteCounts, majorityIds, modifierNote, scores, swap } = computeResults(r, overrides, scoresBefore);
     const dossierId = q.kind === 'dossier' ? dossierAnswerId(r) : null;
     const ownerId = q.kind === 'whose' ? photoOwnerId(r) : null;
-    const answer = q.kind === 'quiz'
+    const bluff = q.kind === 'bluff' ? bluffRound(code, r, q.id) : null;
+    const answer = bluff ? bluff.task.truth
+      : q.kind === 'quiz'
       ? getQuizQuestion(q.id)!.answer
       : dossierId ? r.players?.[dossierId]?.name ?? ''
       : ownerId ? r.players?.[ownerId]?.name ?? '' : '';
     const reveal: RevealData = {
       questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier,
       modifier: q.modifier ?? null, modifierNote, swap, ownerId,
+      truthId: bluff?.truthId, lieIds: bluff?.lieIds,
       freeVotes: q.kind === 'free_text' ? r.currentVotes ?? {} : undefined,
       freeAuthors: q.kind === 'free_text' ? r.freeAuthors ?? {} : undefined,
     };
@@ -442,7 +481,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       'meta/phaseEndsAt': autoAdvanceAt(r),
       'meta/audioPlaying': false,
     });
-  }, [roomRef, update]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, roomRef, update]);
 
   /** Arbitrage Hôte : accepte / refuse une réponse puis recalcule toute la question. */
   const setOverride = useCallback(
@@ -564,7 +604,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           const mt = ROUND_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
           if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS, next);
         }
-        const famFinale = isPartyMode(r.meta.activeMode) && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+        const famFinale = r.meta.activeMode !== 'bluff' && isPartyMode(r.meta.activeMode) && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
         if (famFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS, next);
       }
       if (!prep.bet && finale) return startBet(index, prep);
@@ -601,6 +641,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       reveal: null,
       history: null,
       bets: null,
+      bluffTasks: null,
+      bluffLies: null,
       rankBase: currentScores(r),
     };
   };
@@ -669,6 +711,28 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomRef, update]);
 
+  /** Grand Bluff : fin de l'écriture, place aux questions. */
+  const finishWriting = useCallback(() => {
+    const r = roomRef.current;
+    if (!r || r.meta.phase !== 'BLUFF_WRITE') return;
+    // Un joueur parti sans rien écrire : sa question n'intéresse plus personne.
+    const playlist = (r.meta.playlist ?? []).filter((id) => {
+      const ref = parseBluffId(id);
+      return !!ref && (r.players?.[ref.playerId]?.active || writtenLies(r, ref.playerId, ref.n).length > 0);
+    });
+    if (!playlist.length) {
+      update({ 'meta/phase': 'MODE_MENU', 'meta/phaseEndsAt': null });
+      return;
+    }
+    update({
+      'meta/phase': 'INTRO_ROUND',
+      'meta/playlist': playlist,
+      'meta/totalQuestions': playlist.length,
+      'meta/introSubtitle': 'Une seule réponse est vraie… ne vous faites pas avoir !',
+      'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
+    });
+  }, [roomRef, update]);
+
   /* ---- Actions Hôte ---------------------------------------------- */
 
   const actions = useMemo(() => {
@@ -706,6 +770,20 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           void guessPhotos.clear().then(() => update(patch));
           return null;
         }
+        if (mode === 'bluff') {
+          const ids = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
+          if (ids.length < MIN_BLUFF_PLAYERS) return `Il faut au moins ${MIN_BLUFF_PLAYERS} joueurs pour bluffer.`;
+          const per = Math.max(1, Math.min(3, r.settings.bluffPerPlayer ?? 1));
+          const tasks = dealBluff(ids, pickFresh(mode, DATA.bluff, ids.length * per), per);
+          update({
+            ...roundPatch(r, mode, buildBluffPlaylist(tasks)),
+            ...scores,
+            bluffTasks: tasks,
+            'meta/phase': 'BLUFF_WRITE',
+            'meta/phaseEndsAt': serverNow() + (BLUFF_WRITE_SECONDS + (per - 1) * BLUFF_WRITE_EXTRA_SECONDS) * 1000,
+          });
+          return null;
+        }
         if (mode === 'selfies' && hideableIds(r).length < MIN_SELFIES)
           return `Il faut au moins ${MIN_SELFIES} selfies. Sur les téléphones : « 🤳 Ajouter mon selfie ».`;
         const playlist = mode === 'selfies' ? buildSelfiePlaylist(hideableIds(r)) : mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
@@ -725,6 +803,10 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           case 'PHOTO_DROP':
             // Espace : on commence avec les photos déjà reçues (2 joueurs minimum).
             if (dropReady(r)) once(`drop-${r.meta.roundIndex}`, finishDrop);
+            return undefined;
+          case 'BLUFF_WRITE':
+            // Espace : on n'attend plus les retardataires (sans effet tant que personne n'a fini).
+            if (Object.keys(r.bluffTasks ?? {}).some((id) => liesDone(r, id) > 0)) once(`bluff-${r.meta.roundIndex}`, finishWriting);
             return undefined;
           case 'INTRO_ROUND':
             return once(`intro-${questionIndex}-${r.meta.phaseEndsAt}`, () => advanceTo(questionIndex, { intro: true }));
@@ -859,6 +941,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           hostOverrides: null,
           reveal: null,
           bets: null,
+          bluffTasks: null,
+          bluffLies: null,
         };
         if (!keepScores)
           for (const [pid] of playersOf(r)) {
@@ -886,7 +970,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomRef, update, lockQuestion, startFreeVote, startVoting, revealQuestion, advanceTo, startWheel, setOverride, finishDrop]);
+  }, [roomRef, update, lockQuestion, startFreeVote, startVoting, revealQuestion, advanceTo, startWheel, setOverride, finishDrop, finishWriting]);
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
@@ -914,6 +998,20 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         const active = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
         const allSent = active.length >= 2 && active.every((id) => (counts[id] ?? 0) >= per);
         if (allSent && dropReady(r)) once(`drop-${m.roundIndex}`, finishDrop);
+      }
+
+      // Grand Bluff : mensonges des bots, puis on enchaîne quand tout le monde a écrit (ou fin du temps).
+      if (m.phase === 'BLUFF_WRITE') {
+        const authors = Object.keys(r.bluffTasks ?? {}).filter((id) => r.players?.[id]?.active);
+        for (const pid of authors) {
+          if (!r.players![pid].isBot) continue;
+          r.bluffTasks![pid].forEach((task, n) => once(`botlies-${m.roundIndex}-${pid}-${n}`, () => {
+            const [a, b] = shuffle(getBluffQuestion(task.id)?.decoys ?? []);
+            backend.set(`${path}/bluffLies/${pid}/n${n}`, { a, b });
+          }));
+        }
+        if ((authors.length > 0 && authors.every((id) => bluffReady(r, id))) || (m.phaseEndsAt && now >= m.phaseEndsAt))
+          once(`bluff-${m.roundIndex}`, finishWriting);
       }
 
       if (m.phase === 'INTRO_ROUND' && m.phaseEndsAt && now >= m.phaseEndsAt) {
@@ -957,7 +1055,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         }
         for (const [pid, delay] of Object.entries(bots.current.plan)) {
           const bot = r.players?.[pid];
-          if (!bot?.active || !q.eligible[pid] || now < bots.current.start + delay || step === 'show') continue;
+          if (!bot?.active || !q.eligible[pid] || now < bots.current.start + delay || step === 'show' || pid === q.authorId) continue;
           if (step === 'vote') {
             if (votes[pid]) continue;
             const authors = r.freeAuthors ?? {};
@@ -970,6 +1068,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           once(`bot-${stepKey}-${pid}`, () => {
             const sub = q.kind === 'quiz' ? botQuizAnswer(q)
               : q.kind === 'free_text' ? botFreeText()
+              : q.kind === 'bluff' ? { answerValue: pick(q.bluffOptions ?? []).id, submittedAt: 0 }
               : q.kind === 'whose' ? { targetId: pick((q.mode === 'selfies' ? hideableIds(r) : eligibleActiveIds(r)).filter((id) => id !== pid)) ?? null, submittedAt: 0 }
               : botVote(pid, r);
             backend.set(`${path}/currentSubmissions/${pid}`, clean({ ...sub, submittedAt: now }));
@@ -985,7 +1084,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           const voters = freeVoters(r);
           if ((voters.length > 0 && voters.every((id) => votes[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
         } else {
-          const ids = eligibleActiveIds(r);
+          const ids = answeringIds(r);
           if ((ids.length > 0 && ids.every((id) => subs[id])) || timeUp) once(`lock-${m.questionStartedAt}`, lockQuestion);
         }
       }
@@ -1036,7 +1135,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       timers.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, startVoting, revealQuestion, actions, ingestPhoto, botPhotos, finishDrop]);
+  }, [roomRef, path, update, advanceTo, lockQuestion, startFreeVote, startVoting, revealQuestion, actions, ingestPhoto, botPhotos, finishDrop, finishWriting]);
 
   return actions;
 }

@@ -226,6 +226,9 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
     case 'PHOTO_DROP':
       narrator.say('photoDrop');
       return;
+    case 'BLUFF_WRITE':
+      narrator.say('bluffWrite');
+      return;
     case 'FINALE_BET':
       narrator.say('finaleBet');
       return;
@@ -270,6 +273,15 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
         const tease = pickTease(results, names, wrongStreaks);
         if (tease) items.push(narrator.line(tease.key, tease.vars));
         narrator.enqueue(items);
+        return;
+      }
+      if (q.kind === 'bluff') {
+        const author = q.authorId ? names[q.authorId] : null;
+        const guessers = ids.filter((id) => id !== q.authorId && !results[id].asleep);
+        const fooled = q.authorId ? results[q.authorId]?.votesReceived ?? 0 : 0;
+        const found = guessers.filter((id) => results[id].correct).length;
+        const key = !author || guessers.length < 2 ? 'bluffTruth' : fooled === guessers.length ? 'bluffAll' : found === guessers.length ? 'bluffNone' : 'bluffTruth';
+        narrator.say(key, { name: author ?? '', answer: rev.answer });
         return;
       }
       if (q.kind === 'whose') {
