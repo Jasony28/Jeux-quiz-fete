@@ -119,8 +119,8 @@ describe('tirage sans répétition', () => {
     }
   });
 
-  it('Quiz Dessins animés : 130 questions, épreuves alternées, chaque générique a son extrait', () => {
-    expect(DATA.dessins).toHaveLength(130);
+  it('Quiz Dessins animés : 180 questions, épreuves alternées, chaque générique a son extrait', () => {
+    expect(DATA.dessins).toHaveLength(180);
     const types = TOON_TYPES.map((t) => t.id as string);
     for (const q of DATA.dessins) {
       expect(types, q.id).toContain(q.musicType);
