@@ -1,3 +1,4 @@
+import { randomCharacter } from '../utils/look';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   AVATARS, BLUFF_WRITE_EXTRA_SECONDS, BLUFF_WRITE_SECONDS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
@@ -900,6 +901,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             name, avatar, color, generation: pick(GENERATIONS).id, duoId: 'Solo', score: startScore,
             active: true, isBot: true, joinedAtQuestion: r.meta.questionIndex, joinedAt: Date.now() + i,
             jokers: { double: true, shield: true, poker: true },
+            character: randomCharacter(),
           };
           patch[`players/b_${Math.random().toString(36).slice(2, 7)}`] = bot;
         }

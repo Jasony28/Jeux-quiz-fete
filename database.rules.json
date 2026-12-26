@@ -27,6 +27,47 @@
         }
       }
     },
+    "wallets": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['earned', 'at'])",
+        "earned": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "games": {
+          "$game": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "owned": {
+          "$item": {
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "character": {
+          "look": {
+            "$option": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            }
+          },
+          "gear": {
+            "$slot": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "rooms": {
       "$room": {
         ".read": true,

@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { AVATARS, PLAYER_COLORS } from '../config/gameConfig';
 import { Garland, Scene } from '../components/Decor';
 import { type AccountState, deleteProfile, saveProfile, useAccount } from '../lib/account';
+import { Character } from '../components/Character';
+import { coinsOf } from '../utils/economy';
+import { Coins } from '../player/Wardrobe';
 import { AccountStrip } from '../player/AccountPanel';
 import { type ProfileDraft, ProfileFields } from '../player/ProfileFields';
 
@@ -42,7 +45,7 @@ function AccountForm({ account }: { account: AccountState }) {
     setMessage(ok ? '✅ Profil enregistré' : 'Profil enregistré sur cet appareil seulement : le compte en ligne est injoignable.');
   };
   const erase = async () => {
-    if (!confirm('Effacer ton profil du jeu (prénom, photo, couleur) ?')) return;
+    if (!confirm('Effacer ton profil du jeu (prénom, photo, couleur), ton perso, tes pièces et tous tes achats ? C’est définitif.')) return;
     setBusy(true);
     const ok = await deleteProfile();
     setBusy(false);
@@ -54,6 +57,15 @@ function AccountForm({ account }: { account: AccountState }) {
     <div className="mx-auto flex max-w-md flex-col gap-4 p-4 pb-36">
       <h1 className="text-center font-display text-4xl text-or">Mon compte</h1>
       <AccountStrip />
+      <Link to="/boutique" className="card flex items-center gap-4 p-4">
+        <Character player={{ ...draft, character: account.wallet.character }} height={110} />
+        <span className="flex-1">
+          <span className="block font-display text-2xl text-or">Mon perso</span>
+          <span className="block text-lg">Look et boutique</span>
+          <Coins n={coinsOf(account.wallet)} className="text-xl" />
+        </span>
+        <span className="text-3xl text-or" aria-hidden="true">→</span>
+      </Link>
       <ProfileFields value={draft} onChange={(p) => { setDraft((d) => ({ ...d, ...p })); setMessage(null); }} />
       <p className="text-center text-sm opacity-75">
         {google ? 'Ton profil te suit sur tous les appareils où tu te connectes.' : 'En invité, ton profil reste sur cet appareil.'} Il sera proposé à ta prochaine partie.

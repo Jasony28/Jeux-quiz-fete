@@ -206,7 +206,48 @@ button:disabled { cursor: not-allowed; }
 
 @keyframes eq { from { transform: scaleY(0.15) } to { transform: scaleY(1) } }
 
+/* ---- Personnages ------------------------------------------------------ */
+
+.perso { display: block; overflow: visible; }
+.perso g, .perso text { transform-box: view-box; transform-origin: 100px 284px; }
+/* Miroirs : attribut SVG `transform`, sans décalage d’origine. */
+.perso g[transform] { transform-origin: 0 0; }
+.perso-repos { animation: persoRepos 3.2s ease-in-out infinite; }
+.perso .perso-tete { transform-origin: 100px 134px; animation: persoTete 5s ease-in-out infinite; }
+.perso .perso-bras { transform-origin: 76px 148px; animation: persoBras .5s ease-in-out infinite; }
+.perso .perso-animal { transform-origin: 18px 284px; animation: persoAnimal 2.6s ease-in-out infinite; }
+.perso .perso-helice { transform-origin: 100px 3px; animation: persoHelice .35s linear infinite; }
+.perso-flotte { animation: persoFlotte 3s ease-in-out infinite; }
+.perso-lueur { animation: bulb 1.4s ease-in-out infinite; }
+.perso-bravo { animation: persoSaut .7s ease-in-out infinite; }
+.perso-danse-saut { animation: persoSaut .6s ease-in-out infinite; }
+.perso-danse-twist { animation: persoTwist .7s ease-in-out infinite; }
+.perso-danse-vague { animation: persoVague 1.4s ease-in-out infinite; }
+.perso-danse-robot { animation: persoRobot 2s steps(1) infinite; }
+.perso-danse-lapin { animation: persoLapin .9s ease-in-out infinite; }
+.perso-danse-toupie { animation: persoToupie 1s linear infinite; }
+.perso-danse-moonwalk { animation: persoMoonwalk 3s ease-in-out infinite; }
+.perso .perso-danse-salto { transform-origin: 100px 160px; animation: persoSalto 2s ease-in-out infinite; }
+.perso-danse-levitation { animation: persoLevitation 3s ease-in-out infinite; }
+
+@keyframes persoRepos { 50% { transform: scaleY(.985) } }
+@keyframes persoTete { 0%, 100% { transform: rotate(-2deg) } 50% { transform: rotate(2deg) } }
+@keyframes persoBras { 50% { transform: rotate(18deg) } }
+@keyframes persoAnimal { 0%, 70%, 100% { transform: none } 80% { transform: translateY(-10px) } 90% { transform: scaleY(.92) } }
+@keyframes persoHelice { 50% { transform: scaleX(.1) } }
+@keyframes persoFlotte { 50% { transform: translateY(-9px) } }
+@keyframes persoSaut { 0%, 100% { transform: scaleY(.94) } 50% { transform: translateY(-15px) } }
+@keyframes persoTwist { 0%, 100% { transform: skewX(-9deg) } 50% { transform: skewX(9deg) } }
+@keyframes persoVague { 0%, 100% { transform: rotate(-9deg) } 25% { transform: translateY(-8px) } 50% { transform: rotate(9deg) } 75% { transform: translateY(-8px) } }
+@keyframes persoRobot { 0% { transform: rotate(-7deg) } 25% { transform: translateY(-7px) } 50% { transform: rotate(7deg) } 75% { transform: scaleX(-1) } }
+@keyframes persoLapin { 0%, 100% { transform: scale(1.08, .86) } 30% { transform: translate(-16px, -24px) } 50% { transform: scale(1.08, .86) } 80% { transform: translate(16px, -24px) } }
+@keyframes persoToupie { 0% { transform: scaleX(1) } 50% { transform: scaleX(-1) } 100% { transform: scaleX(1) } }
+@keyframes persoMoonwalk { 0%, 100% { transform: translateX(26px) skewX(6deg) } 48% { transform: translateX(-26px) skewX(6deg) } 52% { transform: translateX(-26px) skewX(-6deg) } 96% { transform: translateX(26px) skewX(-6deg) } }
+@keyframes persoSalto { 0%, 30% { transform: none } 45% { transform: translateY(-26px) rotate(120deg) } 60% { transform: translateY(-26px) rotate(260deg) } 75%, 100% { transform: rotate(360deg) } }
+@keyframes persoLevitation { 0%, 100% { transform: translateY(-14px) rotate(-2deg) } 50% { transform: translateY(-28px) rotate(2deg) } }
+
 @media (prefers-reduced-motion: reduce) {
+  .perso * { animation: none !important; }
   .snowflake, .sleigh, .confetti { display: none; }
   .star, .bulb, .smoke, .window-glow, .rays, .gift-shake, .gift-lid, .animate-drum { animation: none; }
 }

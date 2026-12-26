@@ -28,6 +28,8 @@ function overflows(main: HTMLElement): boolean {
   const walker = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT);
   while (walker.nextNode()) {
     const el = walker.currentNode as HTMLElement;
+    // Personnages : leurs emojis flottants et danses peuvent dépasser sans gêner.
+    if (el.namespaceURI === 'http://www.w3.org/2000/svg') continue;
     const leaf = el.tagName === 'IMG' || el.tagName === 'BUTTON'
       || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue!.trim());
     if (!leaf) continue;

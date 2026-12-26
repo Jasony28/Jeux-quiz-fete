@@ -1,3 +1,9 @@
+import { Character } from '../components/Character';
+import { useAccount } from '../lib/account';
+import { coinsOf } from '../utils/economy';
+import { cleanCharacter } from '../utils/look';
+import { CoinReward, useCoinReward } from './CoinReward';
+import { Coins, Wardrobe } from './Wardrobe';
 import { useEffect, useRef, useState } from 'react';
 import {
   BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, ROUND_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
@@ -644,6 +650,16 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   const finalStep = useFinalStep(room, 700);
   const suspense = finalStep !== null && !winnerShown(finalStep);
 
+  const { status, wallet } = useAccount();
+  const [shopping, setShopping] = useState(false);
+  const pay = useCoinReward(code, room, playerId, phase === 'FINAL_AWARDS' && !suspense);
+  // Le personnage affiché sur la TV suit celui de l'atelier.
+  const mine = JSON.stringify(cleanCharacter(wallet.character));
+  const onTv = me.character ? JSON.stringify(cleanCharacter(me.character)) : null;
+  useEffect(() => {
+    if (status !== 'loading' && mine !== onTv) void backend.set(`${roomPath(code)}/players/${playerId}/character`, JSON.parse(mine));
+  }, [status, mine, onTv, code, playerId]);
+
   const submit = (s: Omit<Submission, 'submittedAt'>) => {
     navigator.vibrate?.(30);
     backend.set(`${roomPath(code)}/currentSubmissions/${playerId}`, JSON.parse(JSON.stringify({ ...s, submittedAt: serverNow() })));
@@ -660,7 +676,10 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else if (phase === 'LOBBY' || phase === 'MODE_MENU') {
     body = (
       <Center>
-        <Avatar player={me} size={96} />
+        <button className="flex flex-col items-center gap-2" onClick={() => setShopping(true)}>
+          <Character player={me} height={210} />
+          <span className="btn-or px-6 py-3 text-lg">🛍️ Mon perso · <Coins n={coinsOf(wallet)} /></span>
+        </button>
         <div className="font-display text-5xl" style={{ color: nameColor(me.color) }}>{me.name}</div>
         <div className="opacity-70">{phase === 'LOBBY' ? 'Regarde la TV, la partie va bientôt commencer…' : 'L’hôte choisit le prochain jeu…'}</div>
         {!me.photo && <button className="btn-or mt-4 px-6 py-3 text-lg" onClick={onEdit}>🤳 Ajouter mon selfie</button>}
@@ -858,8 +877,10 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       <Center>
         <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (!myRank ? '🚨' : myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
         {phase === 'FINAL_AWARDS' && myRank >= 1 && myRank <= 3 && <Confetti count={60} />}
+        {phase === 'FINAL_AWARDS' && myRank > 0 && <Character player={me} height={190} pose={myRank <= 3 ? 'danse' : 'bravo'} />}
         {!myRank && <div className="text-3xl font-black text-balance">Hors classement pour triche !</div>}
         {!hidden && myRank > 0 && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
+        {pay && pay.total > 0 && <CoinReward pay={pay} onShop={() => setShopping(true)} />}
         {hidden ? <div className="text-2xl text-or">Suspense…</div> : <PhoneRanking ranking={ranking} playerId={playerId} moves={phase === 'LEADERBOARD' ? rankMoves(room).moves : null} />}
         {!hidden && (phase === 'LEADERBOARD' || finalStep !== 'first') && <PhoneTeams room={standings} playerId={playerId} />}
         {finalStep === 'done' && <SouvenirCard key={ranking.map(([id]) => id).join()} room={room} />}
@@ -868,6 +889,10 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
   } else {
     body = <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
   }
+
+  // La boutique se referme toute seule quand le jeu reprend.
+  if (shopping && me.active && (phase === 'LOBBY' || phase === 'MODE_MENU' || (phase === 'FINAL_AWARDS' && !suspense)))
+    return <div className="relative z-10 h-dvh"><Wardrobe player={me} onClose={() => setShopping(false)} /></div>;
 
   return (
     <div className="mx-auto flex min-h-full max-w-md flex-col">

@@ -85,6 +85,7 @@ export function JoinForm({ code, room, existingId, onDone }: {
         isBot: false,
         joinedAtQuestion: room.meta.questionIndex,
         joinedAt: Date.now(),
+        character: account.wallet.character,
         jokers: { double: true, shield: true, poker: true },
       };
       const id = newPlayerId();

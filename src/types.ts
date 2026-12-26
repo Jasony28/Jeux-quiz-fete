@@ -1,3 +1,4 @@
+import type { Character } from './utils/look';
 import type { AVATARS, GENERATIONS, MODES, ROUND_TYPES, INTENSITIES } from './config/gameConfig';
 
 export type Phase =
@@ -209,6 +210,8 @@ export interface Player {
   avatar: AvatarId;
   /** Selfie (petit JPEG en data URL) affiché à la place de l'avatar. */
   photo?: string | null;
+  /** Personnage : apparence et accessoires portés. */
+  character?: Character | null;
   color: string;
   generation: GenerationId;
   /** Nom de l'équipe (« Solo » = sans équipe). */

@@ -5,6 +5,7 @@ import Home from './pages/Home';
 // Chargement séparé : l'écran TV (moteur, sons, narrateur) n'est jamais téléchargé par les téléphones.
 const Host = lazy(() => import('./pages/Host'));
 const Account = lazy(() => import('./pages/Account'));
+const Shop = lazy(() => import('./pages/Shop'));
 const Play = lazy(() => import('./pages/Play'));
 
 const Loading = () => <div className="grid h-full place-items-center font-display text-3xl text-or">Chargement…</div>;
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/host" element={<Host />} />
           <Route path="/play" element={<Play />} />
           <Route path="/compte" element={<Account />} />
+          <Route path="/boutique" element={<Shop />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

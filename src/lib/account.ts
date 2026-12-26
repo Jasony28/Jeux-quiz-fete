@@ -10,6 +10,8 @@
 import { useSyncExternalStore } from 'react';
 import type { Auth, GoogleAuthProvider } from 'firebase/auth';
 import { backend } from './backend';
+import { type Wallet, buy, cleanWallet, credit, emptyWallet, isEmptyWallet, mergeWallets } from '../utils/economy';
+import type { Character } from '../utils/look';
 import { type Profile, cleanProfile, firstName } from '../utils/profile';
 
 export interface AccountState {
@@ -18,6 +20,8 @@ export interface AccountState {
   email: string | null;
   uid: string | null;
   profile: Partial<Profile>;
+  /** Pièces, achats et personnage. */
+  wallet: Wallet;
 }
 
 type AuthModule = typeof import('firebase/auth');
@@ -25,6 +29,9 @@ type AuthModule = typeof import('firebase/auth');
 const GUEST_KEY = 'gsn_profile';
 const accountKey = (uid: string) => `gsn_profile_${uid}`;
 const profilePath = (uid: string) => `profiles/${uid}`;
+// Séparé du profil : tant que ses règles ne sont pas publiées, le profil continue de s'enregistrer.
+const walletPath = (uid: string) => `wallets/${uid}`;
+const walletKey = (uid: string | null) => (uid ? `gsn_wallet_${uid}` : 'gsn_wallet');
 
 const readLocal = (key: string): Partial<Profile> => {
   try {
@@ -33,7 +40,14 @@ const readLocal = (key: string): Partial<Profile> => {
     return {};
   }
 };
-const writeLocal = (key: string, p: Partial<Profile>) => {
+const readWallet = (uid: string | null): Wallet => {
+  try {
+    return cleanWallet(JSON.parse(localStorage.getItem(walletKey(uid)) || 'null'));
+  } catch {
+    return emptyWallet();
+  }
+};
+const writeLocal = (key: string, p: Partial<Profile> | Wallet) => {
   try {
     localStorage.setItem(key, JSON.stringify(p));
   } catch {
@@ -41,14 +55,14 @@ const writeLocal = (key: string, p: Partial<Profile>) => {
   }
 };
 
-let state: AccountState = { status: 'loading', email: null, uid: null, profile: {} };
+let state: AccountState = { status: 'loading', email: null, uid: null, profile: {}, wallet: emptyWallet() };
 const listeners = new Set<() => void>();
 const setState = (next: AccountState) => {
   state = next;
   listeners.forEach((l) => l());
 };
 
-const guestState = (status: AccountState['status']): AccountState => ({ status, email: null, uid: null, profile: readLocal(GUEST_KEY) });
+const guestState = (status: AccountState['status']): AccountState => ({ status, email: null, uid: null, profile: readLocal(GUEST_KEY), wallet: readWallet(null) });
 
 let auth: Auth | null = null;
 let mod: AuthModule | null = null;
@@ -85,11 +99,25 @@ async function start() {
       } catch {
         /* règles pas encore publiées ou hors ligne : profil de l'appareil */
       }
+      let wallet = readWallet(user.uid);
+      try {
+        const remote = await withTimeout(backend.get(walletPath(user.uid)), 4000);
+        if (remote) wallet = mergeWallets(wallet, cleanWallet(remote));
+      } catch {
+        /* idem : porte-monnaie de l'appareil */
+      }
       if (auth?.currentUser?.uid !== user.uid) return; // déconnecté entre-temps
+      // Nouveau compte : les pièces et achats faits en invité sur cet appareil le suivent (une seule fois).
+      const guestWallet = readWallet(null);
+      if (isEmptyWallet(wallet) && !isEmptyWallet(guestWallet)) {
+        wallet = guestWallet;
+        localStorage.removeItem(walletKey(null));
+      }
       // Première connexion : on reprend le profil invité de l'appareil, sinon le prénom Google.
       if (!profile.name) profile = { ...readLocal(GUEST_KEY), ...profile };
       if (!profile.name) profile.name = firstName(user.displayName);
-      setState({ status: 'google', email: user.email, uid: user.uid, profile });
+      setState({ status: 'google', email: user.email, uid: user.uid, profile, wallet });
+      if (!isEmptyWallet(wallet)) storeWallet(wallet);
     });
   } catch {
     clearTimeout(giveUp);
@@ -150,6 +178,26 @@ export async function saveProfile(next: Profile): Promise<boolean> {
   }
 }
 
+/** Appareil d'abord, puis compte Google (sans bloquer : l'appareil fait foi si le réseau manque). */
+function storeWallet(wallet: Wallet) {
+  const { uid } = state;
+  writeLocal(walletKey(uid), wallet);
+  if (uid) backend.set(walletPath(uid), wallet).catch(() => {});
+}
+
+/** Modifie le porte-monnaie, en partant de sa version la plus récente (un autre onglet a pu y toucher). */
+function updateWallet(change: (w: Wallet) => Wallet): Wallet {
+  const wallet = change(mergeWallets(state.wallet, readWallet(state.uid)));
+  setState({ ...state, wallet });
+  storeWallet(wallet);
+  return wallet;
+}
+
+/** Verse les pièces d'un jeu ; sans effet s'il a déjà été payé. */
+export const claimCoins = (key: string, amount: number) => updateWallet((w) => credit(w, key, amount, Date.now()));
+export const buyItem = (id: string) => updateWallet((w) => buy(w, id, Date.now()));
+export const saveCharacter = (character: Character) => updateWallet((w) => cleanWallet({ ...w, character, at: Date.now() }));
+
 /**
  * Efface le profil du jeu. Le compte Google n'est volontairement PAS supprimé de Firebase :
  * le projet Firebase est partagé avec une autre application.
@@ -162,10 +210,12 @@ export async function deleteProfile(): Promise<boolean> {
     } catch {
       return false;
     }
+    await withTimeout(backend.remove(walletPath(uid)), 5000).catch(() => {});
     localStorage.removeItem(accountKey(uid));
   }
   localStorage.removeItem(GUEST_KEY);
-  setState({ ...state, profile: {} });
+  localStorage.removeItem(walletKey(uid));
+  setState({ ...state, profile: {}, wallet: emptyWallet() });
   if (uid) await signOutGoogle();
   return true;
 }

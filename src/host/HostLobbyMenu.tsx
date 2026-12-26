@@ -8,6 +8,7 @@ import { MAX_PHOTOS, addPhotos, clearPhotos, removePhoto, useImageUrl, usePhotoI
 import { sortedPlayers } from '../lib/room';
 import type { GameMode, Player, RoomState, Settings, SpeedBonusMode, WheelMode } from '../types';
 import { Bow } from '../components/Decor';
+import { Character } from '../components/Character';
 import { Avatar, nameColor } from '../components/ui';
 import { teamOf, teamsOf } from '../utils/teams';
 import { MIN_SELFIES, canHide, hideableIds } from '../utils/selfies';
@@ -30,7 +31,8 @@ export function PlayerCard({ id, p, actions, teamColor }: { id: string; p: Playe
   const [open, setOpen] = useState(false);
   return (
     <div className={`card flex items-center gap-3 p-3 animate-pop mini:gap-1.5 mini:p-1.5 ${p.active ? '' : 'opacity-50'}`} style={team && teamColor ? { boxShadow: `inset 0 0 0 4px ${teamColor}` } : undefined}>
-      <Avatar player={p} size={52} />
+      <span className="-my-1.5 mini:hidden"><Character player={p} height={92} /></span>
+      <span className="hidden mini:block"><Avatar player={p} size={52} /></span>
       <div className={`min-w-0 flex-1 ${open ? 'mini:hidden' : ''}`}>
         <div className="truncate text-lg font-bold" style={{ color: nameColor(p.color) }}>
           {p.name}
@@ -102,7 +104,7 @@ export function HostLobby({ code, room, actions }: { code: string; room: RoomSta
             </div>
           )}
           {Array.from({ length: MAX_PLAYERS - players.length }, (_, i) => (
-            <div key={`libre-${i}`} className="hidden h-[4.75rem] items-center gap-3 rounded-3xl border-2 border-dashed border-white/25 bg-sapin/40 p-3 text-white/60 xl:flex [@media(max-height:720px)]:hidden">
+            <div key={`libre-${i}`} className="hidden h-[6.5rem] items-center gap-3 rounded-3xl border-2 border-dashed border-white/25 bg-sapin/40 p-3 text-white/60 xl:flex [@media(max-height:720px)]:hidden">
               <span className="h-10 w-10 shrink-0 rounded-full border-2 border-dashed border-white/30" />
               Place libre
             </div>

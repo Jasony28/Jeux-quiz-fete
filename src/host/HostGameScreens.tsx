@@ -1,3 +1,4 @@
+import { Character } from '../components/Character';
 import { useEffect } from 'react';
 import { BASE_POINTS, BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, ROUND_TYPES } from '../config/gameConfig';
 import { useImageUrl } from '../lib/photoStore';
@@ -787,7 +788,7 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
   const teams = teamRanking(room.players ?? {});
   // Équipes ou nombreux trophées : podium plus bas, équipes à sa droite, pour que tout tienne sans défiler.
   const compact = teams.length > 0 || trophies.length > 4;
-  const heights = compact ? ['h-24', 'h-32', 'h-20'] : ['h-40 [@media(max-height:820px)]:h-24', 'h-56 [@media(max-height:820px)]:h-32', 'h-28 [@media(max-height:820px)]:h-16'];
+  const heights = compact ? ['h-24', 'h-32', 'h-20'] : ['h-28', 'h-36', 'h-24'];
   const exportSummary = async () => {
     // Texte court dans le presse-papier (WhatsApp…) + page souvenirs imprimable.
     try {
@@ -798,16 +799,16 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
   return (
     <div className={`flex h-full flex-col px-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4 ${compact ? 'gap-3 py-5' : 'gap-6 py-8'}`}>
       <Confetti />
-      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-8xl'} [@media(max-height:820px)]:text-5xl`}>🎉 Bravo à tous !</h1>
+      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-7xl'} [@media(max-height:820px)]:text-5xl`}>🎉 Bravo à tous !</h1>
       <div className="flex items-center justify-center gap-10">
       <div className="flex items-end justify-center gap-8">
         {podium.map((entry, i) =>
           entry ? (
             <div key={entry[0]} className={`flex flex-col items-center animate-pop [@media(max-height:820px)]:gap-0.5 ${compact ? 'w-60 gap-0.5' : 'w-72 gap-2'}`} style={{ animationDelay: `${[400, 900, 0][i]}ms` }}>
-              <Avatar player={entry[1]} size={(i === 1 ? 120 : 88) * (compact ? 0.8 : 1)} />
               <div className="text-3xl font-bold" style={{ color: nameColor(entry[1].color) }}>{entry[1].name}</div>
               <div className="text-2xl tabular-nums">{entry[1].score} pts</div>
-              <GiftStep i={i} small={compact} className={`mt-5 ${heights[i]}`}>{medalOf(entry[1], top)}</GiftStep>
+              <Character player={entry[1]} height={(i === 1 ? 230 : 180) * (compact ? 0.72 : 1)} pose={i === 1 ? 'danse' : 'repos'} className="relative z-10 -mb-3" />
+              <GiftStep i={i} small={compact} className={heights[i]}>{medalOf(entry[1], top)}</GiftStep>
             </div>
           ) : <div key={i} className={compact ? 'w-60' : 'w-72'} />,
         )}
@@ -815,7 +816,7 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
       {teams.length > 0 && <div className="min-w-0 max-w-2xl flex-1"><TeamStrip teams={teams} players={room.players ?? {}} cols={teams.length > 3 ? 2 : 1} /></div>}
       </div>
       {trophies.length > 0 ? (
-        <div className="grid flex-1 auto-rows-min grid-cols-4 gap-3 overflow-auto">
+        <div data-fit className="grid flex-1 auto-rows-min grid-cols-4 gap-3 overflow-auto">
           {trophies.map((t, i) => (
             <div key={t.id} className="card animate-pop flex items-center gap-3 p-3" style={{ animationDelay: `${1200 + i * 250}ms` }}>
               <div className="text-5xl">{t.emoji}</div>
@@ -829,7 +830,7 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
         </div>
       ) : (
         /* Le podium montre déjà les 3 premiers : la suite tient en petites cartes, sans défilement. */
-        <div className="grid flex-1 auto-rows-min grid-cols-5 content-center gap-2 overflow-auto">
+        <div data-fit className="grid flex-1 auto-rows-min grid-cols-5 content-center gap-2 overflow-auto">
           {top.slice(3).map(([id, p], i) => (
             <div key={id} className="flex items-center gap-2 rounded-2xl bg-sapin/75 px-3 py-1.5 ring-1 ring-white/10">
               <span className="text-xl font-black text-or">{i + 4}</span>

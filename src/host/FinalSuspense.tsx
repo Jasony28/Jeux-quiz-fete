@@ -1,6 +1,7 @@
 import { Bow } from '../components/Decor';
 import { TeamStrip } from '../components/Teams';
-import { Avatar, Confetti, nameColor } from '../components/ui';
+import { Character } from '../components/Character';
+import { Confetti, nameColor } from '../components/ui';
 import { sortedPlayers } from '../lib/room';
 import type { Player, RoomState } from '../types';
 import { type FinalStep, winnerShown } from '../utils/finale';
@@ -47,7 +48,7 @@ export function FinalSuspense({ room, step }: { room: RoomState; step: Exclude<F
         <div className="flex justify-center gap-10">
           {best.members.map((id) => (
             <div key={id} className="flex flex-col items-center gap-2">
-              <Avatar player={players[id]} size="calc(19*var(--vh))" />
+              <Character player={players[id]} height="calc(30*var(--vh))" pose="danse" />
               <div className="text-3xl font-extrabold" style={{ color: nameColor(players[id].color) }}>{players[id].name}</div>
             </div>
           ))}
@@ -64,20 +65,27 @@ export function FinalSuspense({ room, step }: { room: RoomState; step: Exclude<F
     <div className="flex h-full flex-col p-8 pb-0">
       {winnerShown(step) && <Confetti />}
       <h1 key={step} className={`text-center font-display text-[min(calc(9*var(--vh)),9vw)] leading-none text-or ${step === 'drum' ? 'animate-pulse' : 'animate-pop'}`}>{TITLES[step]}</h1>
-      <div className="flex flex-1 items-end justify-center gap-10">
+      <div className="relative flex flex-1 items-end justify-center gap-10">
+        {/* Les autres applaudissent en bas, une fois le gagnant connu (avant, leur présence trahirait le podium). */}
+        {step === 'first' && [0, 1].map((side) => (
+          <div key={side} className={`absolute bottom-0 flex portrait:hidden! ${side ? '-right-4' : '-left-4'}`}>
+            {top.slice(3).filter((_, i) => i % 2 === side).map(([id, p]) => (
+              <span key={id} className="animate-pop -mx-[calc(1.6*var(--vh))]"><Character player={p} height="calc(21*var(--vh))" pose="bravo" /></span>
+            ))}
+          </div>
+        ))}
         {podium.map((entry, i) => entry && (
           <div key={entry[0]} className="flex w-96 flex-col items-center">
             {shown[i] ? (
               <div className="animate-pop flex flex-col items-center gap-1">
-                {i === 1 && <div className="-mb-[calc(2.5*var(--vh))] z-10 text-[calc(9*var(--vh))] leading-none">👑</div>}
-                <Avatar player={entry[1]} size={i === 1 ? 'calc(27*var(--vh))' : 'calc(18*var(--vh))'} />
-                <div className={`max-w-96 truncate font-extrabold leading-tight ${i === 1 ? 'text-6xl' : 'text-4xl'}`} style={{ color: nameColor(entry[1].color) }}>{entry[1].name}</div>
+                <div className={`max-w-96 truncate font-extrabold leading-tight ${i === 1 ? 'text-6xl' : 'text-4xl'}`} style={{ color: nameColor(entry[1].color) }}>{i === 1 && '👑 '}{entry[1].name}</div>
                 <div className="text-3xl font-black tabular-nums">{entry[1].score} pts</div>
+                <Character player={entry[1]} height={i === 1 ? 'calc(38*var(--vh))' : 'calc(30*var(--vh))'} pose={i === 1 ? 'danse' : 'bravo'} className="relative z-10 -mb-[calc(2.5*var(--vh))]" />
               </div>
             ) : (
               <div className={`font-display text-[calc(14*var(--vh))] leading-none text-or ${step === 'drum' ? 'animate-drum' : 'opacity-60'}`}>?</div>
             )}
-            <GiftStep i={i} className="mt-9 [@media(max-height:820px)]:mt-6" style={{ height: heights[i] }}>{shown[i] ? MEDALS[[1, 0, 2][i]] : ''}</GiftStep>
+            <GiftStep i={i} className={shown[i] ? '' : 'mt-9 [@media(max-height:820px)]:mt-6'} style={{ height: heights[i] }}>{shown[i] ? MEDALS[[1, 0, 2][i]] : ''}</GiftStep>
           </div>
         ))}
       </div>

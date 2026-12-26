@@ -82,6 +82,23 @@ Une question se clôt automatiquement dès que **tous les joueurs actifs ont ré
 (30 / 45 / 60 / 90 s). Après la révélation d'un quiz, l'hôte peut cliquer **✓ Accepter quand même** /
 **✗ Refuser** sur les réponses Cash : les bonus vitesse et contre-génération de toute la question sont recalculés.
 
+### 🧍 Personnages et boutique
+
+Chaque joueur a un **personnage en 3D**, visible dans la salle d'attente et sur le podium. Dans « Mon perso » (accueil, salle d'attente ou `/boutique`) :
+
+- **Mon look** : visage dessiné, vraie tête (selfie) ou avatar. « Depuis ma photo » devine peau et cheveux **sur le téléphone** (`src/utils/look.ts`) ; tout se retouche à la main.
+- **Boutique** : 169 objets (`src/config/shop.ts`) payés avec les pièces 🪙 gagnées à la fin de chaque partie.
+
+**Économie** (`src/utils/economy.ts`) : une partie n'est payée qu'une fois. Simulation (famille de 6, 5 parties par soirée) : environ 48 🪙 par partie, 236 par soirée. Un objet commun coûte dès 60, un rare dès 250, un épique dès 700, un légendaire dès 2000. Pour revoir le tableau après un changement de prix :
+
+```bash
+VITE_ECONOMY=1 npx vitest run src/utils/__tests__/economy.test.ts --reporter=verbose --disable-console-intercept
+```
+
+**Google** : pour retrouver ses pièces sur un autre appareil, il faut publier `database.rules.json` (bloc `wallets`) dans la console Firebase. Sans ça, elles restent sur le téléphone.
+
+**3D et fluidité** (`src/components/character3d/`) : un seul moteur pour tout l'écran, chargé à la demande ; seuls les personnages qui bougent sont redessinés, les autres sont de simples images. 60 images/s au maximum, pause hors écran, netteté réduite si l'appareil ne suit pas, et dessin 2D (`CharacterSvg.tsx`) sans WebGL.
+
 ### 🚨 Tricheur
 
 Pendant une partie, l'hôte clique sur **🚨 Tricheur** en bas de l'écran et désigne le joueur. Il continue à jouer, mais il est
