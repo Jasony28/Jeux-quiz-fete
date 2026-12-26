@@ -63,6 +63,7 @@ export const FAMILLE_KINDS = {
   dossier: { emoji: "📁", label: "Dossier" },
   whose: { emoji: "📸", label: "À qui la photo ?" },
   bluff: { emoji: "🤥", label: "Le Grand Bluff" },
+  estimate: { emoji: "🎯", label: "L’Estimation" },
 } as const;
 
 export const GENERATIONS = [
@@ -101,6 +102,7 @@ export const MODES = [
   { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
   { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre et paroles en alternance, de tous les styles." },
   { id: "dessins", emoji: "🧸", label: "Dessins animés & Films", desc: "Génériques, personnages et répliques cultes, du Club Dorothée à Cars." },
+  { id: "estimation", emoji: "🎯", label: "L’Estimation", desc: "Combien de… ? Le plus proche gagne, petits et grands à égalité." },
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
   { id: "photos", emoji: "📸", label: "À qui la photo ?", desc: "Chacun envoie des photos de sa galerie… devinez à qui elles sont !" },
   { id: "selfies", emoji: "🕵️", label: "Qui se cache là ?", desc: "Un selfie flouté ou zoomé se dévoile… reconnaissez la tête le plus vite possible !" },
@@ -144,6 +146,13 @@ export const BLUFF_FOOLED_POINTS = 100;
 /** Temps d'écriture : pour la première question, puis pour chaque question en plus. */
 export const BLUFF_WRITE_SECONDS = 120;
 export const BLUFF_WRITE_EXTRA_SECONDS = 60;
+
+/* ---- L'Estimation ------------------------------------------------- */
+
+/** Points des plus proches (une place payée pour 2 joueurs, 3 au maximum). */
+export const ESTIMATE_POINTS = [300, 200, 100] as const;
+/** Réponse exacte. */
+export const ESTIMATE_EXACT_BONUS = 200;
 
 /* ---- Le Grand Bêtisier ------------------------------------------- */
 
@@ -235,4 +244,6 @@ export const WHEEL_EVENTS = [
   { id: 'normal', emoji: '😮‍💨', label: 'Tour Normal', short: 'Normal', color: '#6c7fd8', modes: 'all', desc: 'Aucun effet spécial — soufflez un peu !' },
 ] as const;
 
+/** Robots hors Noël. */
+export const PARTY_BOT_NAMES = ["Tonton Bot", "Mamie Bot", "Robocop", "Bip Bip", "R2-Pas-D2", "Botox", "Cyber-Papi", "Androïde", "Pixel", "Byte", "Kilo", "Méga"];
 export const BOT_NAMES = ["Tonton Bot", "Mamie Bot", "Robo-Lutin", "Bip Noël", "R2-Sapin", "Bot-Bûche", "Cyber-Renne", "Androïde", "Pixel", "Byte", "Kilo", "Méga"];

@@ -115,7 +115,7 @@ export function JoinForm({ code, room, existingId, onDone }: {
 
       <div className="fixed inset-x-0 bottom-0 z-20 bg-sapin/95 p-4 backdrop-blur">
         <button className="btn-or mx-auto block min-h-[56px] w-full max-w-md text-xl" disabled={!valid || sending} onClick={submit}>
-          {existingId ? 'Enregistrer' : 'C’est parti ! 🎄'}
+          {existingId ? 'Enregistrer' : 'C’est parti ! 🎉'}
         </button>
       </div>
     </div>

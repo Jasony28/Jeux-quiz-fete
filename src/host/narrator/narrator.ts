@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { NARRATOR_LINES, type NarratorLineKey } from '../../config/narratorLines';
+import { THEME_LINES, fitsTheme } from '../../config/themes';
+import { currentTheme, tx } from '../../lib/theme';
 import type { PublicQuestion } from '../../types';
 import { soundManager } from '../../utils/soundManager';
 import { NARRATOR_AUDIO } from './audioManifest';
@@ -310,10 +312,12 @@ class Narrator {
 
   /** Tire une variante (différente de la précédente) et la remplit. */
   line(key: NarratorLineKey, vars?: Vars): Item {
-    const variants = NARRATOR_LINES[key];
-    const i = this.draw(key, variants.length);
-    const template = variants[i];
-    const file = NARRATOR_AUDIO[`${key}.${i}`];
+    const theme = currentTheme();
+    // Hors Noël : les répliques de Noël sont écartées, celles du thème s'ajoutent.
+    const base = NARRATOR_LINES[key].map((text, n) => ({ text: tx(text), file: tx(text) === text ? NARRATOR_AUDIO[`${key}.${n}`] : undefined }));
+    const fitting = [...base.filter((v) => fitsTheme(v.text, theme)), ...(THEME_LINES[theme]?.[key] ?? []).map((text) => ({ text, file: undefined }))];
+    const variants = fitting.length ? fitting : base;
+    const { text: template, file } = variants[this.draw(`${theme}:${key}`, variants.length)];
     return { text: fillLine(template, vars), audio: file && !/\{\w+\}/.test(template) ? file : undefined };
   }
 

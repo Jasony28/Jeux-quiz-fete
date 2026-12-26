@@ -5,6 +5,9 @@ import { useRoom, useWakeLock } from '../lib/hooks';
 import { clearPlayerSession, isRoomFull, loadPlayerSession, normalizeRoomCode } from '../lib/room';
 import { Garland, Scene } from '../components/Decor';
 import { Snow } from '../components/ui';
+import type { ThemeId } from '../config/themes';
+import { useTheme } from '../lib/theme';
+import type { RoomState } from '../types';
 import { useAccount } from '../lib/account';
 import { AccountChoice, AccountLink } from '../player/AccountPanel';
 import { JoinForm } from '../player/JoinForm';
@@ -37,21 +40,35 @@ function CodeEntry() {
   );
 }
 
-export default function Play() {
-  const [params] = useSearchParams();
-  const code = normalizeRoomCode(params.get('room') ?? '');
-  useWakeLock();
+/** Décor de la page, au thème de la salle (ou de la date tant qu'on n'y est pas). */
+function Themed({ theme, calm = false, children }: { theme?: ThemeId; calm?: boolean; children: React.ReactNode }) {
+  useTheme(theme);
   return (
     <>
-      <Scene calm={code.length === 4} />
+      <Scene calm={calm} />
       <Snow enabled count={14} />
-      {code.length !== 4 ? <CodeEntry /> : <PlayRoom code={code} />}
+      {children}
     </>
   );
 }
 
+export default function Play() {
+  const [params] = useSearchParams();
+  const code = normalizeRoomCode(params.get('room') ?? '');
+  useWakeLock();
+  if (code.length === 4) return <PlayRoom key={code} code={code} />;
+  return <Themed><CodeEntry /></Themed>;
+}
+
 function PlayRoom({ code }: { code: string }) {
   const room = useRoom(code);
+  // La salle existait il y a un instant : l'hôte vient de terminer la soirée.
+  const [theme, setTheme] = useState<ThemeId>();
+  if (room && room.settings.theme !== theme) setTheme(room.settings.theme);
+  return <Themed theme={theme} calm><PlayRoomContent code={code} room={room} ended={room === null && !!theme} /></Themed>;
+}
+
+function PlayRoomContent({ code, room, ended }: { code: string; room: RoomState | null | undefined; ended: boolean }) {
   const account = useAccount();
   const [guest, setGuest] = useState(false);
   // Reconnexion automatique : { roomCode, playerId } dans localStorage.
@@ -74,6 +91,17 @@ function PlayRoom({ code }: { code: string }) {
   }, [room, playerId]);
 
   if (room === undefined) return <div className="grid h-full place-items-center text-2xl">Connexion…</div>;
+  if (ended)
+    return (
+      <div className="grid h-full place-items-center p-6 text-center">
+        <div>
+          <div className="text-6xl">👋</div>
+          <div className="mt-3 font-display text-4xl text-or">La soirée est terminée</div>
+          <div className="mt-2 opacity-80">Merci d’avoir joué ! La salle et les photos ont été effacées du serveur.</div>
+          <Link className="btn-or mt-6 inline-block px-6 py-3" to="/play">Rejoindre une autre salle</Link>
+        </div>
+      </div>
+    );
   if (room === null)
     return (
       <div className="grid h-full place-items-center p-6 text-center">

@@ -1,3 +1,4 @@
+import { tx } from '../lib/theme';
 import type { HistoryEntry, Player } from '../types';
 
 export interface Trophy {
@@ -120,11 +121,17 @@ export function computeTrophies(history: HistoryEntry[], players: Record<string,
   push({ id: 'pinocchio', emoji: '🤥', title: 'Le Pinocchio d’or', desc: 'Le plus grand menteur de la soirée' }, pin,
     `${plural(pin.value, 'joueur')} piégé${pin.value > 1 ? 's' : ''}`, pin.value > 0);
 
+  // Compas dans l'œil : le plus souvent le plus proche à l'Estimation.
+  const closest: Record<string, number> = {};
+  for (const h of history) if (h.kind === 'estimate') for (const id of h.majorityIds ?? []) if (exists(id)) closest[id] = (closest[id] ?? 0) + 1;
+  const eye = best(closest, 'max');
+  push({ id: 'compas', emoji: '🎯', title: 'Le Compas dans l’œil', desc: 'Le meilleur en estimation' }, eye, `${eye.value} fois le plus proche`, eye.value > 0);
+
   // Plume du Réveillon : justifications écrites.
   const plume: Record<string, number> = {};
   for (const h of history) for (const id of Object.keys(h.comments ?? {})) if (exists(id)) plume[id] = (plume[id] ?? 0) + 1;
   const pl = best(plume, 'max');
-  push({ id: 'plume', emoji: '🪶', title: 'La Plume du Réveillon', desc: 'Le roi des justifications' }, pl, plural(pl.value, 'justification'), pl.value > 0);
+  push({ id: 'plume', emoji: '🪶', title: tx('La Plume du Réveillon'), desc: 'Le roi des justifications' }, pl, plural(pl.value, 'justification'), pl.value > 0);
 
   // Le Rapide / L'Escargot : temps moyen de réponse (au moins la moitié des questions).
   const times: Record<string, number[]> = {};

@@ -1,6 +1,7 @@
 import { FREE_ITEMS, type SlotId, getItem } from '../config/shop';
 import { rankedRoom } from '../lib/room';
-import type { GameMode, RoomState } from '../types';
+import type { GameMode, HistoryEntry, RoomState } from '../types';
+import { showBoost } from './show';
 import { type Character, cleanCharacter, defaultCharacter } from './look';
 
 /* ---- Pièces gagnées à la fin d'un jeu ------------------------------ */
@@ -10,7 +11,7 @@ import { type Character, cleanCharacter, defaultCharacter } from './look';
  * à ce qu'un bon joueur marque par question dans ce jeu, pour que tous les jeux paient pareil.
  */
 export const GOOD_POINTS: Record<GameMode, number> = {
-  famille: 130, generations: 330, culture_g: 330, musique: 330, dessins: 330, betisier: 130, photos: 90, selfies: 130, bluff: 110,
+  famille: 130, generations: 330, culture_g: 330, musique: 330, dessins: 330, betisier: 130, photos: 90, selfies: 130, bluff: 110, estimation: 130,
 };
 /** Durée de référence : 12 questions. Un jeu plus court paie moins, un plus long un peu plus. */
 const REFERENCE_QUESTIONS = 12;
@@ -23,21 +24,20 @@ export const PODIUM_COINS = [30, 18, 10] as const;
 
 export interface Payout { play: number; points: number; podium: number; total: number }
 
-/** Pièces d'un joueur pour le jeu qui se termine (null : il n'a pas joué). */
-export function payout(full: RoomState, playerId: string): Payout | null {
+/** Pièces d'un joueur pour un jeu, par défaut celui qui se termine (null : il n'a pas joué). */
+export function payout(full: RoomState, playerId: string, history: Record<string, HistoryEntry> = full.history ?? {}, mode: GameMode | null = full.meta.activeMode): Payout | null {
   const room = rankedRoom(full);
   const me = full.players?.[playerId];
-  const mode = full.meta.activeMode;
   if (!me || !mode) return null;
-  const pointsOf = (id: string) => Object.values(full.history ?? {}).reduce((sum, h) => sum + (h.points?.[id] ?? 0), 0);
-  const played = Object.values(full.history ?? {}).filter((h) => h.points?.[playerId] !== undefined).length;
+  const pointsOf = (id: string) => Object.values(history).reduce((sum, h) => sum + (h.points?.[id] ?? 0), 0);
+  const played = Object.values(history).filter((h) => h.points?.[playerId] !== undefined).length;
   if (!played) return null;
   // Tricheur désigné par l'hôte : rien du tout.
   if (me.cheater) return { play: 0, points: 0, podium: 0, total: 0 };
 
   const length = Math.min(MAX_LENGTH, played / REFERENCE_QUESTIONS);
   const mine = pointsOf(playerId);
-  const form = Math.min(MAX_FORM, Math.max(0, mine) / (GOOD_POINTS[mode] * played));
+  const form = Math.min(MAX_FORM, Math.max(0, mine) / (GOOD_POINTS[mode] * (full.meta.show ? showBoost(mode) : 1) * played));
   // Points de ce jeu seulement : les scores cumulés de la soirée ne sont pas payés deux fois.
   const humans = Object.entries(room.players ?? {}).filter(([, p]) => !p.isBot).map(([id]) => pointsOf(id));
   const rank = humans.filter((s) => s > mine).length;
@@ -50,6 +50,26 @@ export function payout(full: RoomState, playerId: string): Payout | null {
 
 /** Identifie un jeu de la soirée : il n'est payé qu'une fois. */
 export const gameKey = (code: string, room: RoomState) => `${code}-${room.meta.createdAt}-${room.meta.roundIndex}`;
+
+export interface Gain { key: string; pay: Payout }
+
+/**
+ * Pièces à verser : le jeu terminé ou, pendant une « Grande Soirée », chaque jeu déjà fini.
+ * Ainsi, une longue soirée paie tous ses jeux, même si l'hôte l'arrête avant la fin.
+ */
+export function gainsOf(code: string, room: RoomState, playerId: string, finished: boolean): Gain[] {
+  const { show } = room.meta;
+  if (!show) {
+    const pay = finished ? payout(room, playerId) : null;
+    return pay ? [{ key: gameKey(code, room), pay }] : [];
+  }
+  return show.steps.flatMap((step, i) => {
+    if (i > show.index || (i === show.index && !finished)) return [];
+    const history = Object.fromEntries(Object.entries(room.history ?? {}).filter(([k]) => k.startsWith(`s${i}q`)));
+    const pay = payout(room, playerId, history, step.mode);
+    return pay ? [{ key: `${code}-${room.meta.createdAt}-show${show.id ?? 0}-${i}`, pay }] : [];
+  });
+}
 
 /* ---- Porte-monnaie ------------------------------------------------- */
 

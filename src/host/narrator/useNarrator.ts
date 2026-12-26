@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { MODES, ROUND_TYPES, WHEEL_EVENTS } from '../../config/gameConfig';
+import { MODES, ROUND_TYPES } from '../../config/gameConfig';
 import { getQuizQuestion } from '../../data';
+import { tx } from '../../lib/theme';
+import { nextStep } from '../../utils/show';
+import { wheelEvent } from '../../utils/modifiers';
 import { serverNow } from '../../lib/hooks';
 import { playersOf, rankedRoom } from '../../lib/room';
 import type { PlayerResult, RoomState } from '../../types';
@@ -199,7 +202,9 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
     case 'INTRO_ROUND': {
       const mode = MODES.find((x) => x.id === m.activeMode);
       const title = m.introTitle ?? '';
-      if (mode && title.includes(mode.label)) {
+      if (m.show?.steps[m.show.index]?.finale && m.questionIndex === 0 && /finale/i.test(title)) {
+        narrator.say('intro_grande_finale');
+      } else if (mode && title.includes(tx(mode.label))) {
         narrator.say(`intro_${mode.id}` as NarratorLineKey);
       } else if (/finale/i.test(title)) {
         narrator.say('intro_finale');
@@ -214,7 +219,7 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       const w = m.wheel;
       narrator.say('wheel');
       if (!w) return;
-      const ev = WHEEL_EVENTS.find((e) => e.id === w.segments[w.resultIndex]);
+      const ev = wheelEvent(w.segments[w.resultIndex]);
       if (!ev) return;
       const delay = Math.max(0, w.spinStartedAt + w.spinMs - serverNow()) + 300;
       timers.push(setTimeout(() => {
@@ -275,6 +280,15 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
         narrator.enqueue(items);
         return;
       }
+      if (q.kind === 'estimate') {
+        const closest = rev.majorityIds ?? [];
+        const exact = closest.some((id) => results[id]?.exact);
+        narrator.enqueue([
+          narrator.line('revealAnswer', { answer: rev.answer }),
+          ...(closest.length ? [narrator.line(exact ? 'estimateExact' : 'estimateClosest', { name: nameList(closest) })] : []),
+        ]);
+        return;
+      }
       if (q.kind === 'bluff') {
         const author = q.authorId ? names[q.authorId] : null;
         const guessers = ids.filter((id) => id !== q.authorId && !results[id].asleep);
@@ -317,6 +331,11 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       return;
     }
     case 'LEADERBOARD': {
+      const next = m.questionIndex + 1 >= m.totalQuestions ? nextStep(m.show) : null;
+      const nextLabel = next?.finale ? 'la grande finale' : tx(MODES.find((x) => x.id === next?.mode)?.label ?? '');
+      const announce = next ? [narrator.line('showNext', { name: nextLabel })] : [];
+      // Suspense total : on ne dit pas qui est en tête.
+      if (r.settings.hideLeaderboardBeforeFinal) return narrator.enqueue(announce);
       const scores = Object.fromEntries(playersOf(r).map(([id, p]) => [id, p.score]));
       const top = topIds(scores);
       if (!top.length) return;
@@ -332,7 +351,7 @@ function narrate(r: RoomState, names: Record<string, string>, timers: ReturnType
       if (ids.length >= 3 && last.length === 1 && min < scores[top[0]] && Math.random() < 0.5) {
         items.push(narrator.line('lastPlace', { name: names[last[0]] }));
       }
-      narrator.enqueue(items);
+      narrator.enqueue([...items, ...announce]);
       return;
     }
   }

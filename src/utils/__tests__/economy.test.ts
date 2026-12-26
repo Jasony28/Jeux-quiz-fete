@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { FREE_ITEMS, ITEMS, PRICE_FLOORS, SLOTS, rarityOf } from '../../config/shop';
 import { DATA } from '../../data';
 import type { GameMode, HistoryEntry, Player, PlayerResult, RoomState, Submission } from '../../types';
-import { buy, cleanWallet, coinsOf, credit, emptyWallet, mergeWallets, owns, payout } from '../economy';
+import { buy, cleanWallet, coinsOf, credit, emptyWallet, gainsOf, mergeWallets, owns, payout } from '../economy';
 import { applyBets } from '../modifiers';
-import { computeBluffResults, computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../scoring';
+import { computeBluffResults, computeEstimateResults, computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../scoring';
 
 const player = (over: Partial<Player> = {}): Player => ({
   name: 'X', avatar: 'santa', color: '#fff', generation: 'gen_80_90', duoId: 'Solo', score: 0, active: true, isBot: false,
@@ -66,6 +66,10 @@ function playGame(mode: GameMode, n: number, rnd: () => number): Record<string, 
     } else if (mode === 'photos' || mode === 'selfies') {
       IDS.forEach((id, i) => { subs[id] = { targetId: rnd() < (mode === 'selfies' ? 0.75 : LEVELS[i]) ? star : other(id), submittedAt: rnd() }; });
       results = computeWhoseResults({ submissions: subs, eligibleIds: IDS, ownerId: star, multiplier, speedBonusMode: mode === 'selfies' ? 'doux' : undefined }).results;
+    } else if (mode === 'estimation') {
+      // Plus on est fort, plus on tombe près de la réponse.
+      IDS.forEach((id, i) => { subs[id] = { answerValue: String(1000 + Math.round(rnd() * 900 * (1.1 - LEVELS[i]))), submittedAt: rnd() }; });
+      results = computeEstimateResults({ submissions: subs, eligibleIds: IDS, value: 1000, multiplier }).results;
     } else {
       IDS.forEach((id, i) => { if (id !== star) subs[id] = { answerValue: rnd() < LEVELS[i] * 0.8 ? 't' : rnd() < 0.5 ? 'a' : 'b', submittedAt: rnd() }; });
       results = computeBluffResults({ submissions: subs, eligibleIds: IDS, authorId: star, truthId: 't', lieIds: ['a', 'b'], multiplier: 1 }).results;
@@ -76,7 +80,7 @@ function playGame(mode: GameMode, n: number, rnd: () => number): Record<string, 
   return out;
 }
 
-const SIM: [GameMode, number][] = [['culture_g', 12], ['famille', 12], ['betisier', 10], ['photos', 18], ['selfies', 6], ['bluff', 6]];
+const SIM: [GameMode, number][] = [['culture_g', 12], ['famille', 12], ['betisier', 10], ['photos', 18], ['selfies', 6], ['bluff', 6], ['estimation', 12]];
 const ROUNDS = 400;
 
 /** Pièces moyennes par jeu et par joueur, du plus fort au plus faible. */
@@ -141,6 +145,29 @@ describe('pièces d’un jeu', () => {
   it('rien sans avoir joué, jamais de perte avec un score négatif', () => {
     expect(payout(roomWith('culture_g', two, [{ b: 100 }]), 'a')).toBeNull();
     expect(payout(roomWith('culture_g', two, [{ a: -400, b: 100 }]), 'a')!.total).toBe(0);
+  });
+});
+
+describe('Grande Soirée', () => {
+  const players = { a: player(), b: player() };
+  const show = (index: number) => ({
+    meta: { activeMode: 'culture_g', roundIndex: 9, createdAt: 1, show: { id: 7, index, steps: [{ mode: 'culture_g', count: 12 }, { mode: 'famille', count: 12 }, { mode: 'culture_g', count: 3, finale: true }] } },
+    players,
+    history: Object.fromEntries([0, 1, 2].slice(0, index + 1).flatMap((s) => Array.from({ length: s === 2 ? 3 : 12 }, (_, q) => [`s${s}q${q}`, { points: { a: s === 1 ? 200 : 300, b: 50 } }]))),
+  } as unknown as RoomState);
+  it('chaque jeu fini est payé, le jeu en cours attend son podium', () => {
+    expect(gainsOf('ABCD', show(0), 'a', false)).toEqual([]);
+    expect(gainsOf('ABCD', show(1), 'a', false).map((g) => g.key)).toEqual(['ABCD-1-show7-0']);
+    expect(gainsOf('ABCD', show(2), 'a', true)).toHaveLength(3);
+  });
+  it('un jeu garde le même montant pendant toute la soirée, et vaut autant que joué seul', () => {
+    const early = gainsOf('ABCD', show(1), 'a', false)[0];
+    expect(gainsOf('ABCD', show(2), 'a', true)[0]).toEqual(early);
+    expect(early.pay).toEqual(payout(roomWith('culture_g', players, Array.from({ length: 12 }, () => ({ a: 300, b: 50 }))), 'a'));
+  });
+  it('les points doublés d’un petit jeu ne doublent pas les pièces', () => {
+    const boosted = gainsOf('ABCD', show(2), 'a', true)[1].pay;
+    expect(boosted).toEqual(payout(roomWith('famille', players, Array.from({ length: 12 }, () => ({ a: 100, b: 25 }))), 'a'));
   });
 });
 

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { themedAvatar } from '../config/themes';
+import { currentTheme } from '../lib/theme';
 import { AVATARS, GENERATIONS, NAME_MAX_LENGTH, PLAYER_COLORS } from '../config/gameConfig';
 import { Avatar } from '../components/ui';
 import { loadSelfieSource } from '../lib/photoStore';
@@ -79,7 +81,7 @@ export function ProfileFields({ value, onChange, taken = NONE, takenColors = NON
       </section>
 
       <section className="card p-4">
-        <div className="mb-2 font-semibold">2. Ta tête ou un avatar de Noël</div>
+        <div className="mb-2 font-semibold">2. Ta tête ou un avatar</div>
         {photo && (
           <div className="flex flex-col items-center gap-2 pt-4 pb-3">
             <Avatar player={{ avatar, color, photo }} size={128} />
@@ -95,7 +97,7 @@ export function ProfileFields({ value, onChange, taken = NONE, takenColors = NON
         </div>
         {photoError && <div className="mb-3 text-center text-sm font-bold text-canneberge">Cette photo n’a pas pu être lue. Essaie avec une autre.</div>}
         <div className={`grid grid-cols-4 gap-2 ${photo ? 'hidden' : ''}`}>
-          {AVATARS.map((a) => {
+          {AVATARS.map((x) => themedAvatar(x, currentTheme())).map((a) => {
             const isTaken = taken.has(a.id);
             return (
               <button

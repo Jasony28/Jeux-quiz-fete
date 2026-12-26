@@ -1,17 +1,22 @@
 import { POISON_STAKE, WHEEL_EVENTS } from '../config/gameConfig';
+import { isQuizMode } from '../data';
+import { tx } from '../lib/theme';
 import type { Bet, GameMode, ModifierId, PlayerResult, QuestionKind } from '../types';
 
 /** Événements de la roue compatibles avec un mode. */
 export function wheelEventsFor(mode: GameMode | null | undefined): ModifierId[] {
   if (!mode) return [];
-  const quiz = mode !== 'famille' && mode !== 'betisier' && mode !== 'photos' && mode !== 'selfies' && mode !== 'bluff';
+  const quiz = isQuizMode(mode);
   return WHEEL_EVENTS.filter((e) => e.modes === 'all' || (e.modes === 'quiz') === quiz)
-    // Au Grand Bluff, tout l'intérêt est de voir qui s'est fait piéger.
-    .filter((e) => mode !== 'bluff' || e.id !== 'anonymous')
+    // Au Grand Bluff, tout l'intérêt est de voir qui s'est fait piéger ; à l'Estimation, il n'y a pas de vote.
+    .filter((e) => (mode !== 'bluff' && mode !== 'estimation') || e.id !== 'anonymous')
     .map((e) => e.id);
 }
 
-export const wheelEvent = (id: ModifierId | null | undefined) => WHEEL_EVENTS.find((e) => e.id === id);
+export const wheelEvent = (id: ModifierId | null | undefined) => {
+  const e = WHEEL_EVENTS.find((x) => x.id === id);
+  return e && { ...e, emoji: tx(e.emoji), label: tx(e.label), short: tx(e.short) };
+};
 
 /** Joueurs ayant le score extrême (égalités incluses) ; vide si tout le monde est à égalité. */
 function extremes(ids: string[], scores: Record<string, number>, mode: 'max' | 'min'): string[] {

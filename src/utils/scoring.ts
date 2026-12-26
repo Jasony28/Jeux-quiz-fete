@@ -1,5 +1,6 @@
-import { BLUFF_FOOLED_POINTS, BLUFF_TRUTH_POINTS, BASE_POINTS, CONTRE_GENERATION_BONUS, GUESS_FOOLED_POINTS, GUESS_POINTS, VOTE_POINTS } from '../config/gameConfig';
+import { ESTIMATE_EXACT_BONUS, ESTIMATE_POINTS, BLUFF_FOOLED_POINTS, BLUFF_TRUTH_POINTS, BASE_POINTS, CONTRE_GENERATION_BONUS, GUESS_FOOLED_POINTS, GUESS_POINTS, VOTE_POINTS } from '../config/gameConfig';
 import type { GameMode, JokerId, Player, PlayerResult, QuizQuestion, SpeedBonusMode, Submission, VoteKind } from '../types';
+import { parseEstimate } from './estimation';
 import { fuzzyMatch, isNumericAnswer, normalize } from './fuzzyMatch';
 import { computeRanks, speedBonus } from './speedBonus';
 
@@ -401,4 +402,43 @@ export function computeBluffResults(input: BluffScoringInput): { results: Record
     author.base = author.points = fooled * BLUFF_FOOLED_POINTS * multiplier;
   }
   return { results };
+}
+
+/* ------------------------------------------------------------------ */
+/* L'Estimation                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Les plus proches marquent 300 / 200 / 100, avec une place payée pour 2 joueurs (3 au maximum) ;
+ * à écart égal, même rang et mêmes points. Réponse exacte : +200.
+ * `majorityIds` = le ou les plus proches.
+ */
+export function computeEstimateResults(input: {
+  submissions: Record<string, Submission>; eligibleIds: string[]; value: number; multiplier: number;
+}): { results: Record<string, PlayerResult>; majorityIds: string[] } {
+  const { submissions, eligibleIds, value, multiplier } = input;
+  const results: Record<string, PlayerResult> = {};
+  const gaps: number[] = [];
+  for (const pid of eligibleIds) {
+    const r = emptyResult();
+    results[pid] = r;
+    const guess = parseEstimate(submissions[pid]?.answerValue);
+    if (guess === null) {
+      r.asleep = true;
+      continue;
+    }
+    r.answerValue = String(guess);
+    r.submittedAt = submissions[pid].submittedAt;
+    r.gap = Math.abs(guess - value);
+    gaps.push(r.gap);
+  }
+  const places = Math.min(ESTIMATE_POINTS.length, Math.ceil(eligibleIds.length / 2));
+  for (const r of Object.values(results)) {
+    if (r.gap === undefined) continue;
+    r.rank = gaps.filter((g) => g < r.gap!).length;
+    r.exact = r.gap === 0;
+    r.correct = r.exact || r.rank < places;
+    if (r.correct) r.base = r.points = ((ESTIMATE_POINTS[r.rank] ?? 0) + (r.exact ? ESTIMATE_EXACT_BONUS : 0)) * multiplier;
+  }
+  return { results, majorityIds: eligibleIds.filter((id) => results[id].rank === 0) };
 }

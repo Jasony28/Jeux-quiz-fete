@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RoomState } from '../types';
+import type { Meta, RoomState } from '../types';
 import { backend } from '../lib/backend';
 import { useFinalStep, serverNow, useRoom, useServerNow, useWakeLock } from '../lib/hooks';
-import { createRoom, loadHostRoom, roomPath, saveHostRoom } from '../lib/room';
+import { clearHostRoom, createRoom, deleteRoom, isRoomExpired, loadHostRoom, playersOf, roomPath, saveHostRoom } from '../lib/room';
+import { guessPhotos } from '../lib/photoStore';
+import { tx, useTheme } from '../lib/theme';
 import { MODES } from '../config/gameConfig';
 import { Garland, Scene } from '../components/Decor';
 import { PauseOverlay, Snow } from '../components/ui';
@@ -12,7 +14,8 @@ import {
   BACKUP_EVERY_MS, clearBackup, loadBackup, restoredState, saveBackup, shouldOfferRestore, type HostBackup,
 } from '../lib/hostBackup';
 import { HostBluffWrite } from '../host/HostBluff';
-import { HostLobby, HostMenu } from '../host/HostLobbyMenu';
+import { HostLobby } from '../host/HostLobby';
+import { HostMenu } from '../host/HostMenu';
 import {
   HostFinal, HostIntro, HostLeaderboard, HostPhotoDrop, HostQuestion, HostReveal, HostSuspense,
 } from '../host/HostGameScreens';
@@ -20,6 +23,7 @@ import { HostAudio } from '../host/HostAudio';
 import { ReactionsOverlay } from '../host/Reactions';
 import { useFitScreen, useTvRoot } from '../host/useTvScale';
 import { useHostSounds } from '../host/useHostSounds';
+import { nextStep } from '../utils/show';
 import { soundManager, useSound } from '../utils/soundManager';
 import { narrator, useNarratorState } from '../host/narrator/narrator';
 import { useNarrator } from '../host/narrator/useNarrator';
@@ -31,7 +35,12 @@ let pendingRoom: Promise<string> | null = null;
 function resolveHostRoom(): Promise<string> {
   pendingRoom ??= (async () => {
     const previous = loadHostRoom();
-    if (previous && (await backend.get(`${roomPath(previous)}/meta`))) return previous;
+    const meta = previous ? ((await backend.get(`${roomPath(previous)}/meta`)) as Meta | null) : null;
+    if (previous && meta) {
+      // Salle d'une autre soirée : on l'efface (selfies compris), sauf si une partie y a été interrompue il y a peu.
+      if (!isRoomExpired(meta, serverNow()) || loadBackup()?.code === previous) return previous;
+      await deleteRoom(previous);
+    }
     const c = await createRoom(serverNow());
     saveHostRoom(c);
     return c;
@@ -62,6 +71,7 @@ export function explainBackendError(e: unknown): { title: string; hint: string }
 export default function Host() {
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [ended, setEnded] = useState(false);
   useWakeLock();
   useTvRoot();
 
@@ -86,19 +96,71 @@ export default function Host() {
       </div>
     );
   }
+  const newRoom = async () => {
+    const c = await createRoom(serverNow());
+    saveHostRoom(c);
+    setCode(c);
+    setEnded(false);
+  };
+  if (ended) return <EveningOver onNewRoom={() => void newRoom()} />;
   if (!code) return <div className="grid h-full place-items-center font-display text-4xl text-or"><Scene />Création de la salle…</div>;
   return <HostRoom
     code={code}
+    key={code}
     onNewRoom={async () => {
-      const c = await createRoom(serverNow());
-      saveHostRoom(c);
-      setCode(c);
+      // L'ancienne salle ne sert plus : rien ne reste en ligne.
+      await deleteRoom(code);
+      await newRoom();
+    }}
+    onEnd={async () => {
+      if (!confirm('Terminer la soirée ? La salle, les scores et les selfies seront effacés du serveur. Pensez à garder la photo souvenir avant !')) return;
+      try {
+        await withTimeout(deleteRoom(code), 8000);
+      } catch {
+        alert('Le serveur ne répond pas : rien n’a été effacé. Vérifiez la connexion, puis réessayez.');
+        return;
+      }
+      clearBackup();
+      clearHostRoom();
+      void guessPhotos.clear().catch(() => {});
+      pendingRoom = null;
+      setEnded(true);
     }}
     onSwitchRoom={(c) => {
       saveHostRoom(c);
       setCode(c);
     }}
   />;
+}
+
+/** Soirée terminée : tout est effacé, on peut fermer la page. */
+function EveningOver({ onNewRoom }: { onNewRoom: () => void }) {
+  return (
+    <div className="grid h-full place-items-center p-8 text-center">
+      <Scene />
+      <div className="card snowcap max-w-3xl p-10">
+        <div className="text-7xl">👋</div>
+        <h1 className="mt-4 font-display text-6xl leading-tight text-or">Merci d’avoir joué !</h1>
+        <p className="mt-4 text-2xl">La salle, les scores et les selfies sont effacés du serveur.</p>
+        <button className="btn-or mt-8 px-8 py-4 text-2xl" onClick={onNewRoom}>Nouvelle soirée</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Podium affiché : si l'hôte ferme la page sans « Terminer la soirée », le serveur efface les selfies.
+ * Seulement à ce moment-là : en pleine partie, une coupure Wi-Fi ne doit pas les faire disparaître.
+ */
+function usePhotoCleanup(code: string, room: RoomState | null | undefined) {
+  const cancel = useRef<(() => void) | null>(null);
+  const ids = room?.meta.phase === 'FINAL_AWARDS'
+    ? playersOf(room).filter(([, p]) => p.photo).map(([id]) => id).sort().join(',')
+    : '';
+  useEffect(() => {
+    cancel.current?.();
+    cancel.current = ids ? backend.eraseOnDisconnect(ids.split(',').map((id) => `${roomPath(code)}/players/${id}/photo`)) : null;
+  }, [code, ids]);
 }
 
 /** Sauvegarde toutes les 5 s + bannière « Reprendre la partie en cours ». */
@@ -147,8 +209,10 @@ function useLatestRoom<T>(value: T) {
   return ref;
 }
 
-function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: () => void; onSwitchRoom: (code: string) => void }) {
+function HostRoom({ code, onNewRoom, onEnd, onSwitchRoom }: { code: string; onNewRoom: () => void; onEnd: () => void; onSwitchRoom: (code: string) => void }) {
   const room = useRoom(code);
+  useTheme(room?.settings.theme);
+  usePhotoCleanup(code, room);
   const actions = useHostEngine(code, room);
   const now = useServerNow(200);
   const sound = useSound();
@@ -236,13 +300,13 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
         {phase === 'LOCKED_SUSPENSE' && <HostSuspense />}
         {phase === 'REVEAL' && <HostReveal room={room} actions={actions} />}
         {phase === 'LEADERBOARD' && <HostLeaderboard room={room} />}
-        {phase === 'FINAL_AWARDS' && <HostFinal room={room} actions={actions} step={finalStep ?? 'done'} />}
+        {phase === 'FINAL_AWARDS' && <HostFinal room={room} actions={actions} step={finalStep ?? 'done'} onEnd={onEnd} />}
       </main>
 
       {/* Barre de contrôle Hôte */}
       <footer className="relative z-20 flex items-center gap-2 bg-sapin/90 px-4 py-2 text-sm mini:flex-wrap mini:gap-1 mini:bg-sapin mini:px-2 mini:py-0.5">
         <span className="font-mono text-lg font-bold tracking-widest text-or mini:text-[16px]">{code}</span>
-        {mode && inGame && <span className="opacity-70 mini:hidden">· {mode.emoji} {mode.label}</span>}
+        {mode && inGame && <span className="opacity-70 mini:hidden">· {room.meta.show ? `🎪 Jeu ${room.meta.show.index + 1}/${room.meta.show.steps.length} · ` : ''}{tx(mode.emoji)} {tx(mode.label)}</span>}
         <span className="opacity-50 mini:hidden">· {backendLabel()}</span>
         <div className="ml-auto flex items-center gap-2 mini:flex-wrap mini:justify-end mini:gap-1">
           {(phase === 'QUESTION' || phase === 'LOCKED_SUSPENSE' || phase === 'REVEAL') && room.currentQuestion?.audioUrl && (
@@ -280,6 +344,9 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
             className={`flex items-center gap-2 mini:absolute mini:right-2 mini:bottom-full mini:mb-2 mini:max-w-[96vw] mini:flex-wrap mini:justify-end mini:rounded-2xl mini:bg-sapin mini:p-2 mini:ring-2 mini:ring-or ${tools ? '' : 'mini:hidden'}`}
           >
           {inGame && <button className="btn-ghost px-3 py-1.5" onClick={() => { setTools(false); actions.backToMenu(true); }}>☰ Menu</button>}
+          {inGame && nextStep(room.meta.show) && (
+            <button className="btn-ghost px-3 py-1.5" title="Abandonner ce jeu et passer au suivant" onClick={() => { setTools(false); actions.skipGame(); }}>⏭ Jeu suivant</button>
+          )}
           {inGame && (
             <button
               className="btn-ghost px-3 py-1.5"
@@ -317,7 +384,18 @@ function HostRoom({ code, onNewRoom, onSwitchRoom }: { code: string; onNewRoom: 
             aria-label="Volume général"
             title={`Volume ${Math.round(sound.volume * 100)} %`}
           />
-          {phase === 'LOBBY' && <button className="btn-ghost px-3 py-1.5" onClick={() => { setTools(false); onNewRoom(); }}>Nouvelle salle</button>}
+          {phase === 'LOBBY' && (
+            <button
+              className="btn-ghost px-3 py-1.5"
+              onClick={() => {
+                setTools(false);
+                if (!playersOf(room).length || confirm('Créer une nouvelle salle ? Celle-ci sera effacée, et les joueurs devront scanner le nouveau code.')) onNewRoom();
+              }}
+            >
+              Nouvelle salle
+            </button>
+          )}
+          {!inGame && <button className="btn-ghost px-3 py-1.5" title="Efface la salle et les selfies du serveur" onClick={() => { setTools(false); onEnd(); }}>🧹 Terminer la soirée</button>}
           </div>
           <button className="btn-ghost px-3 py-1.5" title="Plein écran" onClick={toggleFullscreen}>⛶ <span className="kbd">F</span></button>
         </div>
@@ -345,7 +423,7 @@ function RestoreBanner({ backup, now, onRestore, onDismiss }: { backup: HostBack
   return (
     <div className="relative z-40 flex flex-wrap items-center justify-center gap-3 bg-or px-4 py-2 font-bold text-sapin">
       <span>
-        💾 Partie interrompue (salle {backup.code}{mode ? ` · ${mode.emoji} ${mode.label}` : ''} · question {m.questionIndex + 1}/{m.totalQuestions} · {players} joueurs · il y a {ago} min)
+        💾 Partie interrompue (salle {backup.code}{mode ? ` · ${tx(mode.emoji)} ${tx(mode.label)}` : ''} · question {m.questionIndex + 1}/{m.totalQuestions} · {players} joueurs · il y a {ago} min)
       </span>
       <button className="rounded-full bg-sapin px-4 py-1 text-or" onClick={onRestore}>▶ Reprendre la partie en cours</button>
       <button className="rounded-full px-3 py-1 underline" onClick={onDismiss}>Ignorer</button>

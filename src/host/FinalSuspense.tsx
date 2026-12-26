@@ -22,7 +22,7 @@ export function GiftStep({ i, className = '', style, small = false, children }: 
 }
 
 /** Médaille d'un joueur, en tenant compte des ex æquo. */
-export const medalOf = (p: Player, all: [string, Player][]) => MEDALS[all.filter(([, o]) => o.score > p.score).length] ?? '🎄';
+export const medalOf = (p: Player, all: [string, Player][]) => MEDALS[all.filter(([, o]) => o.score > p.score).length] ?? '👏';
 
 const TITLES: Record<Exclude<FinalStep, 'team' | 'done'>, string> = {
   intro: 'Et maintenant… le podium !',

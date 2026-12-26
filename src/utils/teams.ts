@@ -4,7 +4,6 @@ import type { Player } from '../types';
 export const TEAM_MIN = 2;
 export const TEAM_MAX = 5;
 export const TEAM_NAME_MAX = 18;
-export const TEAM_IDEAS = ['Les Rennes', 'Les Lutins', 'Les Grincheux', 'Les Bûches', 'Les Flocons', 'Les Pères Noël'] as const;
 
 type Players = Record<string, Player>;
 export interface Team {

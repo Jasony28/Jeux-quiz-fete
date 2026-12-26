@@ -1,19 +1,20 @@
 import { useEffect } from 'react';
 import { claimCoins, useAccount } from '../lib/account';
 import type { RoomState } from '../types';
-import { type Payout, coinsOf, gameKey, payout } from '../utils/economy';
+import { type Payout, coinsOf, gainsOf } from '../utils/economy';
 import { Coins } from './Wardrobe';
 
-/** Verse les pièces du jeu une seule fois, quand le podium est connu (`ready`). */
+/** Verse les pièces de chaque jeu une seule fois. Renvoie le total à fêter quand le podium est connu (`ready`). */
 export function useCoinReward(code: string, room: RoomState, playerId: string, ready: boolean): Payout | null {
   const { status } = useAccount();
-  const pay = ready ? payout(room, playerId) : null;
-  const total = pay?.total ?? 0;
-  const key = gameKey(code, room);
+  const gains = gainsOf(code, room, playerId, ready);
+  const due = JSON.stringify(gains.filter((g) => g.pay.total > 0).map((g) => [g.key, g.pay.total]));
   useEffect(() => {
-    if (status !== 'loading' && total > 0) claimCoins(key, total);
-  }, [status, key, total]);
-  return pay;
+    if (status !== 'loading') for (const [key, total] of JSON.parse(due) as [string, number][]) claimCoins(key, total);
+  }, [status, due]);
+  if (!ready || !gains.length) return null;
+  const sum = (k: keyof Payout) => gains.reduce((s, g) => s + g.pay[k], 0);
+  return { play: sum('play'), points: sum('points'), podium: sum('podium'), total: sum('total') };
 }
 
 export function CoinReward({ pay, onShop }: { pay: Payout; onShop: () => void }) {

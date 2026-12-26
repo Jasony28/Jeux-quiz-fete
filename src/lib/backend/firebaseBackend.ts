@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { connectDatabaseEmulator, getDatabase, ref, onValue, get, set, update, remove, push } from 'firebase/database';
+import { connectDatabaseEmulator, getDatabase, ref, onDisconnect, onValue, get, set, update, remove, push } from 'firebase/database';
 import type { Backend } from './types';
 
 export function createFirebaseBackend(config: Record<string, string>, emulator?: string): Backend {
@@ -21,6 +21,13 @@ export function createFirebaseBackend(config: Record<string, string>, emulator?:
     set: (path, value) => set(ref(db, path), value),
     update: (path, patch) => update(ref(db, path), patch),
     remove: (path) => remove(ref(db, path)),
+    eraseOnDisconnect(paths) {
+      const pending = paths.map((p) => onDisconnect(ref(db, p)));
+      for (const d of pending) d.remove().catch(() => {});
+      return () => {
+        for (const d of pending) d.cancel().catch(() => {});
+      };
+    },
     push: async (path, value) => {
       await push(ref(db, path), value);
     },

@@ -7,7 +7,7 @@ import { Coins, Wardrobe } from './Wardrobe';
 import { useEffect, useRef, useState } from 'react';
 import {
   BASE_POINTS, BET_STEPS, COMMENT_MAX, FAMILLE_KINDS, FREE_TEXT_MAX, JOKERS, ROUND_TYPES, REACTION_COOLDOWN_MS, REACTION_EMOJIS,
-  BETISIER_UNANIMITY_BONUS, GUESS_FOOLED_POINTS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_POINTS, VOTE_POINTS,
+  BETISIER_UNANIMITY_BONUS, MODES, GUESS_FOOLED_POINTS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_POINTS, VOTE_POINTS,
 } from '../config/gameConfig';
 import { answerForBlank, inspirationFor, isPhotoId, splitBlank } from '../utils/betisier';
 import { GUESS_PREFIX, shrinkImage } from '../lib/photoStore';
@@ -23,7 +23,11 @@ import { winnerShown } from '../utils/finale';
 import { teamOf, teamRanking } from '../utils/teams';
 import { SouvenirCard } from './SouvenirCard';
 import { PlayerBluffAnswer, PlayerBluffAuthor, PlayerBluffResult, PlayerBluffWrite } from './PlayerBluff';
+import { PlayerEstimateAnswer, PlayerEstimateResult } from './PlayerEstimate';
+import { tx } from '../lib/theme';
+import { nextStep } from '../utils/show';
 import { TeamPicker } from './TeamPicker';
+import { formatEstimate } from '../utils/estimation';
 import { rankMoves } from '../utils/rankMoves';
 import { betAmount, wheelEvent } from '../utils/modifiers';
 
@@ -158,7 +162,7 @@ function JokerPicker({ me, enabled, value, onChange }: { me: Player; enabled: bo
             className={`min-h-[64px] rounded-2xl px-1 py-2 text-xs font-bold ${value === j.id ? 'bg-[#8f5cc2] ring-4 ring-creme' : 'bg-white/10'}`}
           >
             <div className="text-2xl">{j.emoji}</div>
-            {j.label}
+            {tx(j.label)}
           </button>
         ))}
       </div>
@@ -193,7 +197,7 @@ function VoteAnswer({ room, me, playerId, submit }: { room: RoomState; me: Playe
   if (q.kind === 'vote_double' && !guess) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="text-center text-sm opacity-80">2/2 — 🔮 Qui aura la majorité des votes ? (+{VOTE_POINTS.guess})</div>
+        <div className="text-center text-sm opacity-80">2/2 — 🔮 Qui aura la majorité des votes ? (+{VOTE_POINTS.guess * (q.isFinale ? 2 : 1) * (q.boost ?? 1)})</div>
         <div className={`grid gap-2 ${cols}`}>
           {list(true).map(([id, p]) => <PlayerButton key={id} p={p} onClick={() => setGuess(id)} />)}
         </div>
@@ -363,7 +367,7 @@ function WhoseAnswer({ room, playerId, code, submit }: {
           <div className="text-sm">Fais semblant de chercher : choisis quelqu’un pour brouiller les pistes (ça ne compte pas).</div>
         </div>
       ) : (
-        <div className="text-center text-sm opacity-80">{selfies ? 'Qui est-ce ? Vite, mais un seul essai !' : `À qui est cette photo ? (+${GUESS_POINTS} si tu trouves)`}</div>
+        <div className="text-center text-sm opacity-80">{selfies ? 'Qui est-ce ? Vite, mais un seul essai !' : `À qui est cette photo ? (+${GUESS_POINTS * (q.isFinale ? 2 : 1) * (q.boost ?? 1)} si tu trouves)`}</div>
       )}
       <div className="grid grid-cols-2 gap-2">
         {others.map(([id, p]) => (
@@ -573,7 +577,7 @@ function PlayerWheel({ room }: { room: RoomState }) {
   if (!w) return <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
   const ev = wheelEvent(w.segments[w.resultIndex]);
   if (now < w.spinStartedAt + w.spinMs || !ev)
-    return <Center><div className="animate-spin text-8xl [animation-duration:1.2s]">🎡</div><div className="text-2xl font-bold text-or">La roue du Père Noël tourne…</div><div className="opacity-70">Regarde la TV 📺</div></Center>;
+    return <Center><div className="animate-spin text-8xl [animation-duration:1.2s]">🎡</div><div className="text-2xl font-bold text-or">{tx('La roue du Père Noël tourne…')}</div><div className="opacity-70">Regarde la TV 📺</div></Center>;
   return (
     <Center>
       <div className="animate-pop text-8xl">{ev.emoji}</div>
@@ -734,13 +738,13 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
         <Center>
           <div className="text-6xl">📨</div>
           <div className="font-display text-4xl leading-tight">Réponse envoyée !</div>
-          {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{q.bluffOptions?.find((o) => o.id === mySub.answerValue)?.text ?? mySub.answerValue}</div>}
+          {mySub.answerValue && <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">{q.bluffOptions?.find((o) => o.id === mySub.answerValue)?.text ?? (q.kind === 'estimate' ? formatEstimate(Number(mySub.answerValue), q) : mySub.answerValue)}</div>}
           {mySub.freeText && (
             <div className="rounded-2xl bg-white/10 px-5 py-3 text-xl">
               {betisier ? <PhoneBlank prompt={q.prompt} answer={mySub.freeText} /> : `« ${mySub.freeText} »`}
             </div>
           )}
-          {mySub.jokerUsed && <div className="text-lg">{JOKERS.find((j) => j.id === mySub.jokerUsed)?.emoji} Joker joué : {JOKERS.find((j) => j.id === mySub.jokerUsed)?.label}</div>}
+          {mySub.jokerUsed && <div className="text-lg">{JOKERS.find((j) => j.id === mySub.jokerUsed)?.emoji} Joker joué : {tx(JOKERS.find((j) => j.id === mySub.jokerUsed)?.label ?? '')}</div>}
           {mySub.targetId && room.players?.[mySub.targetId] && <div className="text-xl">Tu as voté pour <b>{room.players[mySub.targetId].name}</b></div>}
           <div className="opacity-70">On attend les autres…</div>
         </Center>
@@ -749,7 +753,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
       body = (
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between text-sm opacity-80">
-            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{betisier ? ` · ${q.category ?? '🤡 Bêtisier'}` : q.mode === 'selfies' ? ' · 🕵️ Qui se cache là ?' : q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
+            <span>Q{room.meta.questionIndex + 1}/{room.meta.totalQuestions}{mt ? ` · ${mt.emoji} ${mt.label}` : ''}{betisier ? ` · ${q.category ?? '🤡 Bêtisier'}` : q.mode === 'selfies' ? ' · 🕵️ Qui se cache là ?' : q.kind !== 'quiz' ? ` · ${FAMILLE_KINDS[q.kind].emoji} ${FAMILLE_KINDS[q.kind].label}` : ''}{q.isFinale ? ' · 🔥 ×2' : ''}{q.boost ? ` · 🎪 ×${q.boost}` : ''}{q.allOrNothing ? ' · 💣 Tout ou Rien' : ''}{q.modifier ? ` · 🎡 ${wheelEvent(q.modifier)?.emoji} ${wheelEvent(q.modifier)?.label}` : ''}</span>
             <MiniTimer room={room} />
           </div>
           {q.audioUrl && <div className="text-center text-lg font-semibold text-or">🎧 Écoute l'extrait sur la TV !</div>}
@@ -768,6 +772,8 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           {q.hint && <div className="text-center text-or">💡 {q.hint}</div>}
           {q.kind === 'bluff' ? (
             <PlayerBluffAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
+          ) : q.kind === 'estimate' ? (
+            <PlayerEstimateAnswer key={room.meta.questionStartedAt} room={room} submit={submit} />
           ) : q.kind === 'whose' ? (
             <WhoseAnswer key={room.meta.questionStartedAt} room={room} playerId={playerId} code={code} submit={submit} />
           ) : q.kind === 'quiz' ? (
@@ -788,6 +794,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     if (!myResult) body = <Center><div className="text-xl">Regarde la TV 📺</div></Center>;
     else if (myResult.asleep) body = <Center><div className="text-7xl">😴</div><div className="font-display text-4xl leading-tight">Endormi !</div><div className="opacity-70">Pas de réponse cette fois.</div></Center>;
     else if (q?.kind === 'bluff') body = <PlayerBluffResult room={room} playerId={playerId} result={myResult} />;
+    else if (q?.kind === 'estimate') body = <PlayerEstimateResult room={room} result={myResult} />;
     else if (q?.kind === 'whose') {
       const ownerName = room.reveal?.answer || '???';
       const isOwner = room.reveal?.ownerId === playerId;
@@ -799,7 +806,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           </div>
           <div className="text-lg">
             {isOwner
-              ? `${myResult.votesReceived} joueur${myResult.votesReceived > 1 ? 's' : ''} piégé${myResult.votesReceived > 1 ? 's' : ''} (+${GUESS_FOOLED_POINTS} chacun)`
+              ? `${myResult.votesReceived} joueur${myResult.votesReceived > 1 ? 's' : ''} piégé${myResult.votesReceived > 1 ? 's' : ''} (+${GUESS_FOOLED_POINTS * (room.reveal?.multiplier ?? 1)} chacun)`
               : <>{q.mode === 'selfies' ? 'C’était' : 'C’était la photo de'} <b>{ownerName}</b></>}
           </div>
           <div className="animate-pop text-5xl font-black text-or">{formatPts(myResult.points)}</div>
@@ -829,7 +836,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           {myResult.modifierDelta !== 0 && <div className="text-lg">🎡 Roue : <b>{formatPts(myResult.modifierDelta)}</b></div>}
           {joker && (
             <div className="rounded-2xl bg-[#8f5cc2]/40 px-4 py-2">
-              {joker.emoji} {joker.label} {myResult.jokerDelta !== 0 && <b>{formatPts(myResult.jokerDelta)}</b>}
+              {joker.emoji} {tx(joker.label)} {myResult.jokerDelta !== 0 && <b>{formatPts(myResult.jokerDelta)}</b>}
             </div>
           )}
           <div className={`text-4xl font-black ${myResult.points < 0 ? 'text-canneberge' : 'text-or'}`}>{formatPts(myResult.points)}</div>
@@ -846,7 +853,7 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
           {myResult.chambrage && <div className="text-lg">Sur une question de TA génération… 😏</div>}
           {!myResult.correct && room.reveal && <div className="opacity-80">La réponse était : <b>{room.reveal.answer}</b></div>}
           {room.reveal?.swap && [room.reveal.swap.from, room.reveal.swap.to].includes(playerId) && (
-            <div className="rounded-2xl bg-or/30 px-4 py-2 font-bold">🔄 Échange de Noël : ton score a été échangé !</div>
+            <div className="rounded-2xl bg-or/30 px-4 py-2 font-bold">🔄 {tx('Échange de Noël')} : ton score a été échangé !</div>
           )}
           <div className="animate-pop text-5xl font-black text-or">{formatPts(myResult.points)}</div>
           <div className="text-sm opacity-80">
@@ -873,11 +880,14 @@ export function PlayerGame({ code, room, playerId, me, onEdit }: {
     );
   } else if (phase === 'LEADERBOARD' || phase === 'FINAL_AWARDS') {
     const hidden = phase === 'LEADERBOARD' && room.settings.hideLeaderboardBeforeFinal;
+    const next = phase === 'LEADERBOARD' && room.meta.questionIndex + 1 >= room.meta.totalQuestions ? nextStep(room.meta.show) : null;
+    const nextMode = next && MODES.find((m) => m.id === next.mode);
     body = (
       <Center>
-        <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (!myRank ? '🚨' : myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎄') : '🏆'}</div>
+        <div className="text-7xl">{phase === 'FINAL_AWARDS' ? (!myRank ? '🚨' : myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '👏') : '🏆'}</div>
         {phase === 'FINAL_AWARDS' && myRank >= 1 && myRank <= 3 && <Confetti count={60} />}
         {phase === 'FINAL_AWARDS' && myRank > 0 && <Character player={me} height={190} pose={myRank <= 3 ? 'danse' : 'bravo'} />}
+        {nextMode && <div className="rounded-2xl bg-white/10 px-5 py-3 text-lg font-bold">Prochain jeu : <span className="text-or">{next.finale ? '🏆 la grande finale' : `${tx(nextMode.emoji)} ${tx(nextMode.label)}`}</span></div>}
         {!myRank && <div className="text-3xl font-black text-balance">Hors classement pour triche !</div>}
         {!hidden && myRank > 0 && <div className="text-4xl font-black">{myRank}<sup>{myRank === 1 ? 'er' : 'e'}</sup> sur {ranking.length}</div>}
         {pay && pay.total > 0 && <CoinReward pay={pay} onShop={() => setShopping(true)} />}

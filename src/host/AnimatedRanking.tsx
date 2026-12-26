@@ -48,7 +48,7 @@ export function AnimatedRanking({ room, space = 63 }: { room: RoomState; space?:
         return (
           <div
             key={id}
-            className={`absolute inset-x-0 flex items-center gap-[1.6vw] rounded-2xl px-[1.5vw] ${rank === 0 ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-[#0d3336] ring-1 ring-white/10'}`}
+            className={`absolute inset-x-0 flex items-center gap-[1.6vw] rounded-2xl px-[1.5vw] ${rank === 0 ? 'bg-[#6b5a2c] ring-2 ring-or' : 'bg-sapin ring-1 ring-white/10'}`}
             // Ceux qui montent passent devant ceux qui descendent.
             style={{ height: vh(row), top: 0, transform: `translateY(${vh(pos * (row + 1))})`, zIndex: before.indexOf(id) > i ? 2 : 1 }}
           >

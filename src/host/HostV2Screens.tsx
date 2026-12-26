@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BET_SECONDS, WHEEL_EVENTS } from '../config/gameConfig';
+import { BET_SECONDS } from '../config/gameConfig';
 import { serverNow, useServerNow } from '../lib/hooks';
 import { sortedPlayers } from '../lib/room';
 import type { ModifierId, RoomState } from '../types';
+import { themeById } from '../config/themes';
+import { currentTheme, tx } from '../lib/theme';
+import { wheelEvent } from '../utils/modifiers';
 import { hashSeed } from '../utils/shuffle';
 import { soundManager } from '../utils/soundManager';
 import { Avatar, TimerBar, nameColor } from '../components/ui';
 
-const eventOf = (id: ModifierId) => WHEEL_EVENTS.find((e) => e.id === id)!;
+const eventOf = (id: ModifierId) => wheelEvent(id)!;
 
 /** Angle final : le centre du segment gagnant s'arrête sous le pointeur (en haut). */
 export function wheelFinalAngle(count: number, resultIndex: number, seed: number): number {
@@ -139,10 +142,10 @@ export function HostWheel({ room }: { room: RoomState }) {
             })}
           </svg>
         </div>
-        <div className="absolute left-1/2 top-1/2 grid h-[16%] w-[16%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[6px] border-creme bg-or text-[calc(3.5*var(--vh))]">🎅</div>
+        <div className="absolute left-1/2 top-1/2 grid h-[16%] w-[16%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[6px] border-creme bg-or text-[calc(3.5*var(--vh))]">{currentTheme() === 'noel' ? '🎅' : themeById(currentTheme()).emoji}</div>
       </div>
       <div className="flex w-[34rem] max-w-[40vw] flex-col gap-4">
-        <div className="font-display text-6xl leading-none text-balance text-or [@media(max-height:820px)]:text-4xl">🎡 Roue du Père Noël</div>
+        <div className="font-display text-6xl leading-none text-balance text-or [@media(max-height:820px)]:text-4xl">🎡 {tx('Roue du Père Noël')}</div>
         {stopped ? (
           <div className="card animate-pop flex flex-col gap-3 p-6" style={{ boxShadow: `0 0 0 4px ${ev.color}` }}>
             <div className="text-7xl">{ev.emoji}</div>

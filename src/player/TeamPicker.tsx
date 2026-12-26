@@ -4,7 +4,9 @@ import { Avatar, nameColor } from '../components/ui';
 import { createTeam, joinTeam, leaveTeam } from '../lib/teams';
 import { sortedPlayers } from '../lib/room';
 import type { RoomState } from '../types';
-import { TEAM_IDEAS, TEAM_MAX, TEAM_NAME_MAX, checkTeamName, teamOf, teamsOf } from '../utils/teams';
+import { THEME_TEAMS } from '../config/themes';
+import { currentTheme } from '../lib/theme';
+import { TEAM_MAX, TEAM_NAME_MAX, checkTeamName, teamOf, teamsOf } from '../utils/teams';
 
 /** Lobby du téléphone : tous les joueurs connectés, et les équipes à créer ou à rejoindre. */
 export function TeamPicker({ code, room, playerId }: { code: string; room: RoomState; playerId: string }) {
@@ -74,7 +76,7 @@ export function TeamPicker({ code, room, playerId }: { code: string; room: RoomS
             autoComplete="off"
           />
           <div className="flex flex-wrap gap-2">
-            {TEAM_IDEAS.filter((idea) => 'name' in checkTeamName(idea, players)).slice(0, 4).map((idea) => (
+            {THEME_TEAMS[currentTheme()].filter((idea) => 'name' in checkTeamName(idea, players)).slice(0, 4).map((idea) => (
               <button key={idea} type="button" className="min-h-[40px] rounded-xl bg-white/10 px-3 text-sm font-bold" onClick={() => setName(idea)}>{idea}</button>
             ))}
           </div>
