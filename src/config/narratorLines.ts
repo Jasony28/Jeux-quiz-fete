@@ -196,6 +196,20 @@ export const NARRATOR_LINES = {
     'C’est parti pour le Quiz Musique ! Fredonner est autorisé.',
     'Quiz Musique ! Des tubes, des paroles et des souvenirs.',
   ],
+  intro_rap: [
+    'Quiz Rap francophone ! De Paris à Marseille, de Bruxelles à Montréal. Montez le son !',
+    'Place au rap ! Vingt ans de classiques, de 2005 à 2026.',
+    'Quiz Rap : artistes, titres, paroles et culture. Qui a vraiment la réf ?',
+    'C’est parti pour le Quiz Rap ! Les parents aussi ont le droit de gagner.',
+    'Quiz Rap francophone ! Casquettes vissées, oreilles ouvertes.',
+  ],
+  intro_culture_rap: [
+    'Culture rap ! Vrais noms, albums et anecdotes.',
+    'Épreuve suivante : la culture rap. Pas d’extrait cette fois, que de la mémoire !',
+    'Vous connaissez les morceaux. Mais connaissez-vous leurs auteurs ?',
+    'Culture rap : c’est l’heure des vrais connaisseurs.',
+    'Une question de culture rap ! Révisez vos classiques.',
+  ],
   intro_dessins: [
     'Quiz Dessins animés et films ! Génériques, personnages et répliques cultes. Retombez en enfance !',
     'Place aux dessins animés ! Petits et grands, tout le monde a sa chance.',

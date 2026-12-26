@@ -101,6 +101,7 @@ export const MODES = [
   { id: "generations", emoji: "📼", label: "Quiz Générations", desc: "Chaque génération a ses questions. Bonus contre-génération !" },
   { id: "culture_g", emoji: "🌍", label: "Quiz Culture G", desc: "Tout le monde part à égalité. Cash, Carré ou Duo ?" },
   { id: "musique", emoji: "🎵", label: "Quiz Musique", desc: "Artiste, titre et paroles en alternance, de tous les styles." },
+  { id: "rap", emoji: "🧢", label: "Quiz Rap francophone", desc: "France, Belgique, Suisse, Québec… de 2005 à 2026 : artistes, titres, paroles et culture rap." },
   { id: "dessins", emoji: "🧸", label: "Dessins animés & Films", desc: "Génériques, personnages et répliques cultes, du Club Dorothée à Cars." },
   { id: "estimation", emoji: "🎯", label: "L’Estimation", desc: "Combien de… ? Le plus proche gagne, petits et grands à égalité." },
   { id: "betisier", emoji: "🤡", label: "Le Grand Bêtisier", desc: "Complétez la phrase, votez pour la réponse la plus drôle !" },
@@ -212,8 +213,13 @@ export const TOON_TYPES = [
   { id: "replique", label: "Réplique culte", emoji: "💬" },
 ] as const;
 
-/** Toutes les épreuves qui s'alternent dans un quiz (musique + dessins animés). */
-export const ROUND_TYPES = [...MUSIC_TYPES, ...TOON_TYPES] as const;
+/** Épreuve propre au Quiz Rap, en plus de celles du Quiz Musique. */
+export const RAP_TYPES = [
+  { id: "culture_rap", label: "Culture rap", emoji: "🧢" },
+] as const;
+
+/** Toutes les épreuves qui s'alternent dans un quiz (musique, rap, dessins animés). */
+export const ROUND_TYPES = [...MUSIC_TYPES, ...RAP_TYPES, ...TOON_TYPES] as const;
 
 export const INTENSITIES = [
   { id: "doux", label: "Doux" },

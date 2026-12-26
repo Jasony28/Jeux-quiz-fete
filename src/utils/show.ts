@@ -3,7 +3,7 @@ import type { GameMode, ShowState, ShowStep } from '../types';
 /** « Grande Soirée » : plusieurs jeux enchaînés, scores cumulés, un seul champion. */
 export const SHOW_MINUTES = [30, 60, 120] as const;
 /** Ordre de passage : on alterne quiz et jeux de rire. */
-export const SHOW_ORDER: GameMode[] = ['culture_g', 'musique', 'estimation', 'betisier', 'dessins', 'famille', 'bluff', 'generations', 'selfies', 'photos'];
+export const SHOW_ORDER: GameMode[] = ['culture_g', 'musique', 'estimation', 'betisier', 'dessins', 'famille', 'rap', 'bluff', 'generations', 'selfies', 'photos'];
 export const FINALE_QUESTIONS = 3;
 /** Jeux à petits scores : leurs points sont doublés pour peser autant que les quiz. */
 const BOOSTED: GameMode[] = ['famille', 'betisier', 'bluff', 'selfies', 'photos'];
@@ -43,6 +43,7 @@ function timing(mode: GameMode, ctx: ShowContext): { fixed: number; each: number
     case 'selfies': return { fixed: 30, each: 20 + after, count: Math.ceil(ctx.selfies * 1.5) };
     case 'photos': return { fixed: 150, each: 22 + after, count: n * ctx.photosPerPlayer };
     case 'musique':
+    case 'rap':
     case 'dessins': return { fixed: 30, each: 34 + after };
     default: return { fixed: 30, each: 27 + after };
   }

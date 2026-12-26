@@ -640,7 +640,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       if (!prep.intro) {
         const next = { ...prep, intro: false };
         const id = r.meta.playlist?.[index];
-        if ((r.meta.activeMode === 'musique' || r.meta.activeMode === 'dessins') && id && !finale) {
+        if ((r.meta.activeMode === 'musique' || r.meta.activeMode === 'rap' || r.meta.activeMode === 'dessins') && id && !finale) {
           const mt = ROUND_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
           if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS, next);
         }
@@ -1050,7 +1050,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
 
   /* Pré-charge les extraits musicaux dès l'ouverture de l'écran TV. */
   useEffect(() => {
-    for (const list of [DATA.musique, DATA.dessins]) prefetchPreviews(list.map((q) => q.itunesId ?? 0).filter(Boolean));
+    for (const list of [DATA.musique, DATA.rap, DATA.dessins]) prefetchPreviews(list.map((q) => q.itunesId ?? 0).filter(Boolean));
   }, []);
 
   /* ---- Boucle d'horloge (auto-transitions + bots) ----------------- */

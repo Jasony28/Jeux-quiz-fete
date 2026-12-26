@@ -7,11 +7,13 @@ import estimation from './estimation.json';
 import generations from './generations.json';
 import musique from './musique.json';
 import noelFamille from './noel_famille.json';
+import rap from './rap.json';
 
 export const DATA = {
   culture_g: cultureG as QuizQuestion[],
   generations: generations as QuizQuestion[],
   musique: musique as QuizQuestion[],
+  rap: rap as QuizQuestion[],
   dessins: dessinsAnimes as QuizQuestion[],
   famille: noelFamille as FamilleQuestion[],
   betisier: betisier as BetisierQuestion[],
@@ -48,6 +50,6 @@ export function getEstimationQuestion(id: string): EstimationQuestion | undefine
 }
 
 /** Modes à bonnes réponses (Cash / Carré / Duo). */
-export const isQuizMode = (mode: GameMode | null | undefined) => mode === 'culture_g' || mode === 'generations' || mode === 'musique' || mode === 'dessins';
+export const isQuizMode = (mode: GameMode | null | undefined) => mode === 'culture_g' || mode === 'generations' || mode === 'musique' || mode === 'rap' || mode === 'dessins';
 /** Les autres : votes, réponses libres, estimation (finale ×2 au lieu des mises). */
 export const isPartyMode = (mode: GameMode | null | undefined) => !!mode && !isQuizMode(mode);

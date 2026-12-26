@@ -11,7 +11,7 @@ import { type Character, cleanCharacter, defaultCharacter } from './look';
  * à ce qu'un bon joueur marque par question dans ce jeu, pour que tous les jeux paient pareil.
  */
 export const GOOD_POINTS: Record<GameMode, number> = {
-  famille: 130, generations: 330, culture_g: 330, musique: 330, dessins: 330, betisier: 130, photos: 90, selfies: 130, bluff: 110, estimation: 130,
+  famille: 130, generations: 330, culture_g: 330, musique: 330, rap: 330, dessins: 330, betisier: 130, photos: 90, selfies: 130, bluff: 110, estimation: 130,
 };
 /** Durée de référence : 12 questions. Un jeu plus court paie moins, un plus long un peu plus. */
 const REFERENCE_QUESTIONS = 12;

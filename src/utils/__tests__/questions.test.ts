@@ -14,9 +14,9 @@ const settings = (patch: Partial<Settings> = {}): Settings =>
   ({ questionCount: 0, perGenerationCount: 3, intensities: ['doux', 'epice', 'dossiers'], ...patch }) as Settings;
 
 describe('banques de questions', () => {
-  const quiz: [string, QuizQuestion[]][] = [['culture_g', DATA.culture_g], ['generations', DATA.generations], ['musique', DATA.musique], ['dessins', DATA.dessins]];
+  const quiz: [string, QuizQuestion[]][] = [['culture_g', DATA.culture_g], ['generations', DATA.generations], ['musique', DATA.musique], ['rap', DATA.rap], ['dessins', DATA.dessins]];
   it('aucun id en double, toutes banques confondues', () => {
-    const ids = [...DATA.culture_g, ...DATA.generations, ...DATA.musique, ...DATA.dessins, ...DATA.famille].map((q) => q.id);
+    const ids = [...DATA.culture_g, ...DATA.generations, ...DATA.musique, ...DATA.rap, ...DATA.dessins, ...DATA.famille].map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
   it.each(quiz)('%s : format complet et cohérent', (_, list) => {
@@ -54,8 +54,8 @@ describe('banques de questions', () => {
 });
 
 describe('réponses Cash', () => {
-  it('dessins animés : bonnes réponses et variantes acceptées, mauvaises refusées', () => {
-    for (const q of DATA.dessins) {
+  it('dessins animés et rap : bonnes réponses et variantes acceptées, mauvaises refusées', () => {
+    for (const q of [...DATA.dessins, ...DATA.rap]) {
       const ok = (s: string) => fuzzyMatch(s, q.answer, q.acceptedAnswers, { wrongOptions: q.wrongOptions });
       for (const a of [q.answer, ...(q.acceptedAnswers ?? [])]) expect(ok(a), `${q.id} ${a}`).toBe(true);
       for (const w of q.wrongOptions) expect(ok(w), `${q.id} ${w}`).toBe(false);
@@ -117,6 +117,22 @@ describe('tirage sans répétition', () => {
       expect(types.slice(0, 3)).toEqual(['artiste', 'titre', 'paroles']);
       expect(types.slice(3, 6)).toEqual(['artiste', 'titre', 'paroles']);
     }
+  });
+
+  it('Quiz Rap : 150 questions, 4 épreuves alternées, un extrait pour chaque artiste et titre', () => {
+    expect(DATA.rap).toHaveLength(150);
+    const types = ['artiste', 'titre', 'paroles', 'culture_rap'];
+    for (const q of DATA.rap) {
+      expect(types, q.id).toContain(q.musicType);
+      expect(!!q.itunesId, q.id).toBe(q.musicType === 'artiste' || q.musicType === 'titre');
+      if (q.musicType === 'paroles') expect(q.lyrics, q.id).toMatch(/_{3,}/);
+    }
+    const tracks = DATA.rap.flatMap((q) => q.itunesId ?? []);
+    expect(new Set(tracks).size).toBe(tracks.length);
+    const storage = memory();
+    const games = [0, 1, 2].map(() => buildPlaylist('rap', settings({ questionCount: 12 }), storage));
+    expect(new Set(games.flat()).size).toBe(36);
+    for (const g of games) expect(g.slice(0, 8).map((id) => DATA.rap.find((q) => q.id === id)!.musicType)).toEqual([...types, ...types]);
   });
 
   it('Quiz Dessins animés : 180 questions, épreuves alternées, chaque générique a son extrait', () => {

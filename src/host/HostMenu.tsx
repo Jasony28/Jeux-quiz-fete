@@ -46,7 +46,7 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 
 /** Papier cadeau de chaque jeu (assez foncé pour un titre clair). */
 const MODE_PAPER: Record<GameMode, string> = {
-  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', dessins: '#1f6f78', estimation: '#3f7a2c', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8', bluff: '#8a3b2a',
+  famille: '#1b7a56', generations: '#74479f', culture_g: '#23698f', musique: '#a8386e', rap: '#8a6414', dessins: '#1f6f78', estimation: '#3f7a2c', betisier: '#a8551c', photos: '#b8283a', selfies: '#4a55a8', bluff: '#8a3b2a',
 };
 
 const poolSize = (mode: GameMode) => (mode === 'photos' || mode === 'selfies' ? 0 : DATA[mode].length);
@@ -328,7 +328,7 @@ export function HostMenu({ room, actions }: { room: RoomState; actions: HostActi
             </span>
           </button>
           <div className="text-lg font-bold opacity-85 mini:hidden">…ou un seul jeu</div>
-          <div className="grid flex-1 grid-cols-5 grid-rows-2 gap-3 mini:flex-none mini:grid-rows-none mini:gap-2 portrait:grid-cols-2!">
+          <div className="grid flex-1 grid-cols-4 grid-rows-3 gap-3 mini:flex-none mini:grid-rows-none mini:gap-2 portrait:grid-cols-2!">
             {MODES.map((m) => (
               <button
                 key={m.id}

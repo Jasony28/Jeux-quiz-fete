@@ -2,7 +2,7 @@ import { GENERATIONS } from '../config/gameConfig';
 import { fitsTheme } from '../config/themes';
 import { DATA } from '../data';
 import type { EstimationQuestion, GameMode, MusicType, QuizQuestion, Settings } from '../types';
-import { MUSIC_TYPE_ORDER, TOON_TYPE_ORDER, alternateMusicTypes } from './musicOrder';
+import { MUSIC_TYPE_ORDER, RAP_TYPE_ORDER, TOON_TYPE_ORDER, alternateMusicTypes } from './musicOrder';
 import { type HistoryStorage, pickFresh } from './questionHistory';
 import { shuffle } from './shuffle';
 import { buildBetisierPlaylist, pickThemed } from './betisier';
@@ -36,9 +36,10 @@ export function buildPlaylist(mode: GameMode, settings: Settings, storage?: Hist
       return pickFresh(mode, inTheme(DATA.culture_g, settings), settings.questionCount, storage).map((q) => q.id);
 
     case 'musique':
+    case 'rap':
     case 'dessins': {
       // Chaque sous-paquet (une épreuve : artiste, titre… ou générique, personnage…) est tiré séparément, puis on alterne.
-      const types: MusicType[] = mode === 'musique' ? MUSIC_TYPE_ORDER : TOON_TYPE_ORDER;
+      const types: MusicType[] = mode === 'musique' ? MUSIC_TYPE_ORDER : mode === 'rap' ? RAP_TYPE_ORDER : TOON_TYPE_ORDER;
       const buckets = types.map((t) => inTheme<QuizQuestion>(DATA[mode], settings).filter((q) => (q.musicType ?? types[0]) === t));
       const counts = settings.questionCount > 0
         ? spreadCount(settings.questionCount, buckets.map((b) => b.length))
