@@ -89,7 +89,7 @@ export function BluffReveal({ room }: { room: RoomState }) {
               style={{ animationDelay: `${i * 120}ms` }}
             >
               <div className={`text-2xl font-black mini:text-lg ${truth ? 'text-or' : 'opacity-85'}`}>
-                {truth ? '✅ VRAI' : reveal.lieIds?.includes(o.id) ? '🤥 MENSONGE' : '🎅 FAUX (glissé par le jeu)'}
+                {truth ? '✅ VRAI' : reveal.lieIds?.includes(o.id) ? '🤥 MENSONGE' : '🤖 FAUX (glissé par le jeu)'}
               </div>
               <div className="text-4xl leading-tight font-extrabold wrap-anywhere mini:text-xl">{o.text}</div>
               <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 border-t border-white/20 pt-3">

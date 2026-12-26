@@ -1,3 +1,5 @@
+import { fullTitle, themeById } from '../config/themes';
+import { currentTheme } from '../lib/theme';
 import type { Player, RoomState } from '../types';
 import { rankedRoom, sortedPlayers } from '../lib/room';
 import { avatarEmoji } from '../components/ui';
@@ -81,7 +83,7 @@ export async function souvenirPhoto(full: RoomState, date = new Date()): Promise
     }
   });
 
-  text('La Grande Soirée de Noël', W / 2, 135, 80, { font: TITLE, color: OR });
+  text(fullTitle(currentTheme()), W / 2, 135, 80, { font: TITLE, color: OR });
   text(date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 192, 36, { weight: 700 });
 
   // Podium : 2e, 1er, 3e.
@@ -121,12 +123,12 @@ export async function souvenirPhoto(full: RoomState, date = new Date()): Promise
     text(`Meilleure équipe : ${team.name}`, W / 2, 1218, 44, { color: OR });
     text(team.members.map((id) => players[id].name).join(', '), W / 2, 1264, 32, { weight: 700 });
   }
-  text('Joyeux Noël !', W / 2, 1325, 46, { font: TITLE });
+  text(themeById(currentTheme()).greeting, W / 2, 1325, 46, { font: TITLE });
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Image impossible'))), 'image/jpeg', 0.9));
 }
 
-export const souvenirName = () => `soiree-noel-${new Date().toISOString().slice(0, 10)}.jpg`;
+export const souvenirName = () => `grande-soiree-${new Date().toISOString().slice(0, 10)}.jpg`;
 
 export function downloadBlob(blob: Blob, name: string) {
   const a = document.createElement('a');

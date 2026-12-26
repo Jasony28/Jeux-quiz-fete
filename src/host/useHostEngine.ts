@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  AVATARS, BLUFF_WRITE_EXTRA_SECONDS, BLUFF_WRITE_SECONDS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
+  AVATARS, BLUFF_WRITE_EXTRA_SECONDS, BLUFF_WRITE_SECONDS, GUESS_PHOTO_MAX_SIDE, GUESS_PHOTO_QUALITY, GUESS_PROMPTS, SELFIE_PROMPTS, SELFIE_SECONDS, PHOTO_GUESS_DEFAULT, BETISIER_SHOW_ANSWER_MS, BETISIER_UNANIMITY_BONUS, BETISIER_VOTE_POINTS, BETISIER_SHOW_ANSWER_READ_MS, BETISIER_SHOW_INTRO_MS, BET_SECONDS, BET_STEPS, BOT_NAMES, PARTY_BOT_NAMES, GENERATIONS, INTRO_MODE_MS, INTRO_SHORT_MS, LEADERBOARD_EVERY, MAX_PLAYERS, MODES,
   ROUND_TYPES, PLAYER_COLORS, REACTION_EMOJIS, REACTION_TTL_MS, SUSPENSE_MS, TURBO_SECONDS, WHEEL_EVERY, WHEEL_RESULT_MS,
   WHEEL_SPIN_MS,
 } from '../config/gameConfig';
-import { DATA, getBetisierQuestion, getBluffQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
+import { fitsTheme } from '../config/themes';
+import { DATA, getBetisierQuestion, getBluffQuestion, getEstimationQuestion, getFamilleQuestion, getQuizQuestion, isPartyMode, isQuizMode } from '../data';
 import { GUESS_PREFIX, guessPhotos, photoIds, shrinkImage } from '../lib/photoStore';
 import { buildBetisierPlaylist, fillPlayers, isPhotoId, photoQuestion } from '../utils/betisier';
 import {
@@ -14,18 +15,21 @@ import { pickFresh } from '../utils/questionHistory';
 import { getPreviewUrl, prefetchPreviews } from '../lib/itunes';
 import { backend } from '../lib/backend';
 import { serverNow, useLatest } from '../lib/hooks';
+import { tx } from '../lib/theme';
+import { currentStep, nextStep, showBoost } from '../utils/show';
 import {
   averageScore, canDisqualify, eligibleActiveIds, playersOf, roomPath, skipStatus,
 } from '../lib/room';
 import { soundManager } from '../utils/soundManager';
 import type {
   Difficulty, GameMode, HistoryEntry, JokerId, Player, PrepState, PublicQuestion, RevealData, RoomState,
-  Settings, Submission,
+  Settings, ShowState, ShowStep, Submission,
 } from '../types';
 import { buildOptions, buildPlaylist } from '../utils/playlist';
-import { computeBluffResults, computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
+import { computeBluffResults, computeEstimateResults, computeFreeTextResults, computeQuizResults, computeVoteResults, computeWhoseResults } from '../utils/scoring';
 import { applyBets, applyModifier, finalScores, wheelEventsFor } from '../utils/modifiers';
 import { finalProgress } from '../utils/finale';
+import { formatEstimate } from '../utils/estimation';
 import { MIN_SELFIES, buildSelfiePlaylist, hideableIds, parseSelfieId } from '../utils/selfies';
 import { hashSeed, shuffle } from '../utils/shuffle';
 import { normalize } from '../utils/fuzzyMatch';
@@ -46,9 +50,24 @@ const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.lengt
 
 /** Quiz : la dernière question est-elle une finale « Tout ou Rien » ? */
 export function isAllOrNothing(r: RoomState, index: number): boolean {
-  return !!r.meta.activeMode && isQuizMode(r.meta.activeMode) && r.settings.allOrNothingFinale
+  // « Grande Soirée » : les mises sont réservées à la grande finale.
+  const step = currentStep(r.meta.show);
+  return isQuizMode(r.meta.activeMode) && (step ? !!step.finale : r.settings.allOrNothingFinale)
     && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
 }
+
+/** Votes, photos, estimation… : la dernière question compte-t-elle double ? (jamais pendant la « Grande Soirée ») */
+function isDoubleFinale(r: RoomState, index: number): boolean {
+  // Grand Bluff : elle n'avantagerait que l'auteur de la dernière question.
+  return isPartyMode(r.meta.activeMode) && r.meta.activeMode !== 'bluff' && !r.meta.show && r.settings.finaleDoublePoints
+    && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+}
+
+/** Clé de l'historique : la « Grande Soirée » garde les questions de tous ses jeux (trophées, export). */
+const historyKeyOf = (r: RoomState) => `${r.meta.show ? `s${r.meta.show.index}` : ''}q${r.meta.questionIndex}`;
+
+/** Temps minimum pour lire le classement et le nom du jeu suivant. */
+const SHOW_BREAK_SECONDS = 20;
 
 /** Question visée par la roue lancée maintenant par l'hôte (null = impossible). */
 export function wheelTarget(r: RoomState): number | null {
@@ -220,8 +239,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const baseTimer = mode === 'selfies' ? Math.min(SELFIE_SECONDS, r.settings.timerSeconds) : r.settings.timerSeconds;
       const timer = modifier === 'turbo' ? Math.min(TURBO_SECONDS, baseTimer) : baseTimer;
 
-      // Grand Bluff : pas de finale ×2, elle n'avantagerait que l'auteur de la dernière question.
-      const partyFinale = mode !== 'bluff' && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
+      const partyFinale = isDoubleFinale(r, index);
       let question: PublicQuestion;
       if (mode === 'selfies') {
         question = {
@@ -251,6 +269,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           image: bq.image ?? null,
           ideas: bq.ideas,
           isFinale: partyFinale,
+        };
+      } else if (mode === 'estimation') {
+        const eq = getEstimationQuestion(id);
+        if (!eq) return;
+        question = {
+          id, mode, kind: 'estimate', eligible, prompt: eq.question, category: eq.category,
+          unit: eq.unit ?? null, isYear: eq.year ?? null, isFinale: partyFinale,
         };
       } else if (mode === 'famille') {
         const fq = getFamilleQuestion(id)!;
@@ -282,6 +307,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           question.duoOptions = [];
         }
       }
+      question.boost = r.meta.show && showBoost(mode) > 1 ? showBoost(mode) : null;
       question.modifier = modifier;
       question.timerSeconds = timer !== r.settings.timerSeconds ? timer : null;
       // Narrateur : le chrono démarre après la lecture de la question (10 s max.).
@@ -371,7 +397,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const q = r.currentQuestion!;
     const eligibleIds = eligibleActiveIds(r);
     const submissions = r.currentSubmissions ?? {};
-    const multiplier = q.isFinale ? 2 : 1;
+    const multiplier = (q.isFinale ? 2 : 1) * (q.boost ?? 1);
     const jokersEnabled = r.settings.jokersEnabled;
     if (q.kind === 'whose') {
       return { multiplier, ...computeWhoseResults({ submissions, eligibleIds, ownerId: photoOwnerId(r), multiplier, speedBonusMode: q.mode === 'selfies' ? r.settings.speedBonusMode ?? 'doux' : undefined }) };
@@ -384,6 +410,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           submissions, eligibleIds, authorId: q.authorId ?? null, truthId: b?.truthId ?? '', lieIds: b?.lieIds ?? [], multiplier,
         }),
       };
+    }
+    if (q.kind === 'estimate') {
+      return { multiplier, ...computeEstimateResults({ submissions, eligibleIds, value: getEstimationQuestion(q.id)?.value ?? 0, multiplier }) };
     }
     if (q.kind === 'free_text') {
       return {
@@ -439,7 +468,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const dossierId = q.kind === 'dossier' ? dossierAnswerId(r) : null;
     const ownerId = q.kind === 'whose' ? photoOwnerId(r) : null;
     const bluff = q.kind === 'bluff' ? bluffRound(code, r, q.id) : null;
+    const estimation = q.kind === 'estimate' ? getEstimationQuestion(q.id) : null;
     const answer = bluff ? bluff.task.truth
+      : estimation ? formatEstimate(estimation.value, q)
       : q.kind === 'quiz'
       ? getQuizQuestion(q.id)!.answer
       : dossierId ? r.players?.[dossierId]?.name ?? ''
@@ -447,6 +478,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     const reveal: RevealData = {
       questionId: q.id, answer, results, scoresBefore, voteCounts, majorityIds, multiplier,
       modifier: q.modifier ?? null, modifierNote, swap, ownerId,
+      note: estimation?.note ?? null,
       truthId: bluff?.truthId, lieIds: bluff?.lieIds,
       freeVotes: q.kind === 'free_text' ? r.currentVotes ?? {} : undefined,
       freeAuthors: q.kind === 'free_text' ? r.freeAuthors ?? {} : undefined,
@@ -476,7 +508,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       ...scorePatch(scores, r),
       ...jokerPatch,
       reveal,
-      [`history/q${r.meta.questionIndex}`]: history,
+      [`history/${historyKeyOf(r)}`]: history,
       'meta/phase': 'REVEAL',
       'meta/phaseEndsAt': autoAdvanceAt(r),
       'meta/audioPlaying': false,
@@ -500,7 +532,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         'reveal/swap': swap,
         'reveal/modifierNote': modifierNote,
         ...(r.meta.phaseEndsAt ? { 'meta/phaseEndsAt': Math.max(r.meta.phaseEndsAt, autoAdvanceAt(r) ?? 0) } : {}),
-        [`history/q${r.meta.questionIndex}/points`]: Object.fromEntries(
+        [`history/${historyKeyOf(r)}/points`]: Object.fromEntries(
           Object.entries(results).map(([id, res]) => [id, res.points]),
         ),
       });
@@ -579,6 +611,13 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     [update],
   );
 
+  /** Dernière question passée : podium, ou classement avant le jeu suivant de la « Grande Soirée ». */
+  const finishGame = (r: RoomState) => {
+    if (!nextStep(r.meta.show)) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null, 'meta/prep': null });
+    const auto = autoAdvanceAt(r);
+    return update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': auto && Math.max(auto, serverNow() + SHOW_BREAK_SECONDS * 1000), 'meta/prep': null });
+  };
+
   /**
    * Enchaîne les étapes avant la question `index` : roue automatique, bannière
    * (épreuve du Quiz Musique, finale ×2), mises Tout ou Rien, puis la question.
@@ -589,7 +628,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       const r = roomRef.current;
       if (!r) return;
       if (index >= r.meta.totalQuestions) {
-        update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null, 'meta/prep': null });
+        finishGame(r);
         return;
       }
       const prep: PrepState = { ...(r.meta.prep?.index === index ? r.meta.prep : freshPrep(index)), ...done };
@@ -604,17 +643,18 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           const mt = ROUND_TYPES.find((t) => t.id === getQuizQuestion(id)?.musicType);
           if (mt) return showIntro(index, `${mt.emoji} ${mt.label}`, `Question ${index + 1} / ${r.meta.totalQuestions}`, INTRO_SHORT_MS, next);
         }
-        const famFinale = r.meta.activeMode !== 'bluff' && isPartyMode(r.meta.activeMode) && r.settings.finaleDoublePoints && r.meta.totalQuestions > 1 && index === r.meta.totalQuestions - 1;
-        if (famFinale) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS, next);
+        if (isDoubleFinale(r, index)) return showIntro(index, '🔥 Manche finale', 'Tous les points sont doublés !', INTRO_SHORT_MS, next);
       }
       if (!prep.bet && finale) return startBet(index, prep);
       startQuestion(index);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [roomRef, startQuestion, showIntro, startWheel, startBet, update],
   );
 
   /** Début d'une partie : bannière du mode puis question 1. */
-  const roundPatch = (r: RoomState, mode: GameMode, playlist: string[]): Record<string, unknown> => {
+  const roundPatch = (r: RoomState, mode: GameMode, playlist: string[], show: ShowState | null = r.meta.show ?? null): Record<string, unknown> => {
+    const finale = !!currentStep(show)?.finale;
     const m = MODES.find((x) => x.id === mode)!;
     const unit = mode === 'betisier' ? 'manche' : mode === 'photos' ? 'photo' : mode === 'selfies' ? 'tête' : 'question';
     return {
@@ -624,8 +664,9 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       'meta/totalQuestions': playlist.length,
       'meta/questionIndex': 0,
       'meta/roundIndex': r.meta.roundIndex + 1,
-      'meta/introTitle': `${m.emoji} ${m.label}`,
-      'meta/introSubtitle': `${playlist.length} ${unit}${playlist.length > 1 ? 's' : ''} — préparez vos téléphones !`,
+      'meta/show': show,
+      'meta/introTitle': finale ? '🏆 Grande finale' : tx(`${m.emoji} ${m.label}`),
+      'meta/introSubtitle': `${show ? `Jeu ${show.index + 1} / ${show.steps.length} · ` : ''}${playlist.length} ${unit}${playlist.length > 1 ? 's' : ''} — ${finale ? 'et à la fin, vos mises !' : 'préparez vos téléphones !'}`,
       'meta/phaseEndsAt': serverNow() + INTRO_MODE_MS,
       'meta/paused': false,
       'meta/remainingMsOnPause': null,
@@ -639,7 +680,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       freeAuthors: null,
       hostOverrides: null,
       reveal: null,
-      history: null,
+      // « Grande Soirée » : les trophées portent sur tous les jeux.
+      ...(show && show.index > 0 ? {} : { history: null }),
       bets: null,
       bluffTasks: null,
       bluffLies: null,
@@ -721,7 +763,8 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       return !!ref && (r.players?.[ref.playerId]?.active || writtenLies(r, ref.playerId, ref.n).length > 0);
     });
     if (!playlist.length) {
-      update({ 'meta/phase': 'MODE_MENU', 'meta/phaseEndsAt': null });
+      if (r.meta.show) continueShow(r.meta.show, r.meta.show.index + 1);
+      else update({ 'meta/phase': 'MODE_MENU', 'meta/phaseEndsAt': null });
       return;
     }
     update({
@@ -733,6 +776,72 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
     });
   }, [roomRef, update]);
 
+  /** Lance un jeu, seul (`show` null) ou comme étape de la « Grande Soirée ». Renvoie l'explication s'il ne peut pas démarrer. */
+  const launchGame = (mode: GameMode, resetScores: boolean, show: ShowState | null): string | null => {
+    const r = roomRef.current!;
+    const step = currentStep(show);
+    const settings: Settings = step
+      ? { ...r.settings, questionCount: step.count, perGenerationCount: Math.max(1, Math.round(step.count / 4)) }
+      : r.settings;
+    const scores: Record<string, unknown> = {};
+    if (resetScores) {
+      for (const [pid] of playersOf(r)) {
+        scores[`players/${pid}/score`] = 0;
+        scores[`players/${pid}/cheater`] = null;
+      }
+      scores.rankBase = Object.fromEntries(playersOf(r).map(([pid]) => [pid, 0]));
+    }
+    if (mode === 'photos') {
+      // Dépôt des photos d'abord ; la partie démarre quand tout le monde a envoyé les siennes.
+      const patch = {
+        ...roundPatch(r, mode, [], show),
+        ...scores,
+        'meta/phase': 'PHOTO_DROP',
+        'meta/introTitle': null,
+        'meta/introSubtitle': null,
+        // Pas de chrono : on attend tout le monde, ou Espace.
+        'meta/phaseEndsAt': null,
+        'meta/prep': null,
+        photoUploads: null,
+        photoCounts: null,
+      };
+      void guessPhotos.clear().then(() => update(patch));
+      return null;
+    }
+    if (mode === 'bluff') {
+      const ids = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
+      if (ids.length < MIN_BLUFF_PLAYERS) return `Il faut au moins ${MIN_BLUFF_PLAYERS} joueurs pour bluffer.`;
+      const per = step ? 1 : Math.max(1, Math.min(3, r.settings.bluffPerPlayer ?? 1));
+      const tasks = dealBluff(ids, pickFresh(mode, DATA.bluff.filter((q) => fitsTheme(`${q.prompt} ${q.truth}`, settings.theme)), ids.length * per), per);
+      update({
+        ...roundPatch(r, mode, buildBluffPlaylist(tasks), show),
+        ...scores,
+        bluffTasks: tasks,
+        'meta/phase': 'BLUFF_WRITE',
+        'meta/phaseEndsAt': serverNow() + (BLUFF_WRITE_SECONDS + (per - 1) * BLUFF_WRITE_EXTRA_SECONDS) * 1000,
+      });
+      return null;
+    }
+    if (mode === 'selfies' && hideableIds(r).length < MIN_SELFIES)
+      return `Il faut au moins ${MIN_SELFIES} selfies. Sur les téléphones : « 🤳 Ajouter mon selfie ».`;
+    const playlist = mode === 'selfies' ? buildSelfiePlaylist(hideableIds(r)) : mode === 'betisier' ? buildBetisierPlaylist(settings, photoIds()) : buildPlaylist(mode, settings);
+    if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
+    prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
+    update({ ...roundPatch(r, mode, playlist, show), ...scores });
+    return null;
+  };
+
+  /** « Grande Soirée » : lance le jeu n° `from` ; un jeu impossible (plus assez de selfies…) est sauté. */
+  const continueShow = (show: ShowState, from: number, resetScores = false): string | null => {
+    let error: string | null = null;
+    for (let index = from; index < show.steps.length; index++) {
+      error = launchGame(show.steps[index].mode, resetScores, { steps: show.steps, index });
+      if (error === null) return null;
+    }
+    if (from > 0) update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null, 'meta/prep': null, 'meta/paused': false });
+    return error;
+  };
+
   /* ---- Actions Hôte ---------------------------------------------- */
 
   const actions = useMemo(() => {
@@ -743,54 +852,15 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
       updateSettings: (patch: Partial<Settings>) =>
         update(Object.fromEntries(Object.entries(patch).map(([k, v]) => [`settings/${k}`, v]))),
 
-      startMode(mode: GameMode, resetScores: boolean): string | null {
-        const r = get();
-        const scores: Record<string, unknown> = {};
-        if (resetScores) {
-          for (const [pid] of playersOf(r)) {
-            scores[`players/${pid}/score`] = 0;
-            scores[`players/${pid}/cheater`] = null;
-          }
-          scores.rankBase = Object.fromEntries(playersOf(r).map(([pid]) => [pid, 0]));
-        }
-        if (mode === 'photos') {
-          // Dépôt des photos d'abord ; la partie démarre quand tout le monde a envoyé les siennes.
-          const patch = {
-            ...roundPatch(r, mode, []),
-            ...scores,
-            'meta/phase': 'PHOTO_DROP',
-            'meta/introTitle': null,
-            'meta/introSubtitle': null,
-            // Pas de chrono : on attend tout le monde, ou Espace.
-            'meta/phaseEndsAt': null,
-            'meta/prep': null,
-            photoUploads: null,
-            photoCounts: null,
-          };
-          void guessPhotos.clear().then(() => update(patch));
-          return null;
-        }
-        if (mode === 'bluff') {
-          const ids = playersOf(r).filter(([, p]) => p.active).map(([id]) => id);
-          if (ids.length < MIN_BLUFF_PLAYERS) return `Il faut au moins ${MIN_BLUFF_PLAYERS} joueurs pour bluffer.`;
-          const per = Math.max(1, Math.min(3, r.settings.bluffPerPlayer ?? 1));
-          const tasks = dealBluff(ids, pickFresh(mode, DATA.bluff, ids.length * per), per);
-          update({
-            ...roundPatch(r, mode, buildBluffPlaylist(tasks)),
-            ...scores,
-            bluffTasks: tasks,
-            'meta/phase': 'BLUFF_WRITE',
-            'meta/phaseEndsAt': serverNow() + (BLUFF_WRITE_SECONDS + (per - 1) * BLUFF_WRITE_EXTRA_SECONDS) * 1000,
-          });
-          return null;
-        }
-        if (mode === 'selfies' && hideableIds(r).length < MIN_SELFIES)
-          return `Il faut au moins ${MIN_SELFIES} selfies. Sur les téléphones : « 🤳 Ajouter mon selfie ».`;
-        const playlist = mode === 'selfies' ? buildSelfiePlaylist(hideableIds(r)) : mode === 'betisier' ? buildBetisierPlaylist(r.settings, photoIds()) : buildPlaylist(mode, r.settings);
-        if (!playlist.length) return 'Aucune question disponible avec ces réglages.';
-        prefetchPreviews(playlist.map((id) => getQuizQuestion(id)?.itunesId ?? 0).filter(Boolean));
-        update({ ...roundPatch(r, mode, playlist), ...scores });
-        return null;
+      startMode: (mode: GameMode, resetScores: boolean) => launchGame(mode, resetScores, null),
+
+      /** « Grande Soirée » : enchaîne tous les jeux du programme, jusqu'à la grande finale. */
+      startShow: (steps: ShowStep[], resetScores: boolean) => continueShow({ steps, index: 0 }, 0, resetScores),
+
+      /** « Grande Soirée » : passe au jeu suivant (fin du classement, ou bouton de l'hôte). */
+      skipGame() {
+        const { show, roundIndex } = get().meta;
+        if (show) once(`show-${roundIndex}`, () => continueShow(show, show.index + 1));
       },
 
       /** Touche Espace. */
@@ -821,12 +891,14 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
             return once(`reveal-${r.meta.questionStartedAt}`, revealQuestion);
           case 'REVEAL': {
             const last = questionIndex + 1 >= totalQuestions;
-            if (last) return update({ 'meta/phase': 'FINAL_AWARDS', 'meta/finalAt': serverNow(), 'meta/phaseEndsAt': null });
-            if (!r.settings.hideLeaderboardBeforeFinal && (questionIndex + 1) % LEADERBOARD_EVERY === 0)
+            if (last) return finishGame(r);
+            // Jeux courts de la « Grande Soirée » : le classement s'affiche seulement à la fin de chaque jeu.
+            if (!(r.meta.show && totalQuestions <= 8) && !r.settings.hideLeaderboardBeforeFinal && (questionIndex + 1) % LEADERBOARD_EVERY === 0)
               return update({ 'meta/phase': 'LEADERBOARD', 'meta/phaseEndsAt': autoAdvanceAt(r) });
             return advanceTo(questionIndex + 1);
           }
           case 'LEADERBOARD':
+            if (r.meta.show && questionIndex + 1 >= totalQuestions) return actions.skipGame();
             update({ rankBase: currentScores(r) });
             return advanceTo(questionIndex + 1);
           case 'FINAL_AWARDS':
@@ -886,13 +958,14 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
         const usedAvatars = new Set(players.map(([, p]) => p.avatar));
         const usedColors = new Set(players.map(([, p]) => p.color));
         const usedNames = new Set(players.map(([, p]) => p.name));
+        const botNames = r.settings.theme === 'noel' ? BOT_NAMES : PARTY_BOT_NAMES;
         const startScore = !inLobby && r.settings.lateJoinScoreMode === 'average' ? averageScore(r) : 0;
         const patch: Record<string, unknown> = {};
         const n = Math.min(count, MAX_PLAYERS - players.length);
         for (let i = 0; i < n; i++) {
           const avatar = AVATARS.find((a) => !usedAvatars.has(a.id))!.id;
           const color = PLAYER_COLORS.find((c) => !usedColors.has(c)) ?? PLAYER_COLORS[0];
-          const name = BOT_NAMES.find((b) => !usedNames.has(b)) ?? `Bot ${i}`;
+          const name = botNames.find((b) => !usedNames.has(b)) ?? `Bot ${i}`;
           usedAvatars.add(avatar);
           usedColors.add(color);
           usedNames.add(name);
@@ -934,6 +1007,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           'meta/prep': null,
           'meta/wheel': null,
           'meta/pendingModifier': null,
+          'meta/show': null,
           currentQuestion: null,
           currentSubmissions: null,
           currentVotes: null,
@@ -1068,6 +1142,7 @@ export function useHostEngine(code: string, room: RoomState | null | undefined) 
           once(`bot-${stepKey}-${pid}`, () => {
             const sub = q.kind === 'quiz' ? botQuizAnswer(q)
               : q.kind === 'free_text' ? botFreeText()
+              : q.kind === 'estimate' ? { answerValue: String(Math.round((getEstimationQuestion(q.id)?.value ?? 10) * (0.5 + Math.random()))), submittedAt: 0 }
               : q.kind === 'bluff' ? { answerValue: pick(q.bluffOptions ?? []).id, submittedAt: 0 }
               : q.kind === 'whose' ? { targetId: pick((q.mode === 'selfies' ? hideableIds(r) : eligibleActiveIds(r)).filter((id) => id !== pid)) ?? null, submittedAt: 0 }
               : botVote(pid, r);

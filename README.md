@@ -66,6 +66,37 @@ base sont publiés ensemble. Autres hébergements statiques possibles : **Vercel
 (`dist/404.html` est généré au build pour les routes `/host` et `/play`). Pensez à définir les variables
 `VITE_FIREBASE_*` dans l'interface de l'hébergeur.
 
+## 🎪 Grande Soirée : les jeux s'enchaînent
+
+Au menu, **🎪 Grande Soirée** lance tout le programme d'un seul clic : choisissez 30 min, 1 h ou 2 h.
+
+- Le programme est proposé selon la durée (30 min : Culture G → Musique → Bêtisier → Bluff → finale) ; touchez un jeu
+  pour l'ajouter ou le retirer. Le nombre de questions est calculé selon la durée et le nombre de joueurs (estimation).
+- Les scores partent de zéro et s'additionnent. Les jeux à petits scores (En famille, Bêtisier, Bluff, photos, selfies)
+  comptent double pour peser autant que les quiz.
+- Entre deux jeux : classement et annonce du suivant (20 s au moins, ou `Espace`). **⏭ Jeu suivant** abandonne le jeu en cours.
+- Dernier jeu : la **grande finale**, 3 questions puis les mises « Tout ou Rien ». Trophées et export portent sur toute la soirée.
+- Code : `src/utils/show.ts` (programme), `meta/show` (jeu en cours).
+
+## 🎨 Thèmes
+
+**Noël, Nouvel An, Anniversaire** ou **Toute l'année**, à choisir dans le lobby ou au menu, même en cours de soirée. Le thème change
+le décor, les couleurs, les textes et les répliques sur la TV et tous les téléphones. Une nouvelle salle prend celui de la
+date (Noël en décembre, Nouvel An du 31 décembre au 6 janvier, neutre sinon).
+
+Hors Noël, les questions de Noël sont écartées au lancement d'un jeu. Pour réserver une question à un thème dans
+`noel_famille.json` ou `betisier.json` : `"only": "nouvel_an"` (ou `"anniversaire"`, `"noel"`, `"neutre"`).
+Code : `src/config/themes.ts` (textes), `src/index.css` (couleurs), `src/components/Decor.tsx` (décor).
+
+## 🧹 Fin de soirée : rien ne reste en ligne
+
+- **🧹 Terminer la soirée** (podium, lobby ou menu) efface la salle du serveur : scores, réponses et selfies.
+  Faites la photo souvenir avant.
+- **Nouvelle salle** efface aussi l'ancienne.
+- Page de la TV fermée, rechargée ou coupée d'Internet pendant le podium : le serveur efface les selfies tout seul.
+- Page fermée à un autre moment : la salle reste (pour pouvoir reprendre la partie). Elle est effacée quand `/host` est rouvert
+  sur le même navigateur plus de 24 h après sa création, sauf si une partie est à reprendre.
+
 ## Comment jouer
 
 | Touche (PC hôte) | Action |
@@ -310,6 +341,15 @@ Le mode « pour rire » : pas de bonne réponse, c'est le public qui juge.
   « légende cette photo » (environ 1 manche sur 3). Les photos sont réduites et **restent sur l'ordinateur hôte**
   (IndexedDB du navigateur) : rien n'est mis en ligne, les téléphones reçoivent seulement l'énoncé.
 - Fichier : `src/data/betisier.json` — `{ "id", "type": "phrase", "theme", "prompt" (avec « ______ »), "ideas": [2 pistes], "spicy"? }`.
+
+## 🎯 L'Estimation : déroulé
+
+« Combien de… ? » Chacun tape un nombre, sans voir ceux des autres. À la révélation : la réponse, une anecdote et tout le monde
+du plus proche au plus loin.
+
+- **Points** : 300, 200 et 100 pour les plus proches. Une place payée pour 2 joueurs, 3 au maximum ; à écart égal, mêmes points.
+  Réponse exacte : +200. Tout ×2 en finale (hors Grande Soirée).
+- Fichier : `src/data/estimation.json` — `{ "id", "category", "question", "value" (entier), "unit" ou "year": true, "note" }`.
 
 ## 🕵️ Qui se cache là ? : déroulé
 

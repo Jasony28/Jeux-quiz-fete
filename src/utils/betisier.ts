@@ -1,4 +1,6 @@
+import { tx } from '../lib/theme';
 import { BETISIER_FALLBACK_NAMES, BETISIER_PHOTO_IDEAS, BETISIER_PHOTO_PROMPTS, BETISIER_TIPS } from '../config/gameConfig';
+import { type ThemeId, fitsTheme } from '../config/themes';
 import { DATA } from '../data';
 import type { BetisierQuestion, Settings } from '../types';
 import { type HistoryStorage, pickFresh } from './questionHistory';
@@ -58,7 +60,23 @@ export function photoQuestion(id: string, seed: string): BetisierQuestion {
 
 /** Pistes proposées au joueur : celles de la carte, puis des pistes générales mélangées. */
 export function inspirationFor(ideas: string[] | undefined, seed: string): string[] {
-  return [...(ideas ?? []), ...shuffle([...BETISIER_TIPS], seed)];
+  return [...(ideas ?? []), ...shuffle(BETISIER_TIPS.map(tx), seed)];
+}
+
+/**
+ * Tirage adapté au thème : hors Noël, pas de question de Noël ; environ une manche
+ * sur trois vient des questions écrites pour ce thème (`only`).
+ */
+export function pickThemed<T extends { id: string; prompt: string; theme?: string; only?: ThemeId }>(
+  mode: string, pool: T[], count: number, settings: Settings, storage?: HistoryStorage,
+): T[] {
+  const theme = settings.theme ?? 'noel';
+  const special = pool.filter((q) => q.only === theme);
+  const common = pool.filter((q) => !q.only && fitsTheme(`${q.theme ?? ''} ${q.prompt}`, theme));
+  if (!special.length || count <= 0) return pickFresh(mode, [...special, ...common], count, storage);
+  const nSpecial = Math.min(special.length, Math.ceil(count / 3));
+  const rest = count > nSpecial ? pickFresh(mode, common, count - nSpecial, storage) : [];
+  return shuffle([...pickFresh(mode, special, nSpecial, storage), ...rest]);
 }
 
 /**
@@ -70,7 +88,8 @@ export function buildBetisierPlaylist(settings: Settings, photoIds: string[] = [
   const photos = settings.betisierPhotos === false ? [] : shuffle([...photoIds]);
   const total = settings.questionCount > 0 ? settings.questionCount : pool.length + photos.length;
   const nPhotos = Math.min(photos.length, settings.questionCount > 0 ? Math.ceil(total / 3) : photos.length);
-  const ids = pickFresh('betisier', pool, Math.max(0, total - nPhotos), storage).map((q) => q.id);
+  const wanted = total - nPhotos;
+  const ids = wanted > 0 ? pickThemed('betisier', pool, settings.questionCount > 0 ? wanted : 0, settings, storage).map((q) => q.id) : [];
   return interleave(ids, photos.slice(0, nPhotos));
 }
 

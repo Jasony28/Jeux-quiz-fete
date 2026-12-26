@@ -96,7 +96,7 @@ export function PlayerBluffAnswer({ room, submit }: { room: RoomState; submit: (
   const author = q.authorId ? room.players?.[q.authorId]?.name : null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="text-center text-sm opacity-80">1 vérité, 2 mensonges{author ? ` de ${author}` : ''} : où est la vérité ? (+{BLUFF_TRUTH_POINTS})</div>
+      <div className="text-center text-sm opacity-80">1 vérité, 2 mensonges{author ? ` de ${author}` : ''} : où est la vérité ? (+{BLUFF_TRUTH_POINTS * (q.boost ?? 1)})</div>
       {(q.bluffOptions ?? []).map((o, i) => (
         <button
           key={o.id}

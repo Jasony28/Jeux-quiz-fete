@@ -1,3 +1,4 @@
+import type { ThemeId } from './config/themes';
 import type { AVATARS, GENERATIONS, MODES, ROUND_TYPES, INTENSITIES } from './config/gameConfig';
 
 export type Phase =
@@ -24,8 +25,8 @@ export type AvatarId = (typeof AVATARS)[number]['id'];
 export type MusicType = (typeof ROUND_TYPES)[number]['id'];
 export type Intensity = (typeof INTENSITIES)[number]['id'];
 export type Difficulty = 'cash' | 'carre' | 'duo';
-export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier' | 'whose' | 'bluff';
-export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text' | 'whose' | 'bluff'>;
+export type QuestionKind = 'quiz' | 'vote_classic' | 'vote_double' | 'free_text' | 'dossier' | 'whose' | 'bluff' | 'estimate';
+export type VoteKind = Exclude<QuestionKind, 'quiz' | 'free_text' | 'whose' | 'bluff' | 'estimate'>;
 export type JokerId = 'double' | 'shield' | 'poker';
 /** Événements de la Roue du Père Noël. */
 export type ModifierId = 'double' | 'turbo' | 'poison' | 'immunity' | 'cash_only' | 'anonymous' | 'swap' | 'normal';
@@ -69,8 +70,23 @@ export interface QuizQuestion {
   yearTolerance?: number;
 }
 
+/** L'Estimation : la réponse est un nombre entier, le plus proche gagne. */
+export interface EstimationQuestion {
+  id: string;
+  category: string;
+  question: string;
+  value: number;
+  unit?: string;
+  /** La réponse est une année (affichée sans espace). */
+  year?: boolean;
+  /** Anecdote affichée à la révélation. */
+  note?: string;
+}
+
 export interface FamilleQuestion {
   id: string;
+  /** Question réservée à un thème. */
+  only?: ThemeId;
   type: 'vote_classic' | 'vote_double' | 'free_text' | 'dossier';
   intensity: Intensity;
   prompt: string;
@@ -81,6 +97,8 @@ export interface FamilleQuestion {
 /** Le Grand Bêtisier : phrase à compléter (« ______ »), ou photo de l'hôte à légender. */
 export interface BetisierQuestion {
   id: string;
+  /** Question réservée à un thème. */
+  only?: ThemeId;
   type: 'phrase' | 'image';
   theme: string;
   /** Peut contenir {joueur} et {joueur2} : remplacés par des pseudos de la partie. */
@@ -115,6 +133,20 @@ export interface BluffTask {
 /* Firebase RTDB : rooms/{CODE}                                        */
 /* ------------------------------------------------------------------ */
 
+/** Un jeu de la « Grande Soirée ». */
+export interface ShowStep {
+  mode: GameMode;
+  count: number;
+  /** Grande finale : quiz avec mises « Tout ou Rien ». */
+  finale?: boolean;
+}
+
+export interface ShowState {
+  steps: ShowStep[];
+  /** Jeu en cours. */
+  index: number;
+}
+
 export interface Meta {
   phase: Phase;
   activeMode: GameMode | null;
@@ -144,6 +176,8 @@ export interface Meta {
   pendingModifier?: { id: ModifierId; questionIndex: number } | null;
   /** Étapes déjà franchies avant la question `index` (roue, bannière, mises). */
   prep?: PrepState | null;
+  /** « Grande Soirée » en cours (null : un seul jeu). */
+  show?: ShowState | null;
 }
 
 export interface WheelSpin {
@@ -169,6 +203,7 @@ export interface Bet {
 }
 
 export interface Settings {
+  theme?: ThemeId;
   timerSeconds: number;
   allowSelfVote: boolean;
   anonymousMode: boolean;
@@ -243,6 +278,11 @@ export interface PublicQuestion {
   clipStartSec?: number | null;
   clipEndSec?: number | null;
   isFinale?: boolean;
+  /** Grande Soirée : points multipliés dans les jeux à petits scores. */
+  boost?: number | null;
+  /** Estimation : unité de la réponse, ou réponse en année. */
+  unit?: string | null;
+  isYear?: boolean | null;
   /** Effet de la Roue du Père Noël actif sur cette question. */
   modifier?: ModifierId | null;
   /** Finale « Tout ou Rien » (quiz). */
@@ -291,6 +331,8 @@ export interface PlayerResult {
   answerValue: string | null;
   targetId: string | null;
   submittedAt: number | null;
+  /** Estimation : écart avec la bonne réponse. */
+  gap?: number;
   /** Raté une question de sa propre génération. */
   chambrage: boolean;
   /** Abstention (badge Endormi). */
@@ -318,6 +360,8 @@ export interface PlayerResult {
 export interface RevealData {
   questionId: string;
   answer: string;
+  /** Estimation : anecdote sur la réponse. */
+  note?: string | null;
   results: Record<string, PlayerResult>;
   scoresBefore: Record<string, number>;
   voteCounts?: Record<string, number>;

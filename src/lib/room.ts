@@ -1,12 +1,15 @@
 import {
   AVATARS, DEFAULT_TIMER_SECONDS, MAX_PLAYERS, PLAYER_COLORS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH,
 } from '../config/gameConfig';
+import { defaultTheme } from '../config/themes';
 import type { Meta, Player, RoomState, Settings } from '../types';
 import { backend } from './backend';
 
 export const roomPath = (code: string) => `rooms/${code}`;
 
 export const DEFAULT_SETTINGS: Settings = {
+  // Salles créées avant les thèmes : Noël.
+  theme: 'noel',
   timerSeconds: DEFAULT_TIMER_SECONDS,
   allowSelfVote: false,
   anonymousMode: false,
@@ -60,9 +63,16 @@ export function normalizeRoomCode(input: string): string {
 export async function createRoom(now: number): Promise<string> {
   let code = randomRoomCode();
   for (let i = 0; i < 20 && (await backend.get(roomPath(code))); i++) code = randomRoomCode();
-  await backend.set(roomPath(code), { meta: initialMeta(now), settings: DEFAULT_SETTINGS });
+  await backend.set(roomPath(code), { meta: initialMeta(now), settings: { ...DEFAULT_SETTINGS, theme: defaultTheme(new Date(now)) } });
   return code;
 }
+
+/** Fin de soirée : efface la salle du serveur (scores, réponses et selfies). */
+export const deleteRoom = (code: string) => backend.remove(roomPath(code));
+
+/** Au-delà, une salle oubliée est effacée à la réouverture de l'écran TV. */
+export const ROOM_MAX_AGE_MS = 24 * 3600 * 1000;
+export const isRoomExpired = (meta: Pick<Meta, 'createdAt'>, now: number) => now - (meta.createdAt ?? 0) > ROOM_MAX_AGE_MS;
 
 /** Firebase supprime les tableaux/objets vides : on complète avec des valeurs par défaut. */
 export function hydrateRoom(raw: unknown): RoomState | null {
@@ -141,6 +151,7 @@ export function averageScore(room: RoomState | null): number {
 /* Sessions (reconnexion automatique) -------------------------------- */
 
 const PLAYER_SESSION = 'gsn_player_session';
+export const clearHostRoom = () => localStorage.removeItem(HOST_SESSION);
 const HOST_SESSION = 'gsn_host_room';
 
 export function savePlayerSession(roomCode: string, playerId: string) {

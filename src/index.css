@@ -17,7 +17,41 @@
 }
 
 /* Le fond est porté par <html> : le décor (.scene, z-index négatif) se glisse entre lui et la page. */
-html { background: #0b2430 linear-gradient(#081a2b 0%, #0f3442 55%, #1b5257 100%) fixed; }
+html { background: var(--ciel-1) linear-gradient(var(--ciel-1) 0%, var(--ciel-2) 55%, var(--ciel-3) 100%) fixed; }
+
+/* ---- Thèmes (l'attribut data-theme est posé par lib/theme.ts) --------- */
+:root {
+  --ciel-1: #081a2b; --ciel-2: #0f3442; --ciel-3: #1b5257;
+  --carte-1: #1a4d52f2; --carte-2: #113638f2;
+  --raie: #d5394a; --ruban-1: #e2505a; --ruban-2: #b8283a;
+  --flocon: #fff;
+}
+html[data-theme="nouvel_an"] {
+  --color-sapin: #14133c; --color-sapin-light: #2a2968; --color-sapin-lighter: #3b3a86;
+  --ciel-1: #07071f; --ciel-2: #1b1650; --ciel-3: #4a2a78;
+  --carte-1: #302e78f2; --carte-2: #1c1a4cf2;
+  --raie: #d9a441; --ruban-1: #8b5fd9; --ruban-2: #5a35a8;
+  --flocon: #ffd977;
+}
+html[data-theme="anniversaire"] {
+  --color-sapin: #351044; --color-sapin-light: #5a2470; --color-sapin-lighter: #74348c;
+  --ciel-1: #240d3d; --ciel-2: #53206b; --ciel-3: #a03c7c;
+  --carte-1: #64297cf2; --carte-2: #401552f2;
+  --raie: #ff6fa5; --ruban-1: #e8508c; --ruban-2: #b92b66;
+  --flocon: #ffc2dc;
+  --colline-1: #6a2a80; --colline-2: #84368e; --colline-3: #b0508f;
+}
+html[data-theme="neutre"] {
+  --color-sapin: #0f2444; --color-sapin-light: #1d4273; --color-sapin-lighter: #2a5a94;
+  --ciel-1: #0a1730; --ciel-2: #143a66; --ciel-3: #1f6a8c;
+  --carte-1: #205088f2; --carte-2: #15325cf2;
+  --raie: #3b8fe0; --ruban-1: #ef7d3b; --ruban-2: #c5521b;
+  --flocon: #bfe4ff;
+  --colline-1: #1c5580; --colline-2: #256c8f; --colline-3: #3a8f9c;
+}
+/* Ni neige sur les cartes, ni attache de boule de Noël hors Noël. */
+html:is([data-theme="nouvel_an"], [data-theme="anniversaire"], [data-theme="neutre"]) :is(.snowcap, .boule)::before { display: none; }
+html[data-theme="neutre"] .snowflake { opacity: .25 !important; }
 /* 1 % de la hauteur utile de l'écran TV ; ajusté en direct par useTvScale. */
 :root { --vh: 1vh; }
 html { text-size-adjust: 100%; }
@@ -69,7 +103,7 @@ button:disabled { cursor: not-allowed; }
 
 .card {
   @apply rounded-3xl ring-1 ring-white/15;
-  background: linear-gradient(#1a4d52f2, #113638f2);
+  background: linear-gradient(var(--carte-1), var(--carte-2));
   box-shadow: 0 1rem 2rem -.5rem rgb(3 14 20 / .55);
 }
 .kbd { @apply inline-block rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-xs; }
@@ -88,14 +122,14 @@ button:disabled { cursor: not-allowed; }
   border: .6rem solid transparent; border-radius: 2rem;
   background:
     linear-gradient(#fffaf0, #fff1d6) padding-box,
-    repeating-linear-gradient(-45deg, #d5394a 0 1rem, #fff8e8 1rem 2rem) border-box;
+    repeating-linear-gradient(-45deg, var(--raie) 0 1rem, #fff8e8 1rem 2rem) border-box;
   box-shadow: 0 1.5rem 3rem -.75rem rgb(3 14 20 / .65);
 }
 
 /* Ruban rouge de la bonne réponse. */
 .ruban {
   color: #fff; padding: .28em 1.5em .32em;
-  background: linear-gradient(#e2505a, #b8283a);
+  background: linear-gradient(var(--ruban-1), var(--ruban-2));
   clip-path: polygon(0 0, 100% 0, calc(100% - .55em) 50%, 100% 100%, 0 100%, .55em 50%);
 }
 
@@ -131,7 +165,7 @@ button:disabled { cursor: not-allowed; }
 /* ---- Chrono sucre d'orge --------------------------------------------- */
 
 .sucre {
-  --a: #d5394a; --b: #fff8e8;
+  --a: var(--raie); --b: #fff8e8;
   background: linear-gradient(rgb(255 255 255 / .4), transparent 45%, rgb(0 0 0 / .18)), repeating-linear-gradient(-55deg, var(--a) 0 .9rem, var(--b) .9rem 1.8rem);
   background-size: auto, 200% 100%;
 }
@@ -157,6 +191,11 @@ button:disabled { cursor: not-allowed; }
 .window-glow { animation: glow 5s ease-in-out infinite; }
 .bulb { animation: bulb 2.8s ease-in-out infinite; }
 
+.firework { position: absolute; overflow: visible; animation: firework 5.5s ease-out infinite; }
+.balloon { position: absolute; animation: balloon 7s ease-in-out infinite; }
+@keyframes firework { 0% { transform: scale(.05); opacity: 0 } 8% { opacity: 1 } 45% { transform: scale(1); opacity: .9 } 70%, 100% { transform: scale(1.08) translateY(3%); opacity: 0 } }
+@keyframes balloon { 0%, 100% { transform: translateY(0) rotate(-3deg) } 50% { transform: translateY(-4vh) rotate(3deg) } }
+
 @keyframes twinkle { 0%, 100% { opacity: .85 } 50% { opacity: .2 } }
 @keyframes sleigh {
   0% { transform: translate(105vw, 6vh) rotate(4deg) }
@@ -173,7 +212,7 @@ button:disabled { cursor: not-allowed; }
 }
 .snowflake {
   position: fixed; top: 0; pointer-events: none; z-index: 0; border-radius: 50%;
-  background: radial-gradient(circle, #fff 35%, rgb(255 255 255 / 0) 72%);
+  background: radial-gradient(circle, var(--flocon) 35%, transparent 72%);
   animation: snowfall linear infinite;
 }
 
@@ -208,5 +247,6 @@ button:disabled { cursor: not-allowed; }
 
 @media (prefers-reduced-motion: reduce) {
   .snowflake, .sleigh, .confetti { display: none; }
-  .star, .bulb, .smoke, .window-glow, .rays, .gift-shake, .gift-lid, .animate-drum { animation: none; }
+  .star, .bulb, .smoke, .window-glow, .rays, .gift-shake, .gift-lid, .animate-drum, .balloon { animation: none; }
+  .firework { animation: none; opacity: .6; }
 }

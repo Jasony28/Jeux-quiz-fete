@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
+import { currentTheme } from '../lib/theme';
 
-/* Décor de Noël : tout est purement décoratif (aria-hidden, aucun clic). */
+/* Décor de la soirée, selon le thème : tout est purement décoratif (aria-hidden, aucun clic). */
 
 const BULBS = ['#ff5a52', '#ffcf5c', '#4fd08a', '#6cc4ff', '#ff9a4d'];
 
 /** Guirlande lumineuse accrochée en haut de l'écran. Elle suit la taille du texte (rem). */
 export function Garland({ className = '' }: { className?: string }) {
+  if (currentTheme() === 'anniversaire') return <Bunting className={className} />;
   return (
     <div aria-hidden className={`pointer-events-none flex h-[1.9rem] justify-center overflow-hidden ${className}`}>
       {Array.from({ length: 24 }, (_, i) => (
@@ -27,6 +29,108 @@ export function Garland({ className = '' }: { className?: string }) {
         </svg>
       ))}
     </div>
+  );
+}
+
+/** Fanions d'anniversaire. */
+function Bunting({ className }: { className: string }) {
+  return (
+    <div aria-hidden className={`pointer-events-none flex h-[1.9rem] justify-center overflow-hidden ${className}`}>
+      {Array.from({ length: 24 }, (_, i) => (
+        <svg key={i} viewBox="0 0 200 38" className="h-full shrink-0" style={{ width: '10rem' }}>
+          {[0, 1, 2, 3, 4].map((k) => {
+            const y = 2 + 28 * ((k + 0.5) / 5) * (1 - (k + 0.5) / 5);
+            return <path key={k} d={`M${k * 40 + 4},${y} h32 l-16,28Z`} fill={BULBS[(i * 5 + k) % BULBS.length]} />;
+          })}
+          <path d="M0,2 Q100,16 200,2" fill="none" stroke="#fff8e8" strokeWidth="3" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+/** Feu d'artifice : des traits qui s'écartent du centre. */
+function Firework({ x, y, size, color, delay }: { x: number; y: number; size: number; color: string; delay: number }) {
+  return (
+    <svg viewBox="-50 -50 100 100" className="firework" style={{ left: `${x}%`, top: `${y}%`, width: `${size}vmin`, color, animationDelay: `${delay}s` }}>
+      {Array.from({ length: 16 }, (_, i) => (
+        <g key={i} transform={`rotate(${i * 22.5})`}>
+          <path d={`M0,${i % 2 ? -18 : -12} V${i % 2 ? -44 : -32}`} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cy={i % 2 ? -47 : -36} r="1.6" fill="#fff8e8" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+const FIREWORKS = [
+  { x: 14, y: 14, size: 34, color: '#ffcf5c', delay: 0 }, { x: 78, y: 10, size: 40, color: '#ff7ac0', delay: -1.4 },
+  { x: 48, y: 4, size: 28, color: '#7fd6ff', delay: -2.6 }, { x: 30, y: 26, size: 22, color: '#c69bff', delay: -3.7 },
+  { x: 64, y: 28, size: 24, color: '#ff9a4d', delay: -4.6 },
+];
+
+const TOWERS = [90, 150, 70, 190, 120, 230, 100, 165, 80, 210, 135, 95, 180, 115, 245, 85, 155, 110, 200, 130];
+
+/** Nouvel An : la ville illuminée. */
+function Skyline() {
+  return (
+    <>
+      {TOWERS.map((h, i) => <rect key={`b${i}`} x={i * 82 - 20} y={400 - h * 1.35} width="66" height="420" fill="#2b2a6b" />)}
+      {TOWERS.map((_, i) => {
+        const h = TOWERS[(i * 7 + 3) % TOWERS.length];
+        const [x, y] = [i * 82, 410 - h];
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width="74" height="420" fill="#15143d" />
+            {Array.from({ length: Math.floor(h / 26) * 3 }, (__, k) => ((i * 5 + k * 7) % 4 ? (
+              <rect key={k} className={(i + k) % 5 ? undefined : 'bulb'} x={x + 12 + (k % 3) * 20} y={y + 14 + Math.floor(k / 3) * 26} width="10" height="13" rx="1" fill="#ffd977" opacity=".8" />
+            ) : null))}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+const BALLOONS = [
+  { x: 4, y: 30, s: 13, c: '#ff6fa5', d: 0 }, { x: 11, y: 48, s: 11, c: '#ffcf5c', d: -2 }, { x: 18, y: 26, s: 10, c: '#6cc4ff', d: -4 },
+  { x: 77, y: 24, s: 11, c: '#a06cff', d: -1 }, { x: 84, y: 44, s: 13, c: '#4fd08a', d: -3 }, { x: 91, y: 28, s: 12, c: '#ff9a4d', d: -5 },
+];
+function Balloons() {
+  return (
+    <>
+      {BALLOONS.map((b) => (
+        <svg key={b.x} viewBox="0 0 60 150" className="balloon" style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.s}vmin`, animationDelay: `${b.d}s` }}>
+          <path d="M30,72 Q22,100 32,118 T30,150" fill="none" stroke="#fff8e8" strokeWidth="1.2" opacity=".6" />
+          <path d="M30,2 C48,2 58,17 58,34 C58,54 40,68 30,70 C20,68 2,54 2,34 C2,17 12,2 30,2Z M25,75 L30,69 L35,75Z" fill={b.c} />
+          <ellipse cx="19" cy="22" rx="6" ry="10" fill="#fff" opacity=".35" transform="rotate(25 19 22)" />
+        </svg>
+      ))}
+    </>
+  );
+}
+
+/** Anniversaire et thème neutre : des collines, avec un gâteau pour l'anniversaire. */
+function Hills({ cake }: { cake: boolean }) {
+  return (
+    <>
+      <path d="M0,250 Q220,130 480,220 T960,190 T1600,170 V420 H0Z" fill="var(--colline-1)" />
+      <path d="M0,320 Q300,230 700,300 T1240,270 T1600,300 V420 H0Z" fill="var(--colline-2)" />
+      {cake && (
+        <g transform="translate(800 350)">
+          <rect x="-150" y="-70" width="300" height="80" rx="12" fill="#ff8fb8" />
+          <rect x="-105" y="-135" width="210" height="70" rx="12" fill="#fff1d6" />
+          <path d="M-150,-58 q0,-14 14,-14 h272 q14,0 14,14 q-18,26 -37,0 q-19,28 -38,0 q-19,26 -38,0 q-19,28 -37,0 q-19,26 -38,0 q-19,28 -37,0 q-19,26 -38,0 q-19,24 -37,0Z" fill="#fff8e8" />
+          <path d="M-105,-122 q0,-14 14,-14 h182 q14,0 14,14 q-17,24 -35,0 q-17,26 -35,0 q-17,24 -35,0 q-17,26 -35,0 q-17,24 -35,0 q-17,24 -35,0Z" fill="#ff6fa5" />
+          {[-70, -35, 0, 35, 70].map((x, i) => (
+            <g key={x}>
+              <rect x={x - 4} y="-172" width="8" height="38" rx="2" fill={BULBS[i]} />
+              <path className="bulb" d={`M${x},-196 q11,14 0,22 q-11,-8 0,-22`} fill="#ffcf5c" />
+            </g>
+          ))}
+        </g>
+      )}
+      <path d="M0,380 Q420,330 900,372 T1600,356 V420 H0Z" fill="var(--colline-3)" />
+    </>
   );
 }
 
@@ -68,6 +172,7 @@ function House({ x, y, s, flip = false }: { x: number; y: number; s: number; fli
  * pour les écrans de jeu où il faut d'abord lire.
  */
 export function Scene({ calm = false, moon = true }: { calm?: boolean; moon?: boolean }) {
+  const theme = currentTheme();
   const stars = useMemo(
     () => Array.from({ length: 46 }, (_, i) => ({
       x: (i * 61.8 + 7) % 100, y: (i * 37.7) % 58, r: 1 + (i % 3) * 0.8, d: -(i % 7) * 0.6,
@@ -79,9 +184,12 @@ export function Scene({ calm = false, moon = true }: { calm?: boolean; moon?: bo
       {stars.map((s, i) => (
         <span key={i} className="star" style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r * 2, height: s.r * 2, animationDelay: `${s.d}s` }} />
       ))}
-      {moon && <div className="moon" />}
-      {!calm && <div className="sleigh">🦌🦌🛷</div>}
+      {theme === 'noel' && moon && <div className="moon" />}
+      {theme === 'noel' && !calm && <div className="sleigh">🦌🦌🛷</div>}
+      {theme === 'nouvel_an' && !calm && FIREWORKS.map((f) => <Firework key={f.x} {...f} />)}
+      {theme === 'anniversaire' && !calm && <Balloons />}
       <svg className="ground" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice">
+        {theme === 'nouvel_an' ? <Skyline /> : theme !== 'noel' ? <Hills cake={theme === 'anniversaire'} /> : (<>
         <path d="M0,210 Q180,90 380,180 T800,150 T1210,170 T1600,120 V420 H0Z" fill="#1f5560" />
         <path d="M0,270 Q240,170 520,240 T1040,220 T1600,210 V420 H0Z" fill="#2b6a72" />
         {BACK_TREES.map((x, i) => (
@@ -97,6 +205,7 @@ export function Scene({ calm = false, moon = true }: { calm?: boolean; moon?: bo
         <Fir x={1400} y={338} s={1.5} fill="#17574a" snow="#eef6f7" />
         <path d="M0,350 Q360,290 760,342 T1600,326 V420 H0Z" fill="#d5e7ea" />
         <path d="M0,386 Q420,340 900,380 T1600,366 V420 H0Z" fill="#f3f9fa" />
+        </>)}
       </svg>
     </div>
   );

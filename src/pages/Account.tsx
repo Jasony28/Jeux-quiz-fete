@@ -1,3 +1,4 @@
+import { useTheme } from '../lib/theme';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AVATARS, PLAYER_COLORS } from '../config/gameConfig';
@@ -7,6 +8,7 @@ import { AccountStrip } from '../player/AccountPanel';
 import { type ProfileDraft, ProfileFields } from '../player/ProfileFields';
 
 export default function Account() {
+  useTheme();
   const account = useAccount();
   return (
     <>

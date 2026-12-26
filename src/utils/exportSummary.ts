@@ -1,3 +1,5 @@
+import { fullTitle, themeById, themedAvatar } from '../config/themes';
+import { currentTheme, tx } from '../lib/theme';
 import { AVATARS, MODES } from '../config/gameConfig';
 import { cheatersOf, rankedRoom } from '../lib/room';
 import { getBetisierQuestion, getFamilleQuestion } from '../data';
@@ -76,7 +78,7 @@ export function duoStats(players: Record<string, Player>, history: HistoryEntry[
 
 const avatarHtml = (p?: Player) =>
   p?.photo?.startsWith('data:image/') ? `<img class="selfie" src="${escapeHtml(p.photo)}" alt="">` : avatarEmoji(p);
-const avatarEmoji = (p?: Player) => AVATARS.find((a) => a.id === p?.avatar)?.emoji ?? '🎄';
+const avatarEmoji = (p?: Player) => themedAvatar(AVATARS.find((a) => a.id === p?.avatar) ?? AVATARS[0], currentTheme()).emoji;
 
 export function summaryHtml(room: RoomState, date = new Date()): string {
   const players = room.players ?? {};
@@ -87,6 +89,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
   const trophies = computeTrophies(history, ranked);
   const duos = duoStats(ranked, history);
   const best = bestJustifications(history);
+  const title = escapeHtml(fullTitle(currentTheme()));
   const mode = MODES.find((m) => m.id === room.meta.activeMode);
   const name = (id: string) => escapeHtml(players[id]?.name ?? '?');
   const colored = (id: string) => `<b style="color:${escapeHtml(players[id]?.color ?? '#000')}">${name(id)}</b>`;
@@ -128,7 +131,7 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
 
   const dateStr = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>La Grande Soirée de Noël — souvenirs</title>
+<html lang="fr"><head><meta charset="utf-8"><title>${title} — souvenirs</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f7f1e3;color:#123524}
@@ -153,8 +156,8 @@ export function summaryHtml(room: RoomState, date = new Date()): string {
   @media print{.print{display:none}body{background:#fff}main{padding:0}}
 </style></head>
 <body><main>
-  <h1>🎄 La Grande Soirée de Noël</h1>
-  <div class="sub">${escapeHtml(dateStr)}${mode ? ` · ${mode.emoji} ${escapeHtml(mode.label)}` : ''} · ${room.meta.totalQuestions} questions · ${Object.keys(players).length} joueurs</div>
+  <h1>${themeById(currentTheme()).emoji} ${title}</h1>
+  <div class="sub">${escapeHtml(dateStr)}${room.meta.show ? ` · 🎪 ${room.meta.show.steps.length} jeux` : mode ? ` · ${tx(mode.emoji)} ${escapeHtml(tx(mode.label))}` : ''} · ${room.meta.show ? history.length : room.meta.totalQuestions} questions · ${Object.keys(players).length} joueurs</div>
   <div class="podium">${podiumHtml}</div>
   <h2>🏆 Classement final</h2>
   <table><thead><tr><th></th><th>Joueur</th><th class="num">Points</th><th>Trophées</th></tr></thead><tbody>${rows}</tbody></table>

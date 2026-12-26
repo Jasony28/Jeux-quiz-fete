@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { themeById } from '../config/themes';
+import { currentTheme, useTheme } from '../lib/theme';
 import { Garland, Scene } from '../components/Decor';
 import { Snow } from '../components/ui';
 
@@ -8,6 +10,8 @@ const DOORS = [
 ];
 
 export default function Home() {
+  useTheme();
+  const theme = themeById(currentTheme());
   return (
     <div className="relative flex min-h-full flex-col items-center overflow-hidden">
       <Scene />
@@ -15,7 +19,7 @@ export default function Home() {
       <Garland className="w-full" />
       <div className="relative z-10 flex flex-col items-center gap-7 px-6 pt-10 pb-56 text-center md:pt-[9vh] short:gap-3 short:pt-2! short:pb-4">
         <h1 className="font-display text-6xl leading-none text-or drop-shadow-lg md:text-8xl short:text-4xl!">
-          La Grande Soirée<br />de Noël
+          {theme.title}<br />{theme.titleEnd}
         </h1>
         <p className="max-w-xl text-lg text-balance md:text-xl short:hidden">Le party game familial : un écran TV, vos smartphones comme manettes.</p>
         <div className="mt-3 grid w-full max-w-2xl gap-6 md:grid-cols-2 short:mt-0 short:grid-cols-2! short:gap-3">

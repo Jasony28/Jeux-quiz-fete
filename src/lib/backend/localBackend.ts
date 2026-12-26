@@ -113,6 +113,8 @@ export function createLocalBackend(): Backend {
         return cur;
       }),
     remove: (path) => write((t) => setAt(t, split(path), null)),
+    // Tout est sur cet appareil : rien à effacer d'un serveur.
+    eraseOnDisconnect: () => () => {},
     push: (path, value) => write((t) => setAt(t, [...split(path), pushKey()], value)),
     subscribeServerOffset(cb) {
       queueMicrotask(() => cb(0));

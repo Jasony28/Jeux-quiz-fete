@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BASE_POINTS, BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, ROUND_TYPES } from '../config/gameConfig';
+import { BASE_POINTS, MODES, BETISIER_SHOW_ANSWER_MS, BETISIER_SHOW_INTRO_MS, BETISIER_UNANIMITY_BONUS, FAMILLE_KINDS, GENERATIONS, JOKERS, ROUND_TYPES } from '../config/gameConfig';
 import { useImageUrl } from '../lib/photoStore';
 import { answerForBlank, fillBlank, splitBlank } from '../utils/betisier';
 import { narrator } from './narrator/narrator';
@@ -11,6 +11,10 @@ import { computeTrophies } from '../utils/trophies';
 import { summaryHtml } from '../utils/exportSummary';
 import { answeringIds, freeVoters } from './useHostEngine';
 import { BluffOptions, BluffReveal } from './HostBluff';
+import { EstimateReveal } from './HostEstimate';
+import { fullTitle, themeById } from '../config/themes';
+import { currentTheme, tx } from '../lib/theme';
+import { nextStep } from '../utils/show';
 import { bluffAuthor } from '../utils/bluff';
 import { ShakingGift } from '../components/Decor';
 import { MysteryFace } from '../components/Mystery';
@@ -116,6 +120,7 @@ export function QuestionHeader({ room }: { room: RoomState }) {
       <span className="rounded-full bg-white/10 px-4 py-1">
         Question {room.meta.questionIndex + 1} / {room.meta.totalQuestions}
       </span>
+      {!!q.boost && <span className="rounded-full bg-or px-4 py-1 font-bold text-sapin">🎪 Points ×{q.boost}</span>}
       {q.isFinale && <span className="rounded-full bg-canneberge px-4 py-1 font-bold">🔥 FINALE ×2</span>}
       {q.mode === 'selfies' && <span className="rounded-full bg-or/20 px-4 py-1 text-or">🕵️ Qui se cache là ?</span>}
       {q.kind !== 'quiz' && q.mode !== 'betisier' && q.mode !== 'selfies' && (
@@ -140,6 +145,7 @@ const INSTRUCTIONS = {
   vote_double: '🔮 Votez… puis pronostiquez qui aura la majorité !',
   free_text: '✍️ Écrivez la réponse la plus drôle (60 caractères max)',
   whose: '📱 Devinez sur vos téléphones à qui appartient cette photo !',
+  estimate: '🎯 Tapez votre estimation : le plus proche gagne !',
   bluff: '📱 Une seule réponse est vraie : trouvez-la sur vos téléphones !',
 } as const;
 
@@ -438,7 +444,7 @@ function QuizRevealRow({ id, p, r, actions, compact, row }: {
 function NextCountdown({ room, label }: { room: RoomState; label: string }) {
   const now = useServerNow(250);
   const { phaseEndsAt, paused, remainingMsOnPause, questionIndex, totalQuestions } = room.meta;
-  const text = room.meta.phase === 'REVEAL' && questionIndex + 1 >= totalQuestions ? 'Résultats finaux' : label;
+  const text = room.meta.phase === 'REVEAL' && questionIndex + 1 >= totalQuestions ? (nextStep(room.meta.show) ? 'Classement' : 'Résultats finaux') : label;
   const skip = skipStatus(room);
   const skipLine = skip.total > 0 && (
     <div className="mt-1 text-center text-2xl font-semibold opacity-90">⏭️ {skip.done}/{skip.total} veulent passer</div>
@@ -500,6 +506,8 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
         <WhoseReveal room={room} />
       ) : q.kind === 'bluff' ? (
         <BluffReveal room={room} />
+      ) : q.kind === 'estimate' ? (
+        <EstimateReveal room={room} />
       ) : q.kind === 'free_text' ? (
         <div className="flex-1 overflow-auto"><FreeAnswersGrid room={room} reveal /></div>
       ) : (
@@ -507,7 +515,7 @@ export function HostReveal({ room, actions }: { room: RoomState; actions: HostAc
           {q.kind === 'dossier' && reveal.answer && (
             <div className="animate-pop text-center text-4xl font-extrabold">
               📁 La vraie réponse : <span className="rounded-2xl bg-or px-4 py-1 text-sapin">{reveal.answer}</span>
-              <span className="ml-3 align-middle text-xl font-normal opacity-80">(+150 pts pour l’avoir trouvé)</span>
+              <span className="ml-3 align-middle text-xl font-normal opacity-80">(+{150 * reveal.multiplier} pts pour l’avoir trouvé)</span>
             </div>
           )}
           <VoteReveal room={room} />
@@ -528,7 +536,7 @@ function ModifierBanner({ room }: { room: RoomState }) {
   if (!reveal || (!reveal.modifierNote && !swap && reveal.modifier !== 'swap')) return null;
   return (
     <div className="flex flex-wrap items-center justify-center gap-3 text-xl">
-      {reveal.modifierNote && <span>{reveal.modifierNote}</span>}
+      {reveal.modifierNote && <span>{tx(reveal.modifierNote)}</span>}
       {swap && players[swap.from] && players[swap.to] && (
         <span className="animate-pop font-bold">
           🔄 <span style={{ color: nameColor(players[swap.from].color) }}>{players[swap.from].name}</span> prend le total de{' '}
@@ -718,7 +726,7 @@ function VoteReveal({ room }: { room: RoomState }) {
           😴 Endormis : {asleep.map(([id]) => players[id].name).join(', ')}
         </div>
       )}
-      {reveal.multiplier > 1 && <div className="text-center text-2xl font-bold text-canneberge">Finale : points ×{reveal.multiplier} !</div>}
+      {room.currentQuestion?.isFinale && <div className="text-center text-2xl font-bold text-canneberge">Finale : points ×{reveal.multiplier} !</div>}
     </div>
     </div>
   );
@@ -729,7 +737,7 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
   if (!j) return null;
   return (
     <span className="rounded-full bg-[#8f5cc2]/40 px-3 py-1 text-sm font-bold">
-      {j.emoji} {name ? `${name} : ` : ''}{j.label}
+      {j.emoji} {name ? `${name} : ` : ''}{tx(j.label)}
       {result.jokerDelta !== 0 && <span className={result.jokerDelta > 0 ? ' text-or' : ' text-canneberge'}> {formatPts(result.jokerDelta)}</span>}
     </span>
   );
@@ -739,20 +747,57 @@ export function JokerBadge({ result, name }: { result: PlayerResult; name?: stri
 /* LEADERBOARD & FINAL_AWARDS                                          */
 /* ------------------------------------------------------------------ */
 
+/** « Grande Soirée » : le programme, jeux finis cochés, et le suivant en grand. */
+function ShowProgress({ room }: { room: RoomState }) {
+  const show = room.meta.show!;
+  const next = nextStep(show)!;
+  const m = MODES.find((x) => x.id === next.mode)!;
+  return (
+    <div className="flex items-center justify-center gap-6 mini:gap-2 portrait:flex-wrap">
+      <div className="flex gap-1.5" role="img" aria-label={`Jeu ${show.index + 1} sur ${show.steps.length} terminé`}>
+        {show.steps.map((s, i) => (
+          <span key={i} className={`grid h-12 w-12 place-items-center rounded-full text-2xl mini:h-8 mini:w-8 mini:text-lg ${i <= show.index ? 'bg-houx/40' : i === show.index + 1 ? 'bg-or ring-4 ring-or/40' : 'bg-white/10'}`}>
+            {i <= show.index ? '✅' : s.finale ? '🏆' : tx(MODES.find((x) => x.id === s.mode)?.emoji ?? '')}
+          </span>
+        ))}
+      </div>
+      <div className="animate-pop text-4xl font-extrabold mini:text-xl">
+        Prochain jeu : <span className="text-or">{next.finale ? '🏆 la grande finale !' : `${tx(m.emoji)} ${tx(m.label)}`}</span>
+      </div>
+    </div>
+  );
+}
+
 export function HostLeaderboard({ room }: { room: RoomState }) {
   const teams = teamRanking(room.players ?? {});
+  const between = !!nextStep(room.meta.show) && room.meta.questionIndex + 1 >= room.meta.totalQuestions;
+  const hidden = room.settings.hideLeaderboardBeforeFinal;
   return (
     <div className="flex h-full flex-col gap-[calc(2*var(--vh))] p-8 mini:p-2">
-      <h1 className="text-center font-display text-[calc(7.5*var(--vh))] leading-none text-or">🏆 Classement</h1>
-      <div data-fit className="min-h-0 flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={teams.length ? 50 : 63} /></div>
-      <TeamStrip teams={teams} players={room.players ?? {}} />
-      <NextCountdown room={room} label="Question suivante" />
+      <h1 className="text-center font-display text-[calc(7.5*var(--vh))] leading-none text-or">{hidden ? '🤫 Suspense…' : '🏆 Classement'}</h1>
+      {hidden ? (
+        <div className="grid flex-1 place-items-center text-center text-4xl">Le classement reste secret jusqu’au podium !</div>
+      ) : (
+        <>
+          <div data-fit className="min-h-0 flex-1 overflow-auto p-1"><AnimatedRanking key={room.meta.questionIndex} room={room} space={(teams.length ? 50 : 63) - (between ? 9 : 0)} /></div>
+          <TeamStrip teams={teams} players={room.players ?? {}} />
+        </>
+      )}
+      {between && <ShowProgress room={room} />}
+      <NextCountdown room={room} label={between ? 'Prochain jeu' : 'Question suivante'} />
     </div>
   );
 }
 
 export const finalTrophies = (room: RoomState) =>
   computeTrophies(Object.values(room.history ?? {}), room.players ?? {});
+
+/** « 🌍 Quiz Culture G · 12 questions », ou le programme de la « Grande Soirée ». */
+export function gameSummary(room: RoomState): string {
+  if (room.meta.show) return `🎪 Grande Soirée : ${room.meta.show.steps.length} jeux · ${Object.keys(room.history ?? {}).length} questions`;
+  const m = MODES.find((x) => x.id === room.meta.activeMode);
+  return `${m ? `${tx(m.emoji)} ${tx(m.label)} · ` : ''}${room.meta.totalQuestions} questions`;
+}
 
 export function summaryText(full: RoomState): string {
   const room = rankedRoom(full);
@@ -762,8 +807,8 @@ export function summaryText(full: RoomState): string {
   const trophies = finalTrophies(room);
   const teams = teamRanking(room.players ?? {});
   return [
-    `🎄 La Grande Soirée de Noël — ${date}`,
-    `Mode : ${room.meta.activeMode ?? '-'} · ${room.meta.totalQuestions} questions`,
+    `${themeById(currentTheme()).emoji} ${fullTitle(currentTheme())} — ${date}`,
+    gameSummary(room),
     '',
     ...players.map(([, p], i) => `${i + 1}. ${p.name} — ${p.score} pts`),
     ...(cheaters.length ? [`🚨 Hors classement pour triche : ${cheaters.map(([, p]) => p.name).join(', ')}`] : []),
@@ -774,11 +819,11 @@ export function summaryText(full: RoomState): string {
   ].join('\n');
 }
 
-export function HostFinal({ room, actions, step }: { room: RoomState; actions: HostActions; step: FinalStep }) {
-  return step === 'done' ? <FinalResults full={room} actions={actions} /> : <FinalSuspense room={rankedRoom(room)} step={step} />;
+export function HostFinal({ room, actions, step, onEnd }: { room: RoomState; actions: HostActions; step: FinalStep; onEnd: () => void }) {
+  return step === 'done' ? <FinalResults full={room} actions={actions} onEnd={onEnd} /> : <FinalSuspense room={rankedRoom(room)} step={step} />;
 }
 
-function FinalResults({ full, actions }: { full: RoomState; actions: HostActions }) {
+function FinalResults({ full, actions, onEnd }: { full: RoomState; actions: HostActions; onEnd: () => void }) {
   const room = rankedRoom(full);
   const cheaters = cheatersOf(full);
   const trophies = finalTrophies(room);
@@ -793,12 +838,12 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
     try {
       await navigator.clipboard.writeText(summaryText(full));
     } catch { /* presse-papier indisponible */ }
-    downloadBlob(new Blob([summaryHtml(full)], { type: 'text/html' }), `souvenirs-soiree-noel-${new Date().toISOString().slice(0, 10)}.html`);
+    downloadBlob(new Blob([summaryHtml(full)], { type: 'text/html' }), `souvenirs-soiree-${new Date().toISOString().slice(0, 10)}.html`);
   };
   return (
     <div className={`flex h-full flex-col px-8 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4 ${compact ? 'gap-3 py-5' : 'gap-6 py-8'}`}>
       <Confetti />
-      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-8xl'} [@media(max-height:820px)]:text-5xl`}>🎉 Bravo à tous !</h1>
+      <h1 className={`text-center font-display leading-none text-or ${compact ? 'text-6xl' : 'text-8xl'} [@media(max-height:820px)]:text-5xl`}>{full.meta.show && top[0] ? `🏆 Champion de la soirée : ${top.filter(([, p]) => p.score === top[0][1].score).map(([, p]) => p.name).join(' & ')} !` : '🎉 Bravo à tous !'}</h1>
       <div className="flex items-center justify-center gap-10">
       <div className="flex items-end justify-center gap-8">
         {podium.map((entry, i) =>
@@ -843,11 +888,12 @@ function FinalResults({ full, actions }: { full: RoomState; actions: HostActions
       {cheaters.length > 0 && (
         <div className="text-center text-xl font-bold">🚨 Hors classement pour triche : {cheaters.map(([, p]) => p.name).join(', ')}</div>
       )}
-      <div className="flex justify-center gap-4">
+      <div className="flex flex-wrap justify-center gap-4">
         <button className="btn-ghost px-6 py-3 text-xl" onClick={exportSummary} title="Télécharge une page souvenirs imprimable (et copie le texte)">📄 Exporter le résumé</button>
         <button className="btn-ghost px-6 py-3 text-xl" onClick={async () => downloadBlob(await souvenirPhoto(room), souvenirName())} title="Télécharge une image avec le podium et toutes les têtes">📸 Photo souvenir</button>
-        <button className="btn-or px-6 py-3 text-xl" onClick={() => actions.backToMenu(true)}>Menu — garder les scores cumulés</button>
-        <button className="btn-rouge px-6 py-3 text-xl" onClick={() => actions.backToMenu(false)}>Menu — remettre à 0</button>
+        <button className="btn-or px-6 py-3 text-xl" onClick={() => actions.backToMenu(true)}>Rejouer en gardant les scores</button>
+        <button className="btn-rouge px-6 py-3 text-xl" onClick={() => actions.backToMenu(false)}>Rejouer à zéro</button>
+        <button className="btn-ghost px-6 py-3 text-xl" onClick={onEnd} title="Efface la salle et les selfies du serveur">🧹 Terminer la soirée</button>
       </div>
     </div>
   );

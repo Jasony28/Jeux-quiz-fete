@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { AVATARS } from '../config/gameConfig';
+import { themedAvatar } from '../config/themes';
+import { currentTheme } from '../lib/theme';
 import type { Player } from '../types';
 import { Garland } from './Decor';
 
-export const avatarEmoji = (id: string) => AVATARS.find((a) => a.id === id)?.emoji ?? '🎅';
+export const avatarEmoji = (id: string) => themedAvatar(AVATARS.find((a) => a.id === id) ?? AVATARS[0], currentTheme()).emoji;
 
 /** Couleur d'un joueur éclaircie : son prénom reste lisible de loin sur le fond sombre. */
 export const nameColor = (color?: string) => `color-mix(in oklab, ${color ?? '#fff8e8'} 52%, #fff8e8)`;
