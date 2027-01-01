@@ -5,8 +5,10 @@ import { Garland, Scene } from '../components/Decor';
 import { Snow } from '../components/ui';
 
 const DOORS = [
-  { to: '/host', emoji: '📺', title: 'Écran TV (Hôte)', desc: 'Sur le PC branché à la télé', papier: '#b8283a' },
-  { to: '/play', emoji: '📱', title: 'Je suis joueur', desc: 'Sur ton smartphone', papier: '#1b7a56' },
+  { to: '/host', emoji: '📺', title: 'Écran TV (Hôte)', desc: 'Sur le PC branché à la télé', papier: '#b8283a', place: '' },
+  { to: '/play', emoji: '📱', title: 'Je suis joueur', desc: 'Sur ton smartphone', papier: '#1b7a56', place: '' },
+  // Un jeu à part, au clavier et à la souris : caché sur un téléphone couché, où la place manque.
+  { to: '/librairie', emoji: '📰', title: 'Ma Librairie belge', desc: 'Ton magasin en 3D, seul ou à 4', papier: '#1746a2', place: 'md:col-span-2 lg:col-span-1 short:hidden' },
 ];
 
 export default function Home() {
@@ -22,12 +24,12 @@ export default function Home() {
           {theme.title}<br />{theme.titleEnd}
         </h1>
         <p className="max-w-xl text-lg text-balance md:text-xl short:hidden">Le party game familial : un écran TV, vos smartphones comme manettes.</p>
-        <div className="mt-3 grid w-full max-w-2xl gap-6 md:grid-cols-2 short:mt-0 short:grid-cols-2! short:gap-3">
+        <div className="mt-3 grid w-full max-w-2xl gap-6 md:grid-cols-2 lg:max-w-4xl lg:grid-cols-3 short:mt-0 short:grid-cols-2! short:gap-3">
           {DOORS.map((d) => (
             <Link
               key={d.to}
               to={d.to}
-              className="cadeau snowcap flex items-center gap-4 p-5 text-left hover:-translate-y-1 md:flex-col md:gap-2 md:p-8 md:text-center short:p-4!"
+              className={`cadeau snowcap flex items-center gap-4 p-5 text-left hover:-translate-y-1 md:flex-col md:gap-2 md:p-8 md:text-center short:p-4! ${d.place}`}
               style={{ ['--papier' as string]: d.papier }}
             >
               <span className="text-5xl md:text-6xl">{d.emoji}</span>
@@ -37,14 +39,6 @@ export default function Home() {
               </span>
             </Link>
           ))}
-          {/* Un jeu à part, au clavier et à la souris : inutile de l'afficher sur un téléphone couché, où la place manque. */}
-          <Link to="/librairie" className="cadeau snowcap flex items-center gap-4 p-5 text-left hover:-translate-y-1 md:col-span-2 md:justify-center md:gap-5 md:px-8 md:py-4 short:hidden" style={{ ['--papier' as string]: '#1746a2' }}>
-            <span className="text-5xl">📰</span>
-            <span>
-              <span className="block text-2xl">Ma Librairie belge</span>
-              <span className="block text-sm font-semibold">Tiens ton magasin en 3D, seul ou à 4, sur ordinateur</span>
-            </span>
-          </Link>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
           <Link to="/compte" className="btn-ghost inline-flex min-h-[44px] items-center px-5">👤 Mon compte</Link>
