@@ -119,7 +119,20 @@ const MAKERS: Record<FurnitureId, Maker> = {
     box(k, C.cobalt, d.w, 0.16, 0.04, 0, d.h - 0.04, d.d / 2 - 0.02);
   },
 
-  gondole(k, d) {
+  gondole(k, d, signs) {
+    // Une affiche à chaque bout : c'est le côté qu'on voit en entrant.
+    const ends: [number, string, string, string, string][] = [[1, C.jaune, '#ffe07a', '🍬', 'Une chique et ça repart !'], [-1, C.tomate, '#e65a4c', '☔', 'Lire, c’est voyager sans la drache !']];
+    for (const [side, color, light, icon, text] of ends) signs.push({
+      w: d.d - 0.1, h: d.h * 0.72, p: [side * (d.w / 2 + 0.003), d.h * 0.54, 0], r: [0, (side * Math.PI) / 2, 0],
+      draw: (g, w, h) => {
+        rounded(g, 4, 4, w - 8, h - 8, w * 0.06, color, C.papier, w * 0.03);
+        g.save();
+        g.beginPath(); g.arc(w / 2, h * 0.34, w * 0.34, 0, Math.PI * 2); g.fillStyle = light; g.fill();
+        g.restore();
+        emoji(g, icon, w / 2, h * 0.34, w * 0.44, -0.12);
+        fit(g, text, w * 0.1, h * 0.6, w * 0.8, h * 0.32, { color: color === C.jaune ? C.encre : C.papier, lines: 3 });
+      },
+    });
     boards(k, d, C.papier, C.jaune);
     for (const x of [-1, 1]) box(k, C.cobalt, 0.03, d.h, d.d, x * (d.w / 2 - 0.015), d.h / 2, 0);
     box(k, '#dfe6ee', d.w - 0.05, d.h - 0.08, 0.03, 0, d.h / 2, 0);

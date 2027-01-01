@@ -21,7 +21,8 @@
 .lib .muet { color: var(--gris); }
 .lib .rouge { color: #b92a1d; }
 .lib .vert { color: #1f6b4a; }
-.lib canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
+/* Fond noir : sans lissage, les bords des lunettes et des écharpes sont un peu transparents, et la page blanche s'y voyait. */
+.lib canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; background: #000; }
 .lib ::-webkit-scrollbar { width: .7em; }
 .lib ::-webkit-scrollbar-thumb { background: #c9bb9c; border-radius: 1em; border: .18em solid var(--papier); }
 

@@ -17,6 +17,8 @@ import { C, solid } from './tools';
 const SCALE = 0.36;
 /** Durée d'affichage d'une bulle, en secondes de jeu. */
 const BUBBLE = 3.6;
+/** Place gardée autour du joueur : personne ne lui traverse la tête. */
+const ROOM = 0.9;
 
 /** Ce qu'il faut écrire au-dessus d'une tête. */
 export interface Tag { id: string; x: number; y: number; z: number; name?: string; color?: string; say?: Bubble; /** Signal d'attention. */ mark?: '📖' | '❗' | '⏳' }
@@ -39,6 +41,8 @@ interface Puppet {
   seen: number;
   size: number;
   offset: number;
+  /** Pas de côté pour contourner le joueur, et le côté choisi. */
+  dodge: { x: number; z: number; side: number };
 }
 
 /** Joueur sans personnage à lui : une coiffure tirée de son identifiant, pour ne pas confondre les collègues. */
@@ -59,6 +63,7 @@ export class People {
   private readonly building = new Map<string, number>();
   private frame = 0;
   private closed = false;
+  private eye = { x: 0, z: -99 };
 
   /** Prépare une apparence à l'avance. */
   async warm(looks: number[]) {
@@ -84,7 +89,7 @@ export class People {
     let p = this.puppets.get(id);
     if (p && p.key !== key) { this.drop(id, p); p = undefined; }
     if (!p) {
-      p = { key, holder: new Group(), model: null, x, z, a, phase: 0, speed: 0, arms: 0, hold: null, holdKey: '', bought: false, lastStep: '', seen: 0, size, offset: (this.puppets.size * 1.7) % 6 };
+      p = { key, holder: new Group(), model: null, x, z, a, phase: 0, speed: 0, arms: 0, hold: null, holdKey: '', bought: false, lastStep: '', seen: 0, size, offset: (this.puppets.size * 1.7) % 6, dodge: { x: 0, z: 0, side: 0 } };
       p.holder.scale.setScalar(size);
       this.group.add(p.holder);
       this.puppets.set(id, p);
@@ -110,6 +115,34 @@ export class People {
     if (o) { p.hold = o; p.holder.add(o); }
   }
 
+  /** On contourne le joueur : par le côté en marchant, en reculant d'un pas à l'arrêt. Rien ne change dans la partie, c'est juste pour l'œil. */
+  private avoid(p: Puppet, dt: number, x: number, z: number, a: number) {
+    const o = p.dodge;
+    const [dx, dz] = [x - this.eye.x, z - this.eye.z];
+    const d = Math.hypot(dx, dz);
+    let [ox, oz] = [0, 0];
+    if (d >= ROOM) o.side = 0;
+    else if (p.speed > 0.3) {
+      const [sx, sz] = [Math.cos(a), -Math.sin(a)];
+      const side = dx * sx + dz * sz;
+      o.side ||= side < 0 ? -1 : 1;
+      const push = o.side * Math.sqrt(Math.max(0, ROOM * ROOM - (d * d - side * side))) - side;
+      [ox, oz] = [sx * push, sz * push];
+    } else {
+      const push = (ROOM - d) / Math.max(d, 0.05);
+      [ox, oz] = [dx * push, dz * push];
+    }
+    // Vite pour s'écarter, doucement pour revenir.
+    const k = Math.min(1, dt * (Math.hypot(ox, oz) > Math.hypot(o.x, o.z) ? 18 : 6));
+    o.x += (ox - o.x) * k;
+    o.z += (oz - o.z) * k;
+    p.holder.position.set(x + o.x, 0, z + o.z);
+    p.holder.visible = Math.hypot(dx + o.x, dz + o.z) > 0.42;
+  }
+
+  /** Où se trouve un personnage à l'écran. */
+  at(id: string): { x: number; z: number } | undefined { return this.puppets.get(id)?.holder.position; }
+
   /** Pose d'un personnage : pieds, bras et tête. */
   private pose(p: Puppet, t: number, dt: number, x: number, z: number, a: number, gesture: Gesture, pitch = 0) {
     const moved = Math.hypot(x - p.x, z - p.z);
@@ -120,7 +153,7 @@ export class People {
     // On tourne par le plus court chemin.
     const turn = ((((a - p.a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     p.a += turn * Math.min(1, dt * 10);
-    p.holder.position.set(x, 0, z);
+    this.avoid(p, dt, x, z, a);
     p.holder.rotation.y = p.a;
     const k = Math.min(1, p.speed / 1.1);
     p.phase += (p.speed * dt * 4.6) / p.size;
@@ -158,8 +191,9 @@ export class People {
   }
 
   /** Place tout le monde pour cette image et renvoie les bulles à afficher. */
-  sync(s: GameState, clock: number, t: number, dt: number, me: string, poseOf: (pid: string) => Pose | null, crowd = 0): Tag[] {
+  sync(s: GameState, clock: number, t: number, dt: number, me: string, eye: { x: number; z: number }, poseOf: (pid: string) => Pose | null, crowd = 0): Tag[] {
     this.frame++;
+    this.eye = eye;
     this.extras(t, dt, crowd);
     const tags: Tag[] = [];
     const bubble = (b: Bubble | null) => (b && clock - b.at < BUBBLE && clock >= b.at - 0.5 ? b : undefined);
@@ -187,7 +221,7 @@ export class People {
       this.pose(p, t, dt, at.x, at.z, at.a, gesture);
       const say = bubble(c.say);
       const mark = c.step === 'fuit' ? '❗' as const : c.step === 'lit' && !at.walking ? '📖' as const : c.step === 'file' && c.mood < 45 ? '⏳' as const : undefined;
-      if (say || mark) tags.push({ id: c.id, x: at.x, y: 1.86 * size + 0.1, z: at.z, ...(say ? { say } : {}), ...(mark ? { mark } : {}) });
+      if (say || mark) tags.push({ id: c.id, x: p.holder.position.x, y: 1.86 * size + 0.1, z: p.holder.position.z, ...(say ? { say } : {}), ...(mark ? { mark } : {}) });
     }
 
     for (const e of Object.values(s.staff)) {
@@ -197,7 +231,7 @@ export class People {
       if (box) this.carry(p, `carton:${box.p}:${box.n >= product(box.p).box}`, () => inArms(boxMesh(box.p, box.n)));
       else this.carry(p, '', () => null);
       this.pose(p, t, dt, at.x, at.z, at.a, box ? 'porte' : at.walking ? 'marche' : 'repos');
-      tags.push({ id: e.id, x: at.x, y: 1.98, z: at.z, name: e.name.split(' ')[0], color: C.cobalt, ...(bubble(e.say) ? { say: bubble(e.say)! } : {}) });
+      tags.push({ id: e.id, x: p.holder.position.x, y: 1.98, z: p.holder.position.z, name: e.name.split(' ')[0], color: C.cobalt, ...(bubble(e.say) ? { say: bubble(e.say)! } : {}) });
     }
 
     for (const q of Object.values(s.players)) {
@@ -211,7 +245,7 @@ export class People {
       else if (parcel) this.carry(p, `colis:${parcel.n}`, () => inArms(parcelMesh(parcel.n)));
       else this.carry(p, '', () => null);
       this.pose(p, t, dt, at.x, at.z, at.yaw, box || parcel ? 'porte' : q.till ? 'repos' : 'marche', at.pitch);
-      tags.push({ id: q.id, x: at.x, y: 1.98, z: at.z, name: q.name, color: q.color, ...(bubble(q.say) ? { say: bubble(q.say)! } : {}) });
+      tags.push({ id: q.id, x: p.holder.position.x, y: 1.98, z: p.holder.position.z, name: q.name, color: q.color, ...(bubble(q.say) ? { say: bubble(q.say)! } : {}) });
     }
 
     for (const [id, p] of this.puppets) if (p.seen !== this.frame) this.drop(id, p);

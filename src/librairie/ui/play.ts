@@ -133,7 +133,7 @@ export class Play {
     this.ready = true;
     this.phase = this.session.state.env.phase;
     this.last = performance.now();
-    this.savedAt = this.last / 1000;
+    this.savedAt = this.time;
     this.settle = 2.5;
     this.raf = requestAnimationFrame(this.loop);
     // Onglet en arrière-plan : la partie en ligne continue pour les autres.

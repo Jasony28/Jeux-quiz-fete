@@ -224,7 +224,7 @@ export class World {
     else if (t.k === 'sign') frame(SIGN.x, SIGN.y - SIGN.h / 2, DEPTH + WALL / 2, SIGN.w, SIGN.h, WALL + 0.06);
     else if (t.k === 'till') { const f = s.furniture[t.f]; if (f) { const d = furnitureDef('comptoir'); frame(f.x, 0.01, f.z, d.w + 0.08, d.h, d.d + 0.08, (f.r * Math.PI) / 2); } } else if (t.k === 'cat') { const f = s.furniture[t.f]; if (f) frame(f.x, 0.01, f.z, 0.64, 0.36, 0.54, (f.r * Math.PI) / 2); } else if (t.k === 'client') {
       const c = s.customers[t.id];
-      if (c) { const at = poseAt(c, this.session.clock()); frame(at.x, 0.02, at.z, 0.7, 1.75, 0.7, at.a); this.veil.visible = false; }
+      if (c) { const at = poseAt(c, this.session.clock()); const { x, z } = this.people.at(c.id) ?? at; frame(x, 0.02, z, 0.7, 1.75, 0.7, at.a); this.veil.visible = false; }
     } else if (t.k === 'fritkot') frame(FRITKOT.x, 0.05, FRITKOT.z, FRITKOT.w + 0.1, 2.6, FRITKOT.d + 0.1);
     if (t.k === 'fritkot' || t.k === 'bin') this.veil.visible = false;
   }
@@ -369,7 +369,7 @@ export class World {
       if (k >= 1) { this.scene.remove(o.mesh); this.flying.splice(i, 1); }
     }
 
-    this.tags = this.people.sync(s, clock, v.time, v.dt, session.me, (pid) => session.poseOf(pid), this.quality === 'basse' ? 0 : 4);
+    this.tags = this.people.sync(s, clock, v.time, v.dt, session.me, eye, (pid) => session.poseOf(pid), this.quality === 'basse' ? 0 : 4);
 
     // Portes : elles s'ouvrent devant ceux qui arrivent.
     let near = Math.hypot(eye.x - DOOR.x, eye.z - DEPTH) < 1.5;
