@@ -60,7 +60,8 @@ export function nextArrival(s: GameState, rnd: Rnd): number {
   for (let m = OPEN_AT; m < CLOSE_AT; m += 60) total += crowd(s, m + 30);
   const average = total / ((CLOSE_AT - OPEN_AT) / 60);
   const perSecond = (expectedCustomers(s) / (CLOSE_AT - OPEN_AT)) * Math.max(0.25, crowd(s, s.env.minute) / average);
-  return (0.45 + rnd() * 1.1) / perSecond;
+  // Premier jour : jamais trop longtemps sans personne, même avec trois articles en rayon.
+  return (0.45 + rnd() * 1.1) / Math.max(perSecond, s.env.day === 1 ? 1 / 22 : 0);
 }
 
 export const pickType = (s: GameState, rnd: Rnd): CustomerType => weighted(CUSTOMER_TYPES, (t) => typeWeight(s, t, s.env.minute), rnd) ?? 'habitue';

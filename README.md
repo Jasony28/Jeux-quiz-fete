@@ -229,6 +229,28 @@ dans le presse-papier.
 base effacée…), un bandeau **▶ Reprendre la partie en cours** la restaure, **en pause** avec le temps restant :
 les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignorer* efface la sauvegarde.
 
+## 📰 Ma Librairie belge (`/librairie`)
+
+Un jeu à part, sans télé ni téléphone : vous tenez une librairie-presse belge **en 3D, à la première personne**, sur
+ordinateur (clavier + souris), **seul ou jusqu'à 4 dans le même magasin**.
+
+- **Une journée** (environ 12 minutes) : ranger les journaux du matin, remplir les rayons, ouvrir, encaisser
+  (scanner, rendre la monnaie, carte), demander la carte d'identité pour le tabac et les billets à gratter, remettre les
+  colis, puis clôturer et lire *Le Bilan du soir*. Un tutoriel accompagne le premier jour.
+- **Progresser** : 16 rayons à débloquer (bonbons, magazines, boissons, loterie, colis, BD, tabac, chocolaterie…), 20 meubles
+  à placer soi-même, agrandissements, employés, prix, avis des clients, prêt à la banque.
+- **La Belgique** : 10 villes avec leur clientèle, météo (attention à la drache), calendrier (Saint-Nicolas, Fête
+  nationale, rentrée…), fritkot, tram à Bruxelles. Les titres et les marques sont inventés.
+- **Commandes** : ZQSD pour marcher, Maj pour courir, **E** ou clic pour agir, **Tab** pour la tablette, **B** pour
+  aménager, **Échap** pour la pause et les réglages (souris, volume, qualité de l'image).
+- **Coop en ligne** : *Échap → Jouer à plusieurs* donne un code de 4 lettres et un lien. Si l'hôte part, un autre joueur
+  reprend la partie tout seul. La partie passe par `rooms/{CODE}/lib`, avec les **mêmes règles Firebase** que le quiz, et
+  s'efface quand tout le monde est parti.
+- **Sauvegarde** : automatique, dans le navigateur (`localStorage`). Plusieurs librairies possibles.
+
+Tout le décor, les emballages et les sons sont fabriqués par le code : il n'y a aucun fichier à télécharger. Pour ajouter un
+article, un meuble, une ville ou une fête, il suffit d'une ligne dans `src/librairie/data/`.
+
 ## Arborescence
 
 ```
@@ -261,7 +283,13 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
     ├── host/                    # écran TV : moteur (machine à états, bots), écrans, audio
     ├── player/                  # manette mobile : inscription, réponses
     ├── components/ui.tsx        # avatar, chrono, neige, confettis, pause
-    └── pages/                   # routes /, /host, /play
+    ├── librairie/               # « Ma Librairie belge »
+    │   ├── data/                # articles, meubles, villes, calendrier, clients, répliques
+    │   ├── sim/                 # règles du jeu, sans affichage (testées avec vitest)
+    │   ├── net/                 # coop (hôte, invités, reprise) et sauvegardes
+    │   ├── view/                # monde 3D (three.js)
+    │   └── ui/                  # commandes, caisse, tablette, menus, sons
+    └── pages/                   # routes /, /host, /play, /librairie
 ```
 
 ## Format des fichiers de questions (`src/data/`)

@@ -56,7 +56,7 @@ export function choiceFor(s: GameState, pid: string, t: Target | null, yaw: numb
       }
       if (!p) return say(title, detail, null, parcel ? null : 'Prends un carton pour le remplir.');
       const empty: Action | null = slot.n ? null : { label: 'Enlever l’étiquette', cmd: { k: 'unlabel', f: f.id, i: t.i } };
-      return say(title, detail, p.fixed ? null : { label: 'Changer le prix', open: 'prix' }, p.fixed ? 'Prix imposé' : null, empty);
+      return p.fixed ? say(title, `${detail}, prix imposé`, null, null, empty) : say(title, detail, { label: 'Changer le prix', open: 'prix' }, null, empty);
     }
     case 'rack': return box ? say('Rayonnage', 'Une place libre', { label: 'Ranger le carton', cmd: { k: 'rack', f: t.f, i: t.i } }) : null;
     case 'parcel': {

@@ -95,12 +95,11 @@ function Objectifs({ play }: { play: Play }) {
 
 const keepNews = (e: GameEvent) => (e.k === 'chat' ? 12000 : e.t && e.k !== 'niveau' && ICONS[e.k] ? 6000 : null);
 function Messages({ play }: { play: Play }) {
-  const { session } = play;
-  const list = useNews(session, keepNews, 5);
+  const list = useNews(play.session, keepNews, 5);
   return (
     <div className="lib-coin bg" aria-live="polite">
       {list.map((e) => e.k === 'chat'
-        ? <p key={e.key} className="lib-note chat"><b style={{ color: session.state.players[e.by ?? '']?.color }}>{session.state.players[e.by ?? '']?.name ?? 'Quelqu’un'}</b> {fr(e.t!)}</p>
+        ? <p key={e.key} className="lib-note chat"><b style={{ color: e.who?.color }}>{e.who?.name ?? 'Quelqu’un'}</b> {fr(e.t!)}</p>
         : <p key={e.key} className={`lib-note ${e.k}`}><i aria-hidden="true">{ICONS[e.k]}</i>{fr(e.t!)}</p>)}
     </div>
   );

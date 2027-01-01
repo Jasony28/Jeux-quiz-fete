@@ -37,6 +37,14 @@ export default function Home() {
               </span>
             </Link>
           ))}
+          {/* Un jeu à part, au clavier et à la souris : inutile de l'afficher sur un téléphone couché, où la place manque. */}
+          <Link to="/librairie" className="cadeau snowcap flex items-center gap-4 p-5 text-left hover:-translate-y-1 md:col-span-2 md:justify-center md:gap-5 md:px-8 md:py-4 short:hidden" style={{ ['--papier' as string]: '#1746a2' }}>
+            <span className="text-5xl">📰</span>
+            <span>
+              <span className="block text-2xl">Ma Librairie belge</span>
+              <span className="block text-sm font-semibold">Tiens ton magasin en 3D, seul ou à 4, sur ordinateur</span>
+            </span>
+          </Link>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
           <Link to="/compte" className="btn-ghost inline-flex min-h-[44px] items-center px-5">👤 Mon compte</Link>

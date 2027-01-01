@@ -57,6 +57,6 @@ export const TUTORIAL: TutoStep[] = [
   { text: 'Mets des bonbons dans l’étagère', hint: 'Les cartons sont dans la réserve, derrière la petite porte du fond.', done: (s) => sweetsOut(s) >= 8 || s.stats.served > 2 },
   { text: 'Ouvre le magasin', hint: 'Regarde le panneau « Fermé », à droite de la porte, et appuie sur E.', done: (s) => s.env.phase !== 'matin' || s.env.day > 1 },
   { text: 'Encaisse ton premier client', hint: 'Mets-toi derrière la caisse et appuie sur E.', done: (s) => s.stats.served > 0 || s.env.day > 1 },
-  { text: 'Commande de quoi remplir les rayons', hint: 'Appuie sur Tab pour ouvrir la tablette, puis « Commander ».', done: (s) => Object.keys(s.orders).length > 0 || s.stats.bought > 0 || s.env.day > 1 },
+  { text: 'Commande de quoi remplir les rayons', hint: 'Plus il y a de choix, plus il vient de monde. Appuie sur Tab pour ouvrir la tablette, puis « Commander ».', done: (s) => Object.keys(s.orders).length > 0 || s.stats.bought > 0 || s.env.day > 1 },
   { text: 'Tiens jusqu’à 19 h, puis clôture la journée', hint: 'Quand le dernier client est parti, reviens au panneau et appuie sur E.', done: (s) => s.env.day > 1 },
 ];

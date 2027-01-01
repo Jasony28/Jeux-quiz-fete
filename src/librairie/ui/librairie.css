@@ -154,6 +154,8 @@
   .non { color: #b92a1d; }
 }
 .comptoir .lib-aide { top: auto; bottom: 17.8em; }
+/* À la caisse, le bas de l'écran est pris : les messages passent sous le nom du client. */
+.comptoir .lib-coin.bg { top: 10em; bottom: auto; }
 .lib-refus { padding: .35em .9em; border: var(--trait); border-radius: .45em; background: var(--tomate); color: #fff; font-weight: 800; animation: lib-non .3s; &.doux { background: #fff; color: var(--encre); animation: lib-monte .2s; } }
 @keyframes lib-non { 20%, 60% { transform: translateX(-.35em); } 40%, 80% { transform: translateX(.35em); } }
 .lib-joueurs {

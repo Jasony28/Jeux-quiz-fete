@@ -23,7 +23,7 @@ export function useFlash<T>(value: T): number {
   return n;
 }
 
-export interface Note extends GameEvent { key: number; until: number }
+export interface Note extends GameEvent { key: number; /** Qui parle, même s'il est parti entre-temps. */ who?: { name: string; color: string } }
 /** Messages récents de la partie, effacés tout seuls. */
 export function useNews(session: Session, keep: (e: GameEvent) => number | null, max: number): Note[] {
   const [list, setList] = useState<Note[]>([]);
@@ -35,7 +35,8 @@ export function useNews(session: Session, keep: (e: GameEvent) => number | null,
     const off = session.onEvent((e) => {
       const ms = filter.current(e);
       if (!ms) return;
-      const note = { ...e, key: key++, until: Date.now() + ms };
+      const p = session.state.players[e.by ?? ''];
+      const note: Note = { ...e, key: key++, ...(p ? { who: { name: p.name, color: p.color } } : {}) };
       setList((l) => [...l.filter((x) => x.t !== note.t || x.k === 'chat'), note].slice(-max));
       const timer = setTimeout(() => { timers.delete(timer); setList((l) => l.filter((x) => x.key !== note.key)); }, ms);
       timers.add(timer);

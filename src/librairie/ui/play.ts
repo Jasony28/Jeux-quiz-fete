@@ -687,8 +687,11 @@ export class Play {
 
   save() {
     this.savedAt = this.time;
-    saveGame(this.session.state, this.saveAs);
+    if (saveGame(this.session.state, this.saveAs) || this.warned) return;
+    this.warned = true;
+    this.say('Ton navigateur refuse la sauvegarde : ta partie s’effacera en fermant la page.');
   }
+  private warned = false;
 
   dispose() {
     this.stopped = true;
