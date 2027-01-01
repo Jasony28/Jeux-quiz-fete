@@ -1,5 +1,5 @@
 /** Menu : nouvelle librairie, reprise d'une partie ou visite chez un ami. */
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NAME_MAX_LENGTH, PLAYER_COLORS } from '../../config/gameConfig';
 import { useAccount } from '../../lib/account';
@@ -12,7 +12,7 @@ import { type SaveInfo, deleteSave, listSaves, loadGame } from '../net/saves';
 import { JoinError, type Profile, Session } from '../net/session';
 import { euros, shortEuros } from '../sim/money';
 import { newGame } from '../sim/state';
-import { Btn } from './bits';
+import { Btn, Saisie } from './bits';
 import { Commandes, Reglages } from './Panels';
 import { SOLO_ONLY, setPrefs, usePrefs } from './prefs';
 import { Vitrine } from './Vitrine';
@@ -61,8 +61,7 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   const go = (v: View) => { setError(''); setView(v); };
 
-  const create = (e: FormEvent) => {
-    e.preventDefault();
+  const create = () => {
     const id = `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date();
     const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -73,8 +72,8 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
     if (!s) { setError('Cette sauvegarde est abîmée, impossible de l’ouvrir.'); return; }
     onPlay({ session: new Session(s, { backend, profile }), guest: !!info.guest });
   };
-  const join = (e: FormEvent) => {
-    e.preventDefault();
+  const join = () => {
+    if (code.length !== 4 || busy) return;
     setBusy(true);
     setError('');
     Session.join(code, { backend, profile })
@@ -111,7 +110,7 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
         )}
 
         {view === 'nouvelle' && (
-          <form className="lib-carton" onSubmit={create}>
+          <Saisie className="lib-carton" onOk={create}>
             <label className="lib-champ">Le nom sur l’enseigne<span><input value={name} maxLength={24} autoFocus onChange={(e) => setName(e.target.value)} /><Btn title="Un autre nom" aria-label="Proposer un autre nom" onClick={() => setName(randomName(name))}>🎲</Btn></span></label>
             <fieldset className="lib-villes">
               <legend>Où ça ?</legend>
@@ -119,17 +118,17 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
               <p>{cityOf(city).desc} <b>Loyer {shortEuros(cityOf(city).rent)} par jour, {traffic(cityOf(city).traffic)}.</b></p>
             </fieldset>
             {!known && <Qui />}
-            <div className="lib-choix fin">{back}<Btn tone="tomate" className="grand" type="submit">Ouvrir ma librairie</Btn></div>
-          </form>
+            <div className="lib-choix fin">{back}<Btn tone="tomate" className="grand" onClick={create}>Ouvrir ma librairie</Btn></div>
+          </Saisie>
         )}
 
         {view === 'rejoindre' && (
-          <form className="lib-carton" onSubmit={join}>
+          <Saisie className="lib-carton" onOk={join}>
             <label className="lib-champ code">Le code de ton ami<input value={code} maxLength={4} autoFocus autoComplete="off" spellCheck={false} placeholder="ABCD" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} /></label>
             <p className="muet">Il le trouve dans le jeu, avec Échap puis « Jouer à plusieurs ». Jusqu’à {MAX_PLAYERS} dans le même magasin.</p>
             {!known && <Qui />}
-            <div className="lib-choix fin">{back}<Btn tone="tomate" className="grand" type="submit" disabled={code.length !== 4 || busy}>{busy ? 'On pousse la porte…' : 'Entrer'}</Btn></div>
-          </form>
+            <div className="lib-choix fin">{back}<Btn tone="tomate" className="grand" onClick={join} disabled={code.length !== 4 || busy}>{busy ? 'On pousse la porte…' : 'Entrer'}</Btn></div>
+          </Saisie>
         )}
 
         {view === 'parties' && (

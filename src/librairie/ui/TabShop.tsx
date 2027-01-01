@@ -8,7 +8,7 @@ import { powerOf, rentOf } from '../sim/day';
 import { euros, shortEuros } from '../sim/money';
 import { wagesOf } from '../sim/staff';
 import { charm, hasLicence, level } from '../sim/state';
-import { Btn, MeublePhoto, Photo, Touche, Visage } from './bits';
+import { Btn, MeublePhoto, Photo, Saisie, Touche, Visage } from './bits';
 import { pluriel } from './hooks';
 import type { Play } from './play';
 
@@ -117,12 +117,13 @@ export function Magasin({ play }: { play: Play }) {
   const next = EXTENSIONS[s.eco.size + 1];
   const locked = !!next && level(s) < next.level;
   const width = (w: number) => `${String(w).replace('.', ',')} m de large`;
+  const rename = () => { if (play.send({ k: 'rename', name }).ok) play.sounds.play('valide'); };
   return (
     <>
-      <form className="lib-renommer" onSubmit={(e) => { e.preventDefault(); if (play.send({ k: 'rename', name }).ok) play.sounds.play('valide'); }}>
+      <Saisie className="lib-renommer" onOk={rename}>
         <label>Nom sur l’enseigne<input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} /></label>
-        <Btn tone="cobalt" type="submit" disabled={!name.trim() || name.trim() === s.shop.name}>Changer l’enseigne</Btn>
-      </form>
+        <Btn tone="cobalt" onClick={rename} disabled={!name.trim() || name.trim() === s.shop.name}>Changer l’enseigne</Btn>
+      </Saisie>
       <div className="lib-plan" role="img" aria-label={`Magasin : ${now.width} mètres sur ${EXTENSIONS[EXTENSIONS.length - 1].width}`}>
         {EXTENSIONS.map((e, i) => <span key={e.width} className={i <= s.eco.size ? 'acquis' : i === s.eco.size + 1 ? 'suivant' : ''} style={{ flexGrow: e.width - (EXTENSIONS[i - 1]?.width ?? 0) }}><b>{i <= s.eco.size ? (i ? 'À toi' : 'Ton magasin') : `Niveau ${e.level}`}</b><small>{e.name}</small></span>)}
       </div>

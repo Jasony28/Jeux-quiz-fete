@@ -147,7 +147,7 @@ function Aide({ play }: { play: Play }) {
   const def = build && build !== 'choisir' ? furnitureDef(build.t) : null;
   return (
     <>
-      {!ui.till && <i className={`lib-viseur ${choice?.main || build ? 'actif' : ''}`} aria-hidden="true" />}
+      {!ui.till && !ui.free && <i className={`lib-viseur ${choice?.main || build ? 'actif' : ''}`} aria-hidden="true" />}
       <div className="lib-aide">
         {build === 'choisir' ? (
           <div className="lib-recitatif">
@@ -203,7 +203,7 @@ export function Hud({ play }: { play: Play }) {
       {!ui.till && <Mains play={play} />}
       <Aide play={play} />
       {ui.needClick && !ui.panel && <p className="lib-clic">Clique pour jouer</p>}
-      {ui.free && !ui.panel && !ui.till && <p className="lib-clic bas">Glisse la souris pour tourner la tête, clique pour agir</p>}
+      {ui.free && !ui.panel && !ui.till && <p className="lib-clic bas">Glisse la souris pour tourner la tête, clique sur un objet pour agir</p>}
     </div>
   );
 }

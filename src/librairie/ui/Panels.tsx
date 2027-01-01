@@ -6,7 +6,7 @@ import { priceOpinion } from '../sim/advice';
 import { euros } from '../sim/money';
 import { priceOf, stockOf } from '../sim/state';
 import { backend } from '../../lib/backend';
-import { Btn, Photo, Touche } from './bits';
+import { Btn, Photo, Saisie, Touche } from './bits';
 import { pluriel, useTick, useUi } from './hooks';
 import type { Play } from './play';
 import { SOLO_ONLY, setPrefs, usePrefs } from './prefs';
@@ -23,7 +23,7 @@ export function Prix({ play }: { play: Play }) {
   const ok = () => { if (play.send({ k: 'price', p: p.id, v }).ok) { play.sounds.play('valide'); play.close(); } };
   return (
     <div className="lib-voile" onMouseDown={(e) => { if (e.target === e.currentTarget) play.close(); }}>
-      <form className="lib-fenetre prix" onSubmit={(e) => { e.preventDefault(); ok(); }} onWheel={(e) => setV((x) => step5(x + (e.deltaY < 0 ? 5 : -5)))}>
+      <Saisie className="lib-fenetre prix" onOk={ok} onWheel={(e) => setV((x) => step5(x + (e.deltaY < 0 ? 5 : -5)))}>
         <Photo p={p.id} size={7} />
         <div>
           <h2>{p.name}</h2>
@@ -43,10 +43,10 @@ export function Prix({ play }: { play: Play }) {
           </div>
           <div className="lib-choix fin">
             <Btn onClick={() => play.close()}>Annuler</Btn>
-            <Btn tone="cobalt" type="submit">Afficher ce prix <Touche code="Enter" /></Btn>
+            <Btn tone="cobalt" onClick={ok}>Afficher ce prix <Touche code="Enter" /></Btn>
           </div>
         </div>
-      </form>
+      </Saisie>
     </div>
   );
 }
@@ -56,9 +56,9 @@ export function Discussion({ play }: { play: Play }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   return (
-    <form className="lib-chat" onSubmit={(e) => { e.preventDefault(); if (t.trim()) play.send({ k: 'say', t }); play.close(); }}>
+    <Saisie className="lib-chat" onOk={() => { if (t.trim()) play.send({ k: 'say', t }); play.close(); }}>
       <input ref={input} value={t} maxLength={90} placeholder="Dis quelque chose à l’équipe…" aria-label="Message" onChange={(e) => setT(e.target.value)} onBlur={() => play.ui.panel === 'chat' && play.close()} />
-    </form>
+    </Saisie>
   );
 }
 

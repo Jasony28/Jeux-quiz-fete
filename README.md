@@ -251,6 +251,8 @@ ordinateur (clavier + souris), **seul ou jusqu'à 4 dans le même magasin**.
 Tout le décor, les emballages et les sons sont fabriqués par le code : il n'y a aucun fichier à télécharger. Pour ajouter un
 article, un meuble, une ville ou une fête, il suffit d'une ligne dans `src/librairie/data/`.
 
+`npm run build:librairie` prépare aussi une version **solo** sur une page à part (`dist-solo/`), sans connexion ni Firebase.
+
 ## Arborescence
 
 ```
@@ -288,7 +290,8 @@ article, un meuble, une ville ou une fête, il suffit d'une ligne dans `src/libr
     │   ├── sim/                 # règles du jeu, sans affichage (testées avec vitest)
     │   ├── net/                 # coop (hôte, invités, reprise) et sauvegardes
     │   ├── view/                # monde 3D (three.js)
-    │   └── ui/                  # commandes, caisse, tablette, menus, sons
+    │   ├── ui/                  # commandes, caisse, tablette, menus, sons
+    │   └── solo/                # la même chose sur une page à part, sans connexion
     └── pages/                   # routes /, /host, /play, /librairie
 ```
 

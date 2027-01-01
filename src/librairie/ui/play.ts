@@ -177,7 +177,8 @@ export class Play {
     this.stopHold();
     this.keys.clear();
     if (panel && panel !== this.ui.panel) this.sounds.play('ouvrir');
-    this.set({ panel, ...extra, ...(panel ? { build: null, buildWhy: null, aim: null } : {}) });
+    // Après une pause, on retente de capturer la souris même si c'était refusé.
+    this.set({ panel, ...extra, ...(panel ? { build: null, buildWhy: null, aim: null } : {}), ...(panel === 'pause' ? { free: false } : {}) });
     if (this.session.role === 'solo') this.session.paused = panel === 'pause';
     this.syncLock();
   }
@@ -222,21 +223,28 @@ export class Play {
       if (this.locked) { this.releasing = true; document.exitPointerLock(); }
     }
   }
-  private capture() {
-    if (!document.hasFocus()) { this.set({ needClick: true }); return; }
+  private capture(byClick = false) {
+    if (byClick) this.clickAt = performance.now();
+    else if (!document.hasFocus()) { this.set({ needClick: true }); return; }
     try {
       const wait = this.canvas.requestPointerLock() as unknown;
-      if (wait instanceof Promise) wait.catch(() => this.lockRefused());
-    } catch { this.lockRefused(); }
+      if (wait instanceof Promise) wait.catch((e: unknown) => this.lockRefused(String(e)));
+    } catch (e) { this.lockRefused(String(e)); }
   }
-  /** Le navigateur refuse juste après Échap, ou sans clic : on réessaie un peu, puis on demande un clic. */
-  private lockRefused() {
-    if (this.locked || !this.free || this.stopped) return;
+  /**
+   * Le navigateur refuse juste après Échap, ou sans clic : on réessaie un peu, puis on demande un clic.
+   * Page intégrée sans ce droit, ou clic refusé sans raison : on joue en glissant la souris.
+   */
+  private lockRefused(why = '') {
+    if (this.locked || !this.free || this.ui.free || this.stopped) return;
+    const now = performance.now();
+    const banned = /sandbox|permission/i.test(why) || (now - this.clickAt < 400 && now - this.escAt > 2500);
+    if (banned) { this.lockRetry = 0; this.set({ free: true, needClick: false }); return; }
     this.lockFails++;
-    if (this.lockFails > 14) { this.set({ free: true, needClick: false }); return; }
     if (!this.ui.needClick && this.lockFails % 4) this.lockRetry = this.time + 0.35;
     else this.set({ needClick: true });
   }
+  private clickAt = -1e4;
 
   private listen() {
     const on = <K extends keyof WindowEventMap>(target: Window | Document | HTMLElement, type: K | string, fn: (e: never) => void, opts?: AddEventListenerOptions) => {
@@ -297,6 +305,8 @@ export class Play {
     }
     let [dx, dy] = [e.movementX, e.movementY];
     if (this.ui.free && this.free) {
+      this.at = this.pointer(e);
+      this.canvas.style.cursor = this.dragging ? 'grabbing' : this.ui.choice?.main ? 'pointer' : 'grab';
       if (!this.dragging) return;
       [dx, dy] = [(e.clientX - this.dragging.x) * 1.6, (e.clientY - this.dragging.y) * 1.6];
       this.dragging.moved += Math.abs(dx) + Math.abs(dy);
@@ -323,7 +333,7 @@ export class Play {
     }
     if (!this.free) return;
     if (this.ui.free) { this.dragging = { x: e.clientX, y: e.clientY, moved: 0 }; if (e.button === 2) this.press('alt'); return; }
-    if (!this.locked) { this.capture(); return; }
+    if (!this.locked) { this.capture(true); return; }
     this.press(e.button === 2 ? 'alt' : 'main', e.button === 1);
   };
   private mouseUp = (e: MouseEvent) => {
@@ -520,8 +530,19 @@ export class Play {
 
   private ray(): Ray {
     const { x, y, z, yaw, pitch } = this.eye;
-    return { ox: x, oy: y, oz: z, dx: Math.cos(pitch) * Math.sin(yaw), dy: Math.sin(pitch), dz: Math.cos(pitch) * Math.cos(yaw) };
+    const [fx, fy, fz] = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+    if (!this.ui.free) return { ox: x, oy: y, oz: z, dx: fx, dy: fy, dz: fz };
+    // Souris visible : on vise là où elle se trouve, pas le centre de l'écran.
+    const { fov, aspect } = this.world.camera;
+    const up = Math.tan((fov * Math.PI) / 360) * this.at[1];
+    const side = Math.tan((fov * Math.PI) / 360) * aspect * this.at[0];
+    const [rx, rz] = [-Math.cos(yaw), Math.sin(yaw)];
+    const d = [fx + rx * side - rz * fy * up, fy + (rz * fx - rx * fz) * up, fz + rz * side + rx * fy * up];
+    const len = Math.hypot(...d);
+    return { ox: x, oy: y, oz: z, dx: d[0] / len, dy: d[1] / len, dz: d[2] / len };
   }
+  /** Souris dans la fenêtre, de −1 à 1 (mode sans capture). */
+  private at: [number, number] = [0, 0];
   private refresh(force = false) {
     const { session } = this;
     const s = session.state;

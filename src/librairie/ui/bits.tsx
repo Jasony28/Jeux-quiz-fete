@@ -1,5 +1,5 @@
 /** Petites pièces communes à toute l'interface. */
-import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactNode, useEffect, useState } from 'react';
 import { type FurnitureId, furnitureDef } from '../data/furniture';
 import { product } from '../data/products';
 import { facePhoto, furniturePhoto, productPhoto } from '../view/portraits';
@@ -9,6 +9,10 @@ import { keyName, virgule } from './hooks';
 export function Btn({ tone = 'papier', className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'papier' | 'cobalt' | 'tomate' | 'jaune' | 'vert' | 'nu' }) {
   return <button type="button" onMouseDown={(e) => e.preventDefault()} {...rest} className={`lib-btn ${tone} ${className}`} />;
 }
+/** Champs à valider avec Entrée ou leur bouton. Pas de vrai <form> : une page intégrée dans une autre n'a pas toujours le droit d'en envoyer. */
+export const Saisie = ({ onOk, ...rest }: HTMLAttributes<HTMLDivElement> & { onOk: () => void }) => (
+  <div role="form" onKeyDown={(e) => { if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing || e.target instanceof HTMLButtonElement) return; e.preventDefault(); onOk(); }} {...rest} />
+);
 export const Touche = ({ code, children }: { code?: string; children?: ReactNode }) => <kbd className="lib-touche">{children ?? keyName(code!)}</kbd>;
 
 const box = (size: number): CSSProperties => ({ width: `${size}em`, height: `${size}em` });
