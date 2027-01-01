@@ -83,7 +83,7 @@ const MOST: Partial<Record<Shape, number>> = { journal: 12, magazine: 8, album: 
 const GAP: Partial<Record<Shape, number>> = { journal: 0.004, magazine: 0.012, album: 0.03, carte: 0.004, cahier: 0.012, latte: 0.016, ticket: 0.014, drapeau: 0.03, livre: 0.012, blister: 0.012 };
 const STACKED: Shape[] = ['boite', 'canette', 'brique', 'mug'];
 
-/** Position de chaque exemplaire dans son emplacement : x à droite, y vers le haut, z vers l'avant. Le dernier posé est le premier pris. */
+/** Position de chaque exemplaire dans son emplacement : x à droite, y vers le haut, z vers l'avant. On garnit d'abord le devant. */
 export interface Spot { x: number; y: number; z: number }
 const layoutCache = new Map<string, Spot[]>();
 export function layout(p: string, t: FurnitureId, slot: number): Spot[] {
@@ -100,12 +100,10 @@ export function layout(p: string, t: FurnitureId, slot: number): Spot[] {
   const stepX = Math.min(w + 0.05, g.w / cols);
   const max = Math.min(MOST[shape] ?? 99, cols * rows * layers);
   spots = [];
-  // Du fond vers l'avant ; les exemplaires en trop au fond sont retirés pour que l'avant soit toujours garni.
-  const used = Math.ceil(max / (cols * layers));
-  for (let row = 0; row < used; row++)
+  for (let row = 0; row < rows; row++)
     for (let layer = 0; layer < layers; layer++)
       for (let col = 0; col < cols && spots.length < max; col++)
-        spots.push({ x: (col - (cols - 1) / 2) * stepX, y: layer * (h + 0.001), z: g.d / 2 - d / 2 - (used - 1 - row) * stepZ });
+        spots.push({ x: (col - (cols - 1) / 2) * stepX, y: layer * (h + 0.001), z: g.d / 2 - d / 2 - row * stepZ });
   layoutCache.set(key, spots);
   return spots;
 }

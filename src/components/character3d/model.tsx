@@ -29,6 +29,8 @@ const CLOTHES = [40, 120, 120, 160] as const;
 
 export interface Model {
   root: Group;
+  /** Articulations, pour qui veut animer le personnage autrement (la librairie le fait marcher). */
+  bones: Record<'body' | 'head' | 'armR' | 'armL' | 'legR' | 'legL', Group>;
   animate: (t: number, pose: Pose, yaw: number) => void;
   dispose: () => void;
 }
@@ -325,7 +327,7 @@ export async function buildModel(player: CharacterPlayer): Promise<Model> {
   };
 
   return {
-    root, animate,
+    root, animate, bones: { body, head, armR, armL, legR, legL },
     dispose: () => { geometries.forEach((g) => g.dispose()); materials.forEach((m) => m.dispose()); instanced.forEach((m) => m.dispose()); },
   };
 }

@@ -189,9 +189,9 @@ const SILLY: [string, string, string][] = [
   ['ON A TESTÉ : DIX CUBERDONS D’AFFILÉE', 'Notre journaliste va mieux, merci.', '🟣'],
 ];
 
-/** Une du jour : elle annonce la météo de demain ou une fête qui approche, sinon n'importe quoi. */
-export function headlineOf(seed: string, start: string, day: number, cityId: string): Headline {
-  const rnd: Rnd = seeded(`${seed}:une:${day}`);
+/** Une du jour : elle annonce la météo de demain ou une fête qui approche, sinon n'importe quoi. Chaque journal a la sienne. */
+export function headlineOf(seed: string, start: string, day: number, cityId: string, paper = ''): Headline {
+  const rnd: Rnd = seeded(`${seed}:une:${day}:${paper}`);
   const feast = nextFeasts(dateOf(start, day).iso, cityId, 6)[0];
   if (feast && rnd() < 0.5) {
     const when = feast.inDays === 0 ? 'C’EST AUJOURD’HUI' : feast.inDays === 1 ? 'C’EST DEMAIN' : `DANS ${feast.inDays} JOURS`;
