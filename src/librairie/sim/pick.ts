@@ -105,9 +105,11 @@ export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target 
       RACK_SPOTS.forEach(([lx, y], i) => { if (!used.has(i)) see(turned(r, a, f.x + lx * Math.cos(a), y - 0.06, f.z - lx * Math.sin(a), 0.6, 0.58, d.d + 0.06), { k: 'rack', f: f.id, i }); });
     }
     const body: Target | null = f.t === 'comptoir' ? { k: 'till', f: f.id } : f.t === 'chat' ? { k: 'cat', f: f.id } : f.t === 'colis' && hands.parcel ? { k: 'colis', f: f.id } : null;
-    // Les présentoirs sont ajourés : on ne bloque le regard qu'au fond du meuble.
-    const thin = f.t === 'presentoir' || f.t === 'tourniquet' ? 0.5 : 1;
-    see(turned(r, a, f.x, 0, f.z, d.w * thin, f.t === 'comptoir' ? d.h + 0.42 : d.h, d.d * thin), body);
+    // Meubles ajourés : on ne bloque le regard qu'au fond, pas devant ce qui y est rangé.
+    const open = f.t === 'presentoir' || f.t === 'frigo' || f.t === 'rack' || (f.t === 'colis' && !hands.parcel);
+    const [w, deep] = f.t === 'tourniquet' ? [d.w / 2, d.d / 2] : [d.w, open ? 0.05 : d.d];
+    const back = open && f.s.length ? deep / 2 - d.d / 2 : 0;
+    see(turned(r, a, f.x + Math.sin(a) * back, 0, f.z + Math.cos(a) * back, w, f.t === 'comptoir' ? d.h + 0.42 : d.h, deep), body);
   }
 
   for (const c of Object.values(s.customers)) {
@@ -121,6 +123,26 @@ export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target 
   // Rien devant : le sol, pour poser un carton.
   if (r.dy < -0.05) { const t = -r.oy / r.dy; if (t < dist && t < 3.1) return { k: 'floor', x: r.ox + r.dx * t, z: r.oz + r.dz * t }; }
   return best;
+}
+
+/** Meuble visé en mode aménagement : sa boîte entière compte, même vide ou à plat. */
+export function pickFurniture(s: GameState, r: Ray, reach = 4.5): string | null {
+  let best: string | null = null;
+  let dist = reach;
+  for (const w of wallsOf(s.eco.size)) dist = Math.min(dist, slab([r.ox, r.oy, r.oz], [r.dx, r.dy, r.dz], [(w.x0 + w.x1) / 2, HEIGHT / 2, (w.z0 + w.z1) / 2], [(w.x1 - w.x0) / 2, HEIGHT / 2, (w.z1 - w.z0) / 2]));
+  for (const f of Object.values(s.furniture)) {
+    const d = furnitureDef(f.t);
+    const t = turned(r, (f.r * Math.PI) / 2, f.x, 0, f.z, d.w, Math.max(0.03, d.h), d.d);
+    if (t < dist) { dist = t; best = f.id; }
+  }
+  return best;
+}
+/** Point du sol sous le regard, à une distance raisonnable. */
+export function floorPoint(r: Ray, min = 0.9, max = 4.2): { x: number; z: number } {
+  const flat = Math.hypot(r.dx, r.dz) || 1;
+  const t = r.dy < -0.02 ? (-r.oy / r.dy) * flat : max;
+  const d = Math.max(min, Math.min(max, t));
+  return { x: r.ox + (r.dx / flat) * d, z: r.oz + (r.dz / flat) * d };
 }
 
 /** Même cible ? Évite de tout redessiner à chaque image. */

@@ -60,11 +60,13 @@ export function outdoorMap(map: CanvasTexture, extra: ConstructorParameters<type
 
 /* ---- Écriture ----------------------------------------------------------- */
 
+/** Espaces insécables du français : pas de « : » ni de « ! » tout seul en début de ligne. */
+export const fr = (text: string) => text.replace(/ ([:;!?»€])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 /** Coupe un texte en lignes qui tiennent dans `w`. */
 export function wrap(g: CanvasRenderingContext2D, text: string, w: number): string[] {
   const out: string[] = [];
   let line = '';
-  for (const word of text.split(' ')) {
+  for (const word of fr(text).split(' ')) {
     const next = line ? `${line} ${word}` : word;
     if (line && g.measureText(next).width > w) { out.push(line); line = word; } else line = next;
   }

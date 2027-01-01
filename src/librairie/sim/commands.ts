@@ -40,7 +40,7 @@ export function placementError(s: GameState, t: FurnitureId, x: number, z: numbe
 }
 
 /** Un joueur peut-il poser un carton ici ? */
-function dropError(s: GameState, x: number, z: number): string | null {
+export function dropError(s: GameState, x: number, z: number): string | null {
   const mine = rect(x, z, 0.42, 0.34);
   const street = { ...SIDEWALK, x0: -11, x1: shopZone(s.eco.size).x1 + 8 };
   if (!inside(mine, shopZone(s.eco.size)) && !inside(mine, backZone) && !inside(mine, street)) return 'Pas de place ici.';

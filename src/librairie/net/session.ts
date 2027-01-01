@@ -5,6 +5,7 @@
  * envoient leurs actions et les appliquent tout de suite chez eux, en attendant la confirmation.
  * Si l'hôte s'en va, l'invité arrivé le premier reprend la partie là où elle en est.
  */
+import { PLAYER_COLORS } from '../../config/gameConfig';
 import type { Backend } from '../../lib/backend/types';
 import { newPlayerId, normalizeRoomCode, randomRoomCode, roomPath } from '../../lib/room';
 import type { Character } from '../../utils/look';
@@ -207,7 +208,11 @@ export class Session {
     this.seen = this.state.seq.ev;
   }
 
-  private freshPlayer(id: string, p: Profile) { return newPlayer(id, p.name, p.color, p.character); }
+  /** Deux joueurs n'ont jamais la même couleur : au besoin, on prend la première libre. */
+  private freshPlayer(id: string, p: Profile) {
+    const taken = new Set(Object.values(this.state.players).filter((x) => x.id !== id).map((x) => x.color));
+    return newPlayer(id, p.name, taken.has(p.color) ? PLAYER_COLORS.find((c) => !taken.has(c)) ?? p.color : p.color, p.character);
+  }
 
   /* ---- Ouvrir la partie aux autres --------------------------------------- */
 

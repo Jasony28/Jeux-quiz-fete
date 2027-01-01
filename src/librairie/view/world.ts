@@ -166,7 +166,7 @@ export class World {
     this.hand.visible = !!key && !v.till;
     const bob = Math.sin(v.bob) * 0.012;
     this.hand.position.set(0.02 + Math.cos(v.bob / 2) * 0.008, -0.56 + bob - this.sway * 0.22, -0.62);
-    this.hand.rotation.set(0.12, Math.PI + 0.1, 0);
+    this.hand.rotation.set(0.12, 0.1, 0);
   }
 
   private highlight(v: View) {
@@ -392,11 +392,11 @@ export class World {
   }
 
   /** Position à l'écran (en pixels CSS) d'un point du monde ; `null` derrière la caméra. */
-  project(x: number, y: number, z: number): { x: number; y: number; d: number } | null {
+  project(x: number, y: number, z: number, out = 1.3): { x: number; y: number; d: number } | null {
     const p = new Vector3(x, y, z);
     const d = p.distanceTo(this.camera.position);
     p.project(this.camera);
-    if (p.z > 1 || Math.abs(p.x) > 1.2 || Math.abs(p.y) > 1.3) return null;
+    if (p.z > 1 || Math.abs(p.x) > 1.2 || Math.abs(p.y) > out) return null;
     return { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, d };
   }
   get info() { return this.renderer.info.render; }

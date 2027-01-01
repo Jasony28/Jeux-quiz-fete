@@ -2,11 +2,11 @@
 import { BoxGeometry, Group, Mesh, type Object3D } from 'three';
 import { Kit } from '../../components/character3d/kit';
 import { type Model, buildModel } from '../../components/character3d/model';
-import type { Character } from '../../utils/look';
-import { DEFAULT_LOOK } from '../../utils/look';
+import { type Character, DEFAULT_LOOK, HAIR_COLORS, type Look } from '../../utils/look';
 import { LOOK_COUNT, PROFILES, outfit } from '../data/people';
 import { product } from '../data/products';
 import type { Pose } from '../net/session';
+import { hash } from '../sim/rng';
 import { FRITKOT } from '../sim/space';
 import { poseAt } from '../sim/state';
 import type { Bubble, GameState } from '../sim/types';
@@ -40,6 +40,10 @@ interface Puppet {
   size: number;
   offset: number;
 }
+
+/** Joueur sans personnage à lui : une coiffure tirée de son identifiant, pour ne pas confondre les collègues. */
+const HAIRS: Look['hair'][] = ['court', 'carre', 'boucles', 'raie', 'queue', 'brosse', 'chignon', 'long'];
+const plain = (id: string): Character => ({ look: { ...DEFAULT_LOOK, hair: HAIRS[hash(id) % HAIRS.length], hairColor: HAIR_COLORS[hash(`${id}#`) % 9] }, gear: {} });
 
 const paperBag = (() => {
   let g: ReturnType<Kit['build']>['mat'];
@@ -200,7 +204,7 @@ export class People {
       if (q.id === me || !q.online) continue;
       const at = poseOf(q.id);
       if (!at) continue;
-      const p = this.puppet(q.id, `j${q.id}:${q.color}:${JSON.stringify(q.character?.look ?? {})}${JSON.stringify(q.character?.gear ?? {})}`, () => q, 1, at.x, at.z, at.yaw);
+      const p = this.puppet(q.id, `j${q.id}:${q.color}:${JSON.stringify(q.character?.look ?? {})}${JSON.stringify(q.character?.gear ?? {})}`, () => ({ color: q.color, character: q.character ?? plain(q.id) }), 1, at.x, at.z, at.yaw);
       const box = q.hold?.k === 'box' ? s.boxes[q.hold.id] : null;
       const parcel = q.hold?.k === 'parcel' ? s.parcels[q.hold.id] : null;
       if (box) this.carry(p, `carton:${box.p}:${product(box.p).daily ? box.n : box.n >= product(box.p).box}`, () => inArms(boxMesh(box.p, box.n)));

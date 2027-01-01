@@ -51,12 +51,12 @@ const papersOut = (s: GameState) => Object.values(s.furniture).reduce((n, f) => 
 const sweetsOut = (s: GameState) => Object.values(s.furniture).reduce((n, f) => n + f.s.reduce((k, x) => k + (x.p && product(x.p).licence === 'bonbons' ? x.n : 0), 0), 0);
 
 export const TUTORIAL: TutoStep[] = [
-  { text: 'Prends un paquet de journaux devant la vitrine', hint: 'Sors par la porte, regarde un paquet et appuie sur E.', done: (s) => Object.values(s.boxes).some((b) => b.at.k === 'main') || papersOut(s) > 0 },
-  { text: 'Range 8 journaux dans le présentoir', hint: 'Vise un emplacement du présentoir et garde le clic gauche enfoncé.', done: (s) => papersOut(s) >= 8 || s.stats.served > 0 },
-  { text: 'Jette l’emballage vide dans la bulle à papier', hint: 'Elle est sur le trottoir, à gauche de la porte. Vise-la et appuie sur E.', done: (s) => s.stats.recycled > 0 || s.stats.served > 0 },
+  { text: 'Prends un paquet de journaux devant la vitrine', hint: 'Ils sont posés sur le trottoir. Regarde un paquet et appuie sur E.', done: (s) => Object.values(s.boxes).some((b) => b.at.k === 'main') || papersOut(s) > 0 },
+  { text: 'Range 8 journaux dans le présentoir', hint: 'Entre, regarde un étage du présentoir et garde E enfoncé.', done: (s) => papersOut(s) >= 8 || s.stats.served > 0 },
+  { text: 'Jette l’emballage vide dans la bulle à papier', hint: 'C’est la grosse cloche bleue sur le trottoir, à gauche de la porte.', done: (s) => s.stats.recycled > 0 || s.stats.served > 0 },
   { text: 'Mets des bonbons dans l’étagère', hint: 'Les cartons sont dans la réserve, derrière la petite porte du fond.', done: (s) => sweetsOut(s) >= 8 || s.stats.served > 2 },
-  { text: 'Ouvre le magasin', hint: 'Regarde le panneau « Fermé » sur la porte et appuie sur E.', done: (s) => s.env.phase !== 'matin' || s.env.day > 1 },
+  { text: 'Ouvre le magasin', hint: 'Regarde le panneau « Fermé », à droite de la porte, et appuie sur E.', done: (s) => s.env.phase !== 'matin' || s.env.day > 1 },
   { text: 'Encaisse ton premier client', hint: 'Mets-toi derrière la caisse et appuie sur E.', done: (s) => s.stats.served > 0 || s.env.day > 1 },
   { text: 'Commande de quoi remplir les rayons', hint: 'Appuie sur Tab pour ouvrir la tablette, puis « Commander ».', done: (s) => Object.keys(s.orders).length > 0 || s.stats.bought > 0 || s.env.day > 1 },
-  { text: 'Tiens jusqu’à 19 h, puis clôture la journée', hint: 'Le soir, regarde le panneau de la porte et appuie sur E.', done: (s) => s.env.day > 1 },
+  { text: 'Tiens jusqu’à 19 h, puis clôture la journée', hint: 'Quand le dernier client est parti, reviens au panneau et appuie sur E.', done: (s) => s.env.day > 1 },
 ];

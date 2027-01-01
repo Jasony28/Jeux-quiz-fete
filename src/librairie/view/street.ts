@@ -153,7 +153,7 @@ export function buildStreet(size: number, place: City): StreetView {
 
   /* Mobilier urbain */
   const lampHeads = new Kit();
-  for (let x = -18; x < right - 10; x += 9) for (const z of [11.72, 19]) {
+  for (let x = -20; x < right - 10; x += 9) for (const z of [11.72, 19]) {
     if (z < 15 && x > W + 30) continue;
     k.cyl('#2c4a44', 0.06, 0.09, 0.5, { p: [x, 0.25, z] }).cyl('#2c4a44', 0.035, 0.045, 3.3, { p: [x, 2, z] }).cone('#2c4a44', 0.24, 0.22, { p: [x, 4.12, z] }).cyl('#2c4a44', 0.16, 0.1, 0.06, { p: [x, 3.66, z] });
     lampHeads.cyl('#ffffff', 0.2, 0.13, 0.34, { p: [x, 3.85, z] });
