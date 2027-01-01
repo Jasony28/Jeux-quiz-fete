@@ -1,0 +1,384 @@
+/** Actions des joueurs. Sans hasard : l'hôte et les invités obtiennent le même résultat. */
+import { type FurnitureDef, type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
+import { DELIVERY_FEE, DELIVERY_SECONDS, EXTENSIONS, FREE_DELIVERY_FROM, LOAN, STAFF_ROLES } from '../data/progression';
+import { type LicenceId, findProduct, licence, product } from '../data/products';
+import { catchThief, give, handParcel, payCard, payChange, refuse, scan } from './checkout';
+import { shoo } from './customers';
+import { closeShop, endDay, nextDay, openShop, rentOf, shelve } from './day';
+import { euros, shortEuros } from './money';
+import { blockedBy } from './nav';
+import { seeded } from './rng';
+import { SIDEWALK, backZone, capacity, doorways, footprint, inside, overlaps, rect, shopZone, streetBlocks, wallsOf } from './space';
+import { boxAt, emit, hasLicence, heldBox, level, makeFurniture, newId, playerStats, priceOf, slotRefusal, stackHeight } from './state';
+import { dismiss, hireStaff, topped } from './staff';
+import { type Cents, type Command, type Furniture, type GameState, OK, type Quarter, type Result, no } from './types';
+
+export const FRIES_PRICE = 350;
+export const FRIES_SECONDS = 90;
+
+const poor = (s: GameState, cost: Cents) => (s.eco.money < cost ? no(`Il manque ${euros(cost - s.eco.money)} en caisse.`) : null);
+
+/** Pourquoi ce meuble ne peut pas aller là ? `null` si c'est bon. */
+export function placementError(s: GameState, t: FurnitureId, x: number, z: number, r: Quarter, ignore?: string): string | null {
+  const def = furnitureDef(t);
+  const mine = footprint({ t, x, z, r });
+  const inShop = inside(mine, shopZone(s.eco.size));
+  const inBack = inside(mine, backZone);
+  if (!inShop && !(inBack && (def.kind === 'rack' || def.kind === 'colis' || def.kind === 'deco'))) return inBack ? 'Les clients ne vont pas dans la réserve.' : 'Il faut le placer à l’intérieur.';
+  const others = Object.values(s.furniture).filter((f) => f.id !== ignore);
+  for (const f of others) {
+    if (def.flat !== furnitureDef(f.t).flat) continue;
+    if (overlaps(mine, footprint(f), 0.01)) return `Ça touche « ${furnitureDef(f.t).name} ».`;
+  }
+  if (def.flat) return null;
+  if (doorways.some((d) => overlaps(mine, d, 0.01))) return 'Il faut laisser la porte libre.';
+  for (const b of Object.values(s.boxes)) if (b.at.k === 'sol' && overlaps(mine, rect(b.at.x, b.at.z, 0.4, 0.3))) return 'Un carton gêne.';
+  const next: Furniture = { id: ignore ?? '?', t, x, z, r, s: [] };
+  const stuck = blockedBy(s.eco.size, [...others, next]);
+  if (stuck) return stuck.id === next.id ? 'On ne pourrait plus y accéder.' : `Ça bloque l’accès à « ${furnitureDef(stuck.t).name} ».`;
+  return null;
+}
+
+/** Un joueur peut-il poser un carton ici ? */
+function dropError(s: GameState, x: number, z: number): string | null {
+  const mine = rect(x, z, 0.42, 0.34);
+  const street = { ...SIDEWALK, x0: -11, x1: shopZone(s.eco.size).x1 + 8 };
+  if (!inside(mine, shopZone(s.eco.size)) && !inside(mine, backZone) && !inside(mine, street)) return 'Pas de place ici.';
+  if (wallsOf(s.eco.size).some((b) => overlaps(mine, b)) || streetBlocks(s.eco.size).some((b) => overlaps(mine, b))) return 'Pas de place ici.';
+  if (Object.values(s.furniture).some((f) => !furnitureDef(f.t).flat && overlaps(mine, footprint(f), 0.02))) return 'Pas de place ici.';
+  return null;
+}
+
+export const orderCost = (lines: [p: string, boxes: number][]) => {
+  const goods = lines.reduce((n, [p, k]) => n + product(p).cost * product(p).box * k, 0);
+  return { goods, fee: goods >= FREE_DELIVERY_FROM || !goods ? 0 : DELIVERY_FEE, total: goods + (goods >= FREE_DELIVERY_FROM || !goods ? 0 : DELIVERY_FEE) };
+};
+
+export const resale = (def: FurnitureDef) => Math.round(def.price / 200) * 100;
+
+function spend(s: GameState, cost: Cents, kind: 'bought' | 'invest') {
+  s.eco.money -= cost;
+  s.stats[kind] += cost;
+}
+
+export function apply(s: GameState, pid: string, cmd: Command): Result {
+  const me = s.players[pid];
+  if (!me) return no('Joueur inconnu.');
+  const box = heldBox(s, pid);
+  const till = me.till ? s.tills[me.till] : null;
+  const handsFull = () => (me.hold ? no('Tu as déjà les mains pleines.') : null);
+
+  switch (cmd.k) {
+    /* ---- Cartons ---- */
+    case 'take': {
+      const b = s.boxes[cmd.box];
+      if (!b) return no('Ce carton n’est plus là.');
+      if (b.at.k === 'main') return no(`${s.players[b.at.by]?.name ?? s.staff[b.at.by]?.name ?? 'Quelqu’un'} l’a déjà pris.`);
+      if (topped(s, b)) return no('Prends d’abord celui du dessus.');
+      const full = handsFull();
+      if (full) return full;
+      b.at = { k: 'main', by: pid };
+      me.hold = { k: 'box', id: b.id };
+      emit(s, 'prend', { by: pid });
+      return OK;
+    }
+    case 'unrack': {
+      const b = boxAt(s, cmd.f, cmd.i);
+      return b ? apply(s, pid, { k: 'take', box: b.id }) : no('Il n’y a pas de carton ici.');
+    }
+    case 'drop': {
+      if (!box) return no('Tu ne portes pas de carton.');
+      const [x, z] = [Math.round(cmd.x * 100) / 100, Math.round(cmd.z * 100) / 100];
+      const why = dropError(s, x, z);
+      if (why) return no(why);
+      const y = stackHeight(s, x, z, box.id);
+      if (y === null) return no('La pile est trop haute.');
+      box.at = { k: 'sol', x, y, z, r: cmd.r };
+      me.hold = null;
+      emit(s, 'lache', { by: pid, x, z });
+      return OK;
+    }
+    case 'rack': {
+      const f = s.furniture[cmd.f];
+      if (!box) return no('Tu ne portes pas de carton.');
+      if (f?.t !== 'rack' || !RACK_SPOTS[cmd.i]) return no('Ce n’est pas un rayonnage.');
+      if (boxAt(s, f.id, cmd.i)) return no('La place est prise.');
+      if (!box.n) return no('Carton vide : direction la bulle à papier.');
+      box.at = { k: 'rack', f: f.id, i: cmd.i };
+      me.hold = null;
+      emit(s, 'lache', { by: pid, x: f.x, z: f.z });
+      return OK;
+    }
+    case 'trash': {
+      if (!box) return no('La bulle à papier, c’est pour les cartons vides.');
+      if (box.n) return no(`Il reste ${box.n} article${box.n > 1 ? 's' : ''} dedans !`);
+      delete s.boxes[box.id];
+      me.hold = null;
+      s.stats.recycled++;
+      s.eco.xp += 1;
+      playerStats(s, pid).recycled++;
+      emit(s, 'recycle', { by: pid });
+      return OK;
+    }
+
+    /* ---- Rayons ---- */
+    case 'put': {
+      const f = s.furniture[cmd.f];
+      if (!box) return no('Prends d’abord un carton.');
+      if (!box.n) return no('Le carton est vide : jette-le dans la bulle à papier.');
+      if (!f) return no('Ce meuble n’existe plus.');
+      const why = slotRefusal(f, cmd.i, box.p);
+      if (why) return no(why);
+      f.s[cmd.i].p = box.p;
+      f.s[cmd.i].n++;
+      box.n--;
+      playerStats(s, pid).put++;
+      emit(s, 'pose', { by: pid, x: f.x, z: f.z });
+      return OK;
+    }
+    case 'get': {
+      const f = s.furniture[cmd.f];
+      const slot = f?.s[cmd.i];
+      if (!slot?.p || !slot.n) return no('Il n’y a rien à reprendre ici.');
+      if (!box) return no('Il te faut un carton pour reprendre des articles.');
+      if (box.n && box.p !== slot.p) return no('Ce carton contient autre chose.');
+      if (box.n >= product(slot.p).box * 2) return no('Le carton est plein.');
+      box.p = slot.p;
+      box.n++;
+      slot.n--;
+      emit(s, 'prend', { by: pid });
+      return OK;
+    }
+    case 'unlabel': {
+      const slot = s.furniture[cmd.f]?.s[cmd.i];
+      if (!slot?.p) return no('Pas d’étiquette ici.');
+      if (slot.n) return no('Vide d’abord l’emplacement.');
+      slot.p = null;
+      return OK;
+    }
+
+    /* ---- Journée ---- */
+    case 'open': return openShop(s);
+    case 'close': return closeShop(s);
+    case 'endDay': return endDay(s);
+    case 'nextDay': return nextDay(s);
+
+    /* ---- Gestion ---- */
+    case 'price': {
+      const p = findProduct(cmd.p);
+      if (!p) return no('Produit inconnu.');
+      if (p.fixed) return no('Prix imposé : tu ne peux pas le changer.');
+      if (!Number.isFinite(cmd.v)) return no('Prix invalide.');
+      s.prices[p.id] = Math.max(5, Math.min(p.price * 4, Math.round(cmd.v)));
+      return OK;
+    }
+    case 'order': {
+      const lines = cmd.lines.filter(([p, n]) => findProduct(p) && n > 0).map(([p, n]) => [p, Math.min(20, Math.floor(n))] as [string, number]);
+      if (!lines.length) return no('Ton panier est vide.');
+      for (const [p] of lines) {
+        if (!hasLicence(s, product(p).licence)) return no(`Il faut la licence « ${licence(product(p).licence).name} ».`);
+        if (product(p).daily) return no('Les journaux se règlent dans « Presse du matin ».');
+      }
+      const { total } = orderCost(lines);
+      const broke = poor(s, total);
+      if (broke) return broke;
+      spend(s, total, 'bought');
+      const id = newId(s, 'o');
+      s.orders[id] = { id, lines, at: s.env.clock + DELIVERY_SECONDS, cost: total };
+      emit(s, 'achat', { by: pid, v: total, t: `Commande passée par ${me.name} : livraison dans ${DELIVERY_SECONDS} s.` });
+      return OK;
+    }
+    case 'sub': {
+      const p = findProduct(cmd.p);
+      if (!p?.daily || !hasLicence(s, p.licence)) return no('Ce titre n’est pas disponible.');
+      s.subs[p.id] = Math.max(0, Math.min(60, Math.round(cmd.n)));
+      return OK;
+    }
+    case 'licence': {
+      const l = licence(cmd.id);
+      if (!l) return no('Licence inconnue.');
+      if (hasLicence(s, l.id)) return no('Tu as déjà cette licence.');
+      if (level(s) < l.level) return no(`Il faut être au niveau ${l.level}.`);
+      const broke = poor(s, l.price);
+      if (broke) return broke;
+      spend(s, l.price, 'invest');
+      s.eco.licences.push(l.id);
+      if (l.id === 'monde') for (const p of ['sous', 'nieuwtje', 'drizzle']) s.subs[p] = 5;
+      emit(s, 'bravo', { by: pid, t: `Licence « ${l.name} » débloquée !${l.needs ? ` Il te faudra ${l.needs}.` : ''}` });
+      return OK;
+    }
+    case 'extend': {
+      const e = EXTENSIONS[s.eco.size + 1];
+      if (!e) return no('Le magasin est déjà au maximum.');
+      if (level(s) < e.level) return no(`Il faut être au niveau ${e.level}.`);
+      const broke = poor(s, e.price);
+      if (broke) return broke;
+      spend(s, e.price, 'invest');
+      s.eco.size++;
+      emit(s, 'bravo', { by: pid, t: `Le magasin s’agrandit : ${e.name} ! Loyer : ${shortEuros(rentOf(s))} par jour.` });
+      return OK;
+    }
+    case 'hire': {
+      const role = STAFF_ROLES[cmd.role];
+      if (!role) return no('Ce poste n’existe pas.');
+      if (level(s) < role.level) return no(`Il faut être au niveau ${role.level}.`);
+      if (Object.values(s.staff).filter((x) => x.role === cmd.role).length >= role.max) return no('Tu en as déjà assez.');
+      const broke = poor(s, role.hire);
+      if (broke) return broke;
+      spend(s, role.hire, 'invest');
+      const st = hireStaff(s, cmd.role, seeded(`${s.shop.seed}:embauche:${s.seq.id}`));
+      emit(s, 'bravo', { by: pid, t: `${st.name} rejoint l’équipe (${role.name.toLowerCase()}).` });
+      return OK;
+    }
+    case 'fire': {
+      const st = s.staff[cmd.id];
+      if (!st) return no('Cette personne ne travaille plus ici.');
+      dismiss(s, st);
+      delete s.staff[cmd.id];
+      emit(s, 'info', { by: pid, t: `${st.name} a rendu son tablier.` });
+      return OK;
+    }
+    case 'loan': {
+      if (s.eco.loan > 0) return no(`Crédit en cours : encore ${s.eco.loan} jours.`);
+      if (level(s) < LOAN.level) return no(`La banque prête à partir du niveau ${LOAN.level}.`);
+      s.eco.loan = LOAN.days;
+      s.eco.money += LOAN.amount;
+      emit(s, 'bravo', { by: pid, t: `Crédit accordé : ${shortEuros(LOAN.amount)} en caisse, ${shortEuros(LOAN.daily)} par jour pendant ${LOAN.days} jours.` });
+      return OK;
+    }
+
+    /* ---- Meubles ---- */
+    case 'build': {
+      const def = furnitureDef(cmd.t);
+      if (!def) return no('Meuble inconnu.');
+      if (level(s) < def.level) return no(`Il faut être au niveau ${def.level}.`);
+      if (def.unique && Object.values(s.furniture).some((f) => f.t === def.id)) return no('Un seul suffit !');
+      const why = poor(s, def.price) ?? ((e) => (e ? no(e) : null))(placementError(s, cmd.t, cmd.x, cmd.z, cmd.r));
+      if (why) return why;
+      spend(s, def.price, 'invest');
+      makeFurniture(s, cmd.t, cmd.x, cmd.z, cmd.r);
+      emit(s, 'meuble', { by: pid, x: cmd.x, z: cmd.z, v: def.price });
+      return OK;
+    }
+    case 'move': {
+      const f = s.furniture[cmd.f];
+      if (!f) return no('Ce meuble n’existe plus.');
+      const t = s.tills[f.id];
+      if (t && (t.c || (t.by && t.by !== pid) || t.queue.length)) return no('La caisse est occupée.');
+      const why = placementError(s, f.t, cmd.x, cmd.z, cmd.r, f.id);
+      if (why) return no(why);
+      Object.assign(f, { x: cmd.x, z: cmd.z, r: cmd.r });
+      emit(s, 'meuble', { by: pid, x: cmd.x, z: cmd.z });
+      return OK;
+    }
+    case 'sell': {
+      const f = s.furniture[cmd.f];
+      if (!f) return no('Ce meuble n’existe plus.');
+      const def = furnitureDef(f.t);
+      if (f.s.some((x) => x.n > 0)) return no('Vide-le avant de le vendre.');
+      if (Object.values(s.boxes).some((b) => b.at.k === 'rack' && b.at.f === f.id) || Object.values(s.parcels).some((p) => p.at.k === 'etagere' && p.at.f === f.id)) return no('Il reste des choses dessus.');
+      if (f.t === 'comptoir') {
+        const t = s.tills[f.id];
+        if (Object.keys(s.tills).length < 2) return no('Sans caisse, pas de librairie !');
+        if (t && (t.c || t.by || t.queue.length)) return no('La caisse est occupée.');
+        delete s.tills[f.id];
+      }
+      delete s.furniture[f.id];
+      s.eco.money += resale(def);
+      s.stats.invest -= resale(def);
+      emit(s, 'achat', { by: pid, t: `${def.name} : revendu ${shortEuros(resale(def))}.` });
+      return OK;
+    }
+
+    /* ---- Caisse ---- */
+    case 'till': {
+      const t = s.tills[cmd.f];
+      if (!t) return no('Cette caisse n’existe plus.');
+      const full = handsFull();
+      if (full) return full;
+      if (t.by && t.by !== pid && s.players[t.by]) return no(`${s.players[t.by].name} tient déjà la caisse.`);
+      if (till && till.id !== t.id) till.by = null;
+      t.by = pid;
+      me.till = t.id;
+      return OK;
+    }
+    case 'leaveTill':
+      if (till?.by === pid) till.by = null;
+      me.till = null;
+      return OK;
+    case 'scan': return till ? scan(s, till, cmd.i, pid) : no('Tu n’es pas à la caisse.');
+    case 'give': return till ? give(s, till, cmd.p, pid) : no('Tu n’es pas à la caisse.');
+    case 'askId':
+      if (!till?.c || till.step !== 'demande') return no('Pas besoin de carte d’identité.');
+      till.card = true;
+      return OK;
+    case 'refuse': return till ? refuse(s, till) : no('Tu n’es pas à la caisse.');
+    case 'card': return till ? payCard(s, till, cmd.v) : no('Tu n’es pas à la caisse.');
+    case 'change': return till ? payChange(s, till, cmd.v) : no('Tu n’es pas à la caisse.');
+
+    /* ---- Colis ---- */
+    case 'parcel': {
+      const p = s.parcels[cmd.id];
+      if (!p) return no('Ce colis n’est plus là.');
+      if (p.at.k === 'main') return no('Quelqu’un l’a déjà pris.');
+      const full = handsFull();
+      if (full) return full;
+      p.at = { k: 'main', by: pid };
+      me.hold = { k: 'parcel', id: p.id };
+      emit(s, 'prend', { by: pid });
+      return OK;
+    }
+    case 'parcelBack':
+      if (me.hold?.k !== 'parcel') return no('Tu ne portes pas de colis.');
+      if (!shelve(s, me.hold.id)) return no('L’étagère à colis est pleine.');
+      me.hold = null;
+      emit(s, 'lache', { by: pid });
+      return OK;
+    case 'giveParcel': {
+      const t = s.tills[cmd.f];
+      if (me.hold?.k !== 'parcel' || !t) return no('Tu ne portes pas de colis.');
+      return handParcel(s, t, me.hold.id, pid);
+    }
+
+    /* ---- Clients et vie du quartier ---- */
+    case 'shoo': {
+      const c = s.customers[cmd.c];
+      if (c?.step !== 'lit') return no('Trop tard, la lecture est finie.');
+      shoo(s, c, seeded(`${s.shop.seed}:${c.id}:lecture`));
+      return OK;
+    }
+    case 'catch': {
+      const c = s.customers[cmd.c];
+      return c ? catchThief(s, c, pid) : no('Trop tard !');
+    }
+    case 'fries': {
+      const broke = poor(s, FRIES_PRICE);
+      if (broke) return broke;
+      s.eco.money -= FRIES_PRICE;
+      s.stats.other -= FRIES_PRICE;
+      me.fries = s.env.clock + FRIES_SECONDS;
+      emit(s, 'frites', { by: pid, t: `${me.name} a pris un paquet sauce andalouse : ${FRIES_SECONDS} s de super-vitesse !` });
+      return OK;
+    }
+    case 'rename': {
+      const name = cmd.name.trim().slice(0, 24);
+      if (!name) return no('Il faut un nom.');
+      s.shop.name = name;
+      return OK;
+    }
+    case 'skipTuto':
+      s.tuto = -1;
+      return OK;
+    case 'say': {
+      const t = cmd.t.trim().slice(0, 90);
+      if (!t) return no('Message vide.');
+      me.say = { t, at: s.env.clock, k: 'dit' };
+      emit(s, 'chat', { by: pid, t });
+      return OK;
+    }
+  }
+}
+
+/** Ce qui change si on achète cette licence : de quoi afficher un conseil. */
+export const licenceReady = (s: GameState, id: LicenceId) => !hasLicence(s, id) && level(s) >= licence(id).level && s.eco.money >= licence(id).price;
+export { capacity, priceOf, PARCEL_SPOTS };

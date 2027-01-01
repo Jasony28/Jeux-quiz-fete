@@ -1,0 +1,76 @@
+/** Un pas de simulation : seul l'hôte l'exécute, les autres reçoivent le résultat. */
+import { CLOSE_AT, MAX_CUSTOMERS, levelOf } from '../data/progression';
+import { LICENCES } from '../data/products';
+import { PROFILES } from '../data/people';
+import { welcome } from './checkout';
+import { giveUp, queueSpots, resetTill, spawnCustomer, updateCustomer } from './customers';
+import { closeShop, receive } from './day';
+import { nextArrival } from './demand';
+import { TUTORIAL, goalText, goalValue } from './goals';
+import { shortEuros } from './money';
+import type { Rnd } from './rng';
+import { arrival, emit } from './state';
+import { updateStaff } from './staff';
+import type { GameState } from './types';
+
+const EVENING_MAX = 21 * 60;
+
+export function tick(s: GameState, dt: number, rnd: Rnd) {
+  const { env } = s;
+  if (env.phase === 'bilan') return;
+  env.clock += dt;
+  if (env.phase === 'ouvert') env.minute += dt;
+  else if (env.phase === 'soir') env.minute = Math.min(EVENING_MAX, env.minute + dt * 0.6);
+  else env.minute = Math.min(6 * 60 + 58, env.minute + dt * 0.08);
+
+  for (const o of Object.values(s.orders))
+    if (env.clock >= o.at) {
+      receive(s, o.id);
+      emit(s, 'camion', { t: 'Livraison ! Les cartons sont devant la vitrine.' });
+    }
+
+  if (env.phase === 'ouvert') {
+    if (env.minute >= CLOSE_AT) closeShop(s);
+    else if (env.clock >= env.nextCustomer) {
+      if (Object.keys(s.customers).length < MAX_CUSTOMERS) spawnCustomer(s, rnd);
+      env.nextCustomer = env.clock + nextArrival(s, rnd);
+    }
+  }
+
+  for (const c of Object.values(s.customers)) updateCustomer(s, c, rnd);
+  for (const t of Object.values(s.tills)) {
+    t.queue = t.queue.filter((id) => s.customers[id]);
+    if (t.by && !s.players[t.by] && !s.staff[t.by]) t.by = null;
+    if (t.c && !s.customers[t.c]) resetTill(t);
+    if (!t.c) {
+      // Le premier est arrivé devant le comptoir : à lui.
+      const c = s.customers[t.queue[0]];
+      if (!c || (c.move && env.clock < arrival(c.move))) continue;
+      const [x, z] = queueSpots(s, t.id)[0];
+      if (Math.hypot(c.x - x, c.z - z) < 0.1) welcome(s, t, c);
+    } else {
+      const c = s.customers[t.c];
+      const waited = env.clock - t.since;
+      if (waited > PROFILES[c.type].patience * (t.by ? 2.4 : 1)) giveUp(s, c, rnd);
+    }
+  }
+  for (const st of Object.values(s.staff)) updateStaff(s, st);
+
+  for (const g of s.goals)
+    if (!g.done && goalValue(s.stats, g) >= g.n) {
+      g.done = true;
+      s.eco.xp += g.xp;
+      s.eco.money += g.cash;
+      s.stats.other += g.cash;
+      emit(s, 'objectif', { t: `Objectif réussi : ${goalText(g)}. +${shortEuros(g.cash)} et ${g.xp} XP.` });
+    }
+  while (s.tuto >= 0 && s.tuto < TUTORIAL.length && TUTORIAL[s.tuto].done(s)) s.tuto++;
+  if (s.tuto >= TUTORIAL.length) s.tuto = -1;
+
+  const level = levelOf(s.eco.xp);
+  if (level > s.eco.lvl) {
+    s.eco.lvl = level;
+    const fresh = LICENCES.filter((l) => l.level === level).map((l) => l.name);
+    emit(s, 'niveau', { v: level, t: fresh.length ? `Niveau ${level} ! Nouveau : ${fresh.join(', ')}.` : `Niveau ${level} !` });
+  }
+}

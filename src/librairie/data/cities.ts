@@ -1,0 +1,67 @@
+/** Villes : clientèle, loyer et fête locale. */
+import type { CustomerType } from './people';
+
+export type CityId = 'bruxelles' | 'liege' | 'namur' | 'charleroi' | 'mons' | 'lln' | 'tournai' | 'cote' | 'bastogne' | 'eupen';
+
+export interface City {
+  id: CityId;
+  name: string;
+  desc: string;
+  /** Loyer de départ, par jour. */
+  rent: number;
+  /** Passage dans la rue (1 = normal). */
+  traffic: number;
+  /** Poids de chaque type de client (1 = normal). */
+  crowd: Partial<Record<CustomerType, number>>;
+  /** Part de clients qui saluent en néerlandais ou en allemand. */
+  nl: number;
+  de: number;
+  /** Façades de la rue. */
+  facades: string[];
+  tram?: boolean;
+}
+
+export const CITIES: City[] = [
+  {
+    id: 'bruxelles', name: 'Bruxelles', desc: 'Du monde, des navetteurs, des touristes et deux langues. Loyer salé.', rent: 6500, traffic: 1.2,
+    crowd: { navetteur: 1.8, touriste: 1.6, senior: 0.8 }, nl: 0.25, de: 0, facades: ['#b6533c', '#e9dcc3', '#8c3b2e', '#d9b98c', '#f0e6d2', '#a84a35'], tram: true,
+  },
+  {
+    id: 'liege', name: 'Liège', desc: 'La Cité ardente : des habitués, des étudiants et zéro chichi.', rent: 4500, traffic: 1.05,
+    crowd: { habitue: 1.4, etudiant: 1.4 }, nl: 0.02, de: 0.03, facades: ['#a5452f', '#8f3a2a', '#c96f4a', '#e5d3b3', '#7d3327', '#b85c3e'],
+  },
+  {
+    id: 'namur', name: 'Namur', desc: 'La capitale wallonne, tranquille : parfait pour débuter.', rent: 4000, traffic: 1,
+    crowd: { senior: 1.2, parent: 1.2 }, nl: 0.03, de: 0, facades: ['#c8b18b', '#a9563f', '#d8c7a3', '#8f8f86', '#b96a4b', '#e4d9c2'],
+  },
+  {
+    id: 'charleroi', name: 'Charleroi', desc: 'Loyer doux, clients fidèles et billets à gratter qui partent comme des petits pains.', rent: 2900, traffic: 0.95,
+    crowd: { habitue: 1.8, touriste: 0.3 }, nl: 0.01, de: 0, facades: ['#8a3b2a', '#9c4a36', '#70443a', '#c0714f', '#a65a44', '#5f5a55'],
+  },
+  {
+    id: 'mons', name: 'Mons', desc: 'Étudiants la semaine, familles le week-end et la folie du Doudou.', rent: 3800, traffic: 1,
+    crowd: { etudiant: 1.5, parent: 1.1 }, nl: 0.02, de: 0, facades: ['#b5543d', '#dccaa6', '#97412f', '#cfa77a', '#a34d38', '#efe3ca'],
+  },
+  {
+    id: 'lln', name: 'Louvain-la-Neuve', desc: 'Une ville d’étudiants : papeterie, boissons et horaires bizarres.', rent: 4800, traffic: 1.1,
+    crowd: { etudiant: 3.2, senior: 0.4, navetteur: 0.8 }, nl: 0.04, de: 0, facades: ['#b9603f', '#c57a55', '#a8553a', '#d08a62', '#b36c4b', '#9a4f37'],
+  },
+  {
+    id: 'tournai', name: 'Tournai', desc: 'Cinq clochers, deux frontières et des clients français de passage.', rent: 3500, traffic: 0.95,
+    crowd: { touriste: 1.4, senior: 1.3 }, nl: 0.04, de: 0, facades: ['#d9cbb0', '#a24d36', '#bfae90', '#8d3f2d', '#e8ddc6', '#c58a62'],
+  },
+  {
+    id: 'cote', name: 'La Côte', desc: 'Sur la digue : calme en hiver, la folie en été. Cartes-vues à gogo.', rent: 5200, traffic: 0.9,
+    crowd: { touriste: 2.6, senior: 1.6, navetteur: 0.3, etudiant: 0.5 }, nl: 0.45, de: 0.05, facades: ['#f2efe6', '#bfd9e6', '#f6e3b4', '#e8c6b0', '#dbe7df', '#f4f1ea'],
+  },
+  {
+    id: 'bastogne', name: 'Bastogne', desc: 'L’Ardenne : touristes curieux, hivers blancs et gros pulls.', rent: 3000, traffic: 0.85,
+    crowd: { touriste: 2, habitue: 1.3, etudiant: 0.5 }, nl: 0.12, de: 0.08, facades: ['#9a938a', '#b0a99d', '#e9e4da', '#847d75', '#c8bda9', '#f1ece2'],
+  },
+  {
+    id: 'eupen', name: 'Eupen', desc: 'La Belgique germanophone : « Guten Tag » et ponctualité.', rent: 3200, traffic: 0.85,
+    crowd: { navetteur: 1.2, parent: 1.3 }, nl: 0.03, de: 0.6, facades: ['#e6e1d6', '#9b4a37', '#cdbfa5', '#7f8a86', '#f0ebe0', '#b8694c'],
+  },
+];
+
+export const city = (id: string): City => CITIES.find((c) => c.id === id) ?? CITIES[2];
