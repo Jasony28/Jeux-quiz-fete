@@ -1,7 +1,7 @@
 /** Actions des joueurs. Sans hasard : l'hôte et les invités obtiennent le même résultat. */
 import { type FurnitureDef, type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
 import { DECORS, decorKey } from '../data/decor';
-import { UNLEARN_PRICE, findSkill } from '../data/skills';
+import { POINT_CASH, UNLEARN_PRICE, findSkill } from '../data/skills';
 import { BOOKS, findProject } from '../data/square';
 import { DELIVERY_FEE, DELIVERY_SECONDS, EXTENSIONS, FREE_DELIVERY_FROM, LOAN, STAFF_ROLES } from '../data/progression';
 import { type LicenceId, findProduct, licence, product } from '../data/products';
@@ -15,7 +15,7 @@ import { SIDEWALK, backZone, capacity, doorways, footprint, inside, overlaps, re
 import { boxAt, emit, hasLicence, heldBox, level, makeFurniture, newId, onlinePlayers, playerStats, priceOf, slotRefusal, stackHeight } from './state';
 import { dismiss, hireCost, hireStaff, staffMax, topped } from './staff';
 import { loadBike } from './requests';
-import { learnError, pointsSpent, rankOf, skill } from './skills';
+import { learnError, pointsLeft, pointsSpent, rankOf, skill, treeDone } from './skills';
 import { SPOTS, built, fundText, markVisit, paidFor, projectLock, visitGift, visited } from './square';
 import { highFive, jobOf, makeSign, notReady, passTo, takeJob } from './team';
 import { type Box, type Cents, type Command, type Furniture, type GameState, OK, type Quarter, type Result, no } from './types';
@@ -435,6 +435,16 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       s.skills = {};
       s.env.promo = null;
       emit(s, 'info', { by: pid, t: 'Compétences remises à zéro : tous les points sont de nouveau disponibles.' });
+      return OK;
+    }
+    case 'cashPoints': {
+      const n = pointsLeft(s);
+      if (!treeDone(s)) return no('Apprends d’abord tout l’arbre de compétences.');
+      if (n < 1) return no('Il ne te reste aucun point.');
+      s.eco.cashed += n;
+      s.eco.money += n * POINT_CASH;
+      s.stats.other += n * POINT_CASH;
+      emit(s, 'bravo', { t: `${n > 1 ? `${n} points de compétence échangés` : 'Un point de compétence échangé'} : ${shortEuros(n * POINT_CASH)} de plus en caisse !` });
       return OK;
     }
     case 'promo':

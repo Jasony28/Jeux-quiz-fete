@@ -9,7 +9,7 @@ import { resale } from '../sim/commands';
 import { TUTORIAL, goalText, goalValue } from '../sim/goals';
 import { euros, shortEuros } from '../sim/money';
 import { happening } from '../sim/demand';
-import { pointsLeft } from '../sim/skills';
+import { usablePoints } from '../sim/skills';
 import { heldBox, level, today } from '../sim/state';
 import type { EventKind, GameEvent } from '../sim/types';
 import { fr } from '../view/tools';
@@ -41,7 +41,7 @@ function Argent({ play }: { play: Play }) {
   const s = play.session.state;
   const lvl = level(s);
   const [from, to] = [xpForLevel(lvl), xpForLevel(lvl + 1)];
-  const points = pointsLeft(s);
+  const points = usablePoints(s);
   const { mute } = usePrefs();
   return (
     <div className="lib-coin hg">

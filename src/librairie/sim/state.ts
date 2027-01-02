@@ -42,7 +42,7 @@ export function newGame(opts: { id: string; name: string; city: CityId; start: s
     v: 1,
     shop: { id: opts.id, name: opts.name, city: opts.city, start: opts.start, seed },
     env: { day: 1, phase: 'matin', minute: MORNING_AT, clock: 0, weather: weatherOf(seed, opts.start, 1), van: -999, nextCustomer: 0, promo: null, rush: 0, visits: [] },
-    eco: { money: START_MONEY, xp: 0, lvl: 1, rep: 55, licences: ['quotidiens', 'bonbons'], size: 0, loan: 0, auto: true },
+    eco: { money: START_MONEY, xp: 0, lvl: 1, rep: 55, licences: ['quotidiens', 'bonbons'], size: 0, loan: 0, auto: true, cashed: 0 },
     prices: {}, subs: { soiree: 10, minute: 10, belette: 10, avenue: 10 },
     furniture: {}, tills: {}, boxes: {}, parcels: {}, customers: {}, staff: {}, players: {}, orders: {},
     stats: emptyStats(55), report: null, history: [], reviews: [], goals: [], defi: null, tuto: 0, events: [], seq: { id: 1, ev: 1 }, acks: {},

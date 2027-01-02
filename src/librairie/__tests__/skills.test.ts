@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCHES, SKILLS, UNLEARN_PRICE, findSkill } from '../data/skills';
+import { BRANCHES, SKILLS, POINT_CASH, UNLEARN_PRICE, findSkill } from '../data/skills';
 import { TROPHIES, findTrophy } from '../data/trophies';
 import { STAFF_ROLES, levelOf, xpForLevel } from '../data/progression';
 import { LICENCES, product } from '../data/products';
@@ -9,7 +9,7 @@ import { queueSpots, review, spawnCustomer } from '../sim/customers';
 import { rentOf } from '../sim/day';
 import { boosts, expectedCustomers } from '../sim/demand';
 import { seeded } from '../sim/rng';
-import { learnError, learnable, pointsEarned, pointsLeft, pointsSpent, rankOf } from '../sim/skills';
+import { learnError, learnable, pointsEarned, pointsLeft, pointsSpent, rankOf, treeDone, usablePoints } from '../sim/skills';
 import { hireCost, speedOf, staffMax, wageOf } from '../sim/staff';
 import { addBox, charmMax, heldBox, newGame, newPlayer, slotRefusal } from '../sim/state';
 import { requestCash } from '../sim/requests';
@@ -102,8 +102,34 @@ describe('arbre de compétences', () => {
   });
   it('les points de toute une partie suffisent à remplir l’arbre', () => {
     const tree = SKILLS.reduce((n, x) => n + x.cost * x.steps.length, 0);
-    const trophies = TROPHIES.reduce((n, t) => n + t.points, 0);
+    // Seul, les trophées d'équipe restent hors de portée.
+    const trophies = TROPHIES.filter((t) => t.group !== 'equipe').reduce((n, t) => n + t.points, 0);
     expect(tree).toBeLessThanOrEqual(trophies + levelOf(xpForLevel(30)) - 1);
+  });
+  it('arbre complet : les points en trop s’échangent contre de l’argent', () => {
+    const s = game();
+    s.eco.xp = xpForLevel(95);
+    expect(why(s, { k: 'cashPoints' })).toMatch(/tout l’arbre/);
+    expect(usablePoints(s)).toBe(94);
+    s.skills = Object.fromEntries(SKILLS.map((x) => [x.id, x.steps.length]));
+    const left = pointsLeft(s);
+    expect([treeDone(s), usablePoints(s)]).toEqual([true, left]);
+    const { money } = s.eco;
+    ok(s, { k: 'cashPoints' });
+    expect([s.eco.money - money, pointsLeft(s), usablePoints(s)]).toEqual([left * POINT_CASH, 0, 0]);
+    expect(why(s, { k: 'cashPoints' })).toMatch(/aucun point/);
+    // Tout oublier ne rend pas ce qui a été échangé, mais l'arbre peut être réappris en entier.
+    ok(s, { k: 'unlearn' });
+    expect(pointsLeft(s)).toBe(SKILLS.reduce((n, x) => n + x.cost * x.steps.length, 0));
+  });
+  it('des points qui n’achètent rien ne clignotent pas', () => {
+    const s = game();
+    s.eco.xp = xpForLevel(2);
+    expect(usablePoints(s)).toBe(1);
+    // Il ne manque que les compétences les plus chères : un seul point n'y suffit pas.
+    s.skills = Object.fromEntries(SKILLS.map((x) => [x.id, x.cost > 1 ? 0 : x.steps.length]));
+    s.eco.cashed = pointsLeft(s) - 1;
+    expect([pointsLeft(s), usablePoints(s)]).toEqual([1, 0]);
   });
 });
 

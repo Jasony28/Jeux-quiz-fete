@@ -13,7 +13,7 @@ export const skill = (s: Learned, id: string, base = 0): number => findSkill(id)
 /** Un point par niveau gagné, ceux des trophées et ceux de la place. */
 export const pointsEarned = (s: GameState) => levelOf(s.eco.xp) - 1 + Object.keys(s.trophies).reduce((n, id) => n + (findTrophy(id)?.points ?? 0), 0) + squarePoints(s);
 export const pointsSpent = (s: Learned) => SKILLS.reduce((n, x) => n + rankOf(s, x.id) * x.cost, 0);
-export const pointsLeft = (s: GameState) => pointsEarned(s) - pointsSpent(s);
+export const pointsLeft = (s: GameState) => pointsEarned(s) - pointsSpent(s) - s.eco.cashed;
 
 export const unlocked = (s: Learned, x: Skill) => !x.needs.length || x.needs.some((id) => rankOf(s, id) > 0);
 /** Pourquoi cette compétence ne peut pas monter ; `null` si c'est bon. */
@@ -28,3 +28,7 @@ export function learnError(s: GameState, id: string): string | null {
 }
 /** Compétences qu'on peut apprendre tout de suite. */
 export const learnable = (s: GameState) => SKILLS.filter((x) => !learnError(s, x.id));
+/** Tout l'arbre est appris à fond. */
+export const treeDone = (s: Learned) => SKILLS.every((x) => rankOf(s, x.id) >= x.steps.length);
+/** Points qui servent à quelque chose maintenant : ceux que montrent les pastilles. */
+export const usablePoints = (s: GameState) => (learnable(s).length || treeDone(s) ? Math.max(0, pointsLeft(s)) : 0);

@@ -1,7 +1,7 @@
 /** Les clients : ils entrent, cherchent, râlent, font la file… et parfois oublient de payer. */
 import { ageOn, dateOf } from '../data/calendar';
 import { city } from '../data/cities';
-import { CUSTOMER_TYPES, FIRST_NAMES, LAST_NAMES, LINES, LOCAL_LINES, LOOKS_PER_TYPE, type CustomerType, type LineKey, PROFILES, REVIEWS, TYPE_LINES, type ReviewKey } from '../data/people';
+import { CUSTOMER_TYPES, FIRST_NAMES, LAST_NAMES, LINES, LOCAL_LINES, LOOKS_PER_TYPE, type CustomerType, type LineKey, PROFILES, REVIEWS, REVIEW_STARS, TYPE_LINES, type ReviewKey } from '../data/people';
 import { happeningOf } from '../data/happenings';
 import { product } from '../data/products';
 import { euros } from './money';
@@ -279,7 +279,7 @@ export function review(s: GameState, c: Customer, key: ReviewKey, rnd: Rnd) {
   const mood = Math.max(0, Math.min(100, c.mood));
   s.eco.rep = Math.max(0, Math.min(100, s.eco.rep + (mood - s.eco.rep) * (0.33 / (18 + 5 * level(s)))));
   if (rankOf(s, 'legende')) s.eco.rep = Math.max(s.eco.rep, skill(s, 'legende'));
-  const stars = mood >= 84 ? 5 : mood >= 66 ? 4 : mood >= 48 ? 3 : mood >= 28 ? 2 : 1;
+  const stars = Math.min(REVIEW_STARS[key] ?? 5, mood >= 84 ? 5 : mood >= 66 ? 4 : mood >= 48 ? 3 : mood >= 28 ? 2 : 1);
   if (rnd() > (stars === 1 || stars === 5 ? 0.4 : 0.22)) return;
   const text = pickOne(REVIEWS[key] as string[], rnd).replace('{p}', c.gripe?.p ? product(c.gripe.p).name : 'mon journal');
   s.reviews.unshift({ id: c.id, name: c.name, stars, text, day: s.env.day });

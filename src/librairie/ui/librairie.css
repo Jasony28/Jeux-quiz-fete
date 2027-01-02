@@ -70,7 +70,7 @@
   > div { display: flex; justify-content: space-between; gap: 1em; padding: .28em 0; border-bottom: 1px solid var(--filet); }
   dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .total { border-bottom: 0; border-top: var(--trait); font-size: 1.15em; padding-top: .4em; }
-  &.etroit { max-width: 26em; }
+  &.etroit { max-width: 34em; dt { flex: none; } dd { text-align: right; } }
 }
 .lib-vide { padding: 1.1em; border: 1.5px dashed #b9ab8b; border-radius: .5em; color: var(--gris); text-align: center; }
 

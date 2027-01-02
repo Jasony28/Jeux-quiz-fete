@@ -2,16 +2,17 @@
 import { type CSSProperties, useState } from 'react';
 import { xpForLevel } from '../data/progression';
 import { LICENCES } from '../data/products';
-import { BRANCHES, type BranchId, SKILLS, type Skill, UNLEARN_PRICE, findSkill } from '../data/skills';
+import { BRANCHES, type BranchId, SKILLS, type Skill, POINT_CASH, UNLEARN_PRICE, findSkill } from '../data/skills';
 import { TROPHIES, TROPHY_GROUPS, type Trophy } from '../data/trophies';
 import { shortEuros } from '../sim/money';
-import { learnError, pointsLeft, pointsSpent, rankOf, unlocked } from '../sim/skills';
+import { learnError, pointsLeft, pointsSpent, rankOf, treeDone, unlocked } from '../sim/skills';
 import { hasLicence, level } from '../sim/state';
 import { countOf } from '../sim/trophies';
 import type { GameState } from '../sim/types';
 import { Btn, Jauge } from './bits';
 import { pluriel } from './hooks';
 import type { Play } from './play';
+import { SOLO_ONLY } from './prefs';
 
 const COLS = 3;
 const ROWS = 5;
@@ -82,6 +83,7 @@ export function Competences({ play }: { play: Play }) {
   const [from, to] = [xpForLevel(lvl), xpForLevel(lvl + 1)];
   const learn = (id: string) => { play.send({ k: 'learn', id }); };
   const branch = BRANCHES.find((b) => b.id === x.branch)!;
+  const done = treeDone(s);
   return (
     <div className="lib-competences">
       <div className="branches">{BRANCHES.map((b) => <Branche key={b.id} s={s} id={b.id} selected={selected} onPick={setSelected} onLearn={learn} />)}</div>
@@ -99,7 +101,8 @@ export function Competences({ play }: { play: Play }) {
         <aside>
           <p className="points"><b>{left}</b> {left > 1 ? 'points à dépenser' : 'point à dépenser'}</p>
           <Jauge value={(s.eco.xp - from) / (to - from)} tone="jaune" label={`Vers le niveau ${lvl + 1}`} />
-          <small>Un point à chaque niveau, et 1 ou 2 par trophée. Niveau {lvl + 1} dans {to - s.eco.xp} XP.</small>
+          <small>{done ? <>Arbre complet, bravo ! Chaque point en plus vaut {shortEuros(POINT_CASH)}.</> : 'Un point à chaque niveau, et 1 à 3 par trophée.'} Niveau {lvl + 1} dans {(to - s.eco.xp).toLocaleString('fr-BE')} XP.</small>
+          {done && left > 0 && <Btn tone="vert" onClick={() => play.send({ k: 'cashPoints' })}>Échanger contre {shortEuros(left * POINT_CASH)}</Btn>}
           {pointsSpent(s) > 0 && <Btn tone={sure ? 'tomate' : 'nu'} disabled={s.eco.money < UNLEARN_PRICE} onClick={() => { if (sure) play.send({ k: 'unlearn' }); setSure(!sure); }}>{sure ? 'Vraiment tout oublier ?' : `Tout recommencer (${shortEuros(UNLEARN_PRICE)})`}</Btn>}
         </aside>
       </div>
@@ -109,21 +112,25 @@ export function Competences({ play }: { play: Play }) {
 
 /* ---- Trophées ----------------------------------------------------------- */
 
+/** Seul, sans coop possible, les trophées d'équipe n'ont pas leur place. */
+const TROPHIES_HERE = SOLO_ONLY ? TROPHIES.filter((t) => t.group !== 'equipe') : TROPHIES;
+const GROUPS_HERE = TROPHY_GROUPS.filter(([group]) => TROPHIES_HERE.some((t) => t.group === group));
+
 const MONEY = new Set(['sales', 'best', 'tips']);
 const amount = (t: Trophy, n: number) => (MONEY.has(t.count) ? shortEuros(Math.floor(n / 100) * 100) : Math.floor(n).toLocaleString('fr-BE'));
 
 export function Trophees({ play }: { play: Play }) {
   const s = play.session.state;
-  const won = TROPHIES.filter((t) => t.id in s.trophies);
+  const won = TROPHIES_HERE.filter((t) => t.id in s.trophies);
   const points = (list: Trophy[]) => list.reduce((n, t) => n + t.points, 0);
   return (
     <>
-      <p className="lib-intro rangee"><span><b>{won.length} trophées sur {TROPHIES.length}</b>, soit {pluriel(points(won), 'point')} de compétence sur {points(TROPHIES)}.</span><Btn tone="cobalt" onClick={() => play.open('tablette', { tab: 'competences' })}>Dépenser mes points</Btn></p>
-      {TROPHY_GROUPS.map(([group, title]) => (
+      <p className="lib-intro rangee"><span><b>{won.length} trophées sur {TROPHIES_HERE.length}</b>, soit {pluriel(points(won), 'point')} de compétence sur {points(TROPHIES_HERE)}.</span><Btn tone="cobalt" onClick={() => play.open('tablette', { tab: 'competences' })}>Dépenser mes points</Btn></p>
+      {GROUPS_HERE.map(([group, title]) => (
         <section key={group}>
           <h3>{title}</h3>
           <ul className="lib-trophees">
-            {TROPHIES.filter((t) => t.group === group).map((t) => {
+            {TROPHIES_HERE.filter((t) => t.group === group).map((t) => {
               const day = s.trophies[t.id];
               const n = Math.min(t.goal, countOf(s, t.count));
               return (

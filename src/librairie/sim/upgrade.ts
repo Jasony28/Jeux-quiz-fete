@@ -10,7 +10,7 @@ const OLD_STAFF = 49;
 
 export function upgrade(s: GameState): GameState {
   s.env = { ...s.env, promo: s.env.promo ?? null, rush: s.env.rush ?? 0, visits: s.env.visits ?? [] };
-  s.eco = { ...s.eco, auto: s.eco.auto ?? true };
+  s.eco = { ...s.eco, auto: s.eco.auto ?? true, cashed: s.eco.cashed ?? 0 };
   s.stats = { ...emptyStats(s.eco.rep), ...s.stats };
   for (const p of Object.values(s.stats.players)) for (const k of ['passed', 'loaded', 'shooed', 'signs', 'tips'] as const) p[k] ??= 0;
   if (s.report) { s.report.full ??= 0; s.report.team ??= []; }

@@ -85,5 +85,7 @@ const byId = new Map(SKILLS.map((x) => [x.id, x]));
 export const findSkill = (id: string) => byId.get(id);
 /** Prix pour tout oublier et redistribuer ses points. */
 export const UNLEARN_PRICE = 10000;
+/** Arbre complet : ce que vaut chaque point en plus (centimes). */
+export const POINT_CASH = 50000;
 /** Ce que « Institution du quartier » ajoute au passage. */
 export const LEGEND_TRAFFIC = 0.08;

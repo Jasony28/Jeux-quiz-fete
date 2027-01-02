@@ -36,7 +36,7 @@ export interface Env {
   visits: string[];
 }
 
-export interface Eco { money: Cents; xp: number; /** Dernier niveau annoncé. */ lvl: number; /** Réputation, 0 à 100. */ rep: number; licences: LicenceId[]; size: number; /** Jours de crédit restants. */ loan: number; /** Réassort automatique du matin (compétence « Bras droit »). */ auto: boolean }
+export interface Eco { money: Cents; xp: number; /** Dernier niveau annoncé. */ lvl: number; /** Réputation, 0 à 100. */ rep: number; licences: LicenceId[]; size: number; /** Jours de crédit restants. */ loan: number; /** Réassort automatique du matin (compétence « Bras droit »). */ auto: boolean; /** Points de compétence échangés contre de l'argent. */ cashed: number }
 
 export interface Slot { p: string | null; n: number }
 export interface Furniture { id: string; t: FurnitureId; x: number; z: number; r: Quarter; s: Slot[] }
@@ -285,6 +285,8 @@ export type Command =
   | { k: 'fries'; all?: boolean }
   | { k: 'learn'; id: string }
   | { k: 'unlearn' }
+  /** Arbre complet : échange les points qui restent contre de l'argent. */
+  | { k: 'cashPoints' }
   | { k: 'merge'; box: string }
   | { k: 'load' }
   | { k: 'promo'; id: LicenceId | null }
