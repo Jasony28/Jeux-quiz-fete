@@ -7,25 +7,14 @@ import { confiscate, customerAge, leave, releaseParcel, resetTill, review, speak
 import { cashGiven, euros, roundCash } from './money';
 import { type Rnd, between, seeded } from './rng';
 import { rankOf, skill } from './skills';
+import { COUNTER_REACH, behindCounter } from './reach';
 import { emit, hasLicence, playerStats, priceOf } from './state';
 import { type Cents, type Customer, type GameState, OK, type Result, type Till, no } from './types';
-
-/** Distance maximale entre la caisse et l'armoire de comptoir. */
-export const COUNTER_REACH = 4;
 
 /** Hasard propre à un client : le même résultat chez tous les joueurs. */
 const luck = (s: GameState, c: Customer, salt: string): Rnd => seeded(`${s.shop.seed}:${c.id}:${salt}`);
 const customerOf = (s: GameState, t: Till) => (t.c ? s.customers[t.c] ?? null : null);
 
-/** Articles vendus derrière le comptoir, à portée de cette caisse : produit → quantité. */
-export function behindCounter(s: GameState, tillId: string): Record<string, number> {
-  const counter = s.furniture[tillId];
-  const out: Record<string, number> = {};
-  if (!counter) return out;
-  for (const f of Object.values(s.furniture))
-    if (f.t === 'armoire' && Math.hypot(f.x - counter.x, f.z - counter.z) <= COUNTER_REACH) for (const x of f.s) if (x.p) out[x.p] = (out[x.p] ?? 0) + x.n;
-  return out;
-}
 function takeBehind(s: GameState, tillId: string, p: string): boolean {
   const counter = s.furniture[tillId];
   for (const f of Object.values(s.furniture)) {

@@ -170,7 +170,7 @@ function Aide({ play }: { play: Play }) {
         ) : build && def ? (
           <div className="lib-recitatif">
             <b>{def.name}{!build.from && ` · ${shortEuros(def.price)}`}</b>
-            {ui.buildWhy && <p className="non">{fr(ui.buildWhy)}</p>}
+            {ui.buildWhy ? <p className="non">{fr(ui.buildWhy)}</p> : ui.buildNote && <p className={ui.buildNote.ok ? 'oui' : 'moyen'}>{fr(ui.buildNote.text)}</p>}
             <p className="actions"><span className={ui.buildWhy ? 'eteint' : ''}><Touche>Clic</Touche> Poser ici</span><span><Touche code="KeyR" /> Tourner</span><span><Touche>Clic droit</Touche> Annuler</span></p>
           </div>
         ) : choice && (choice.title || choice.main) && !ui.panel && !ui.till ? (

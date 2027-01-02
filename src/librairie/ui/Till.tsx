@@ -2,7 +2,8 @@
 import { type CSSProperties, useEffect, useEffectEvent, useState } from 'react';
 import { dateLabel } from '../data/calendar';
 import { product } from '../data/products';
-import { behindCounter, scannedTotal } from '../sim/checkout';
+import { scannedTotal } from '../sim/checkout';
+import { COUNTER_REACH, behindCounter, lostCabinets } from '../sim/reach';
 import { BILLS, COINS, euros, shortEuros, spokenPrice } from '../sim/money';
 import { skill } from '../sim/skills';
 import { priceOf, today } from '../sim/state';
@@ -190,7 +191,7 @@ function Demande({ play, s, till, c }: { play: Play; s: GameState; till: Till; c
           <button type="button" key={p} disabled={!n} onMouseDown={(e) => e.preventDefault()} onClick={() => play.send({ k: 'give', p })}>
             <Photo p={p} size={3.6} /><span>{product(p).name}</span><small>{n ? `${n} en stock` : 'Épuisé'}</small>
           </button>
-        )) : <p>Aucune armoire de comptoir à portée de main.</p>}
+        )) : <p>{lostCabinets(s).length ? `L’armoire de comptoir est à plus de ${COUNTER_REACH} m de la caisse : rapproche-la.` : 'Aucune armoire de comptoir à portée de main.'}</p>}
       </div>
       {till.card && <CarteIdentite s={s} c={c} />}
     </div>

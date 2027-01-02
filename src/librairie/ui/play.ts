@@ -8,6 +8,7 @@ import { startTicker } from '../net/ticker';
 import { type Action, type Choice, choiceFor } from '../sim/actions';
 import { backToWall, snapPlace } from '../sim/build';
 import { dropError, placementError, resale } from '../sim/commands';
+import { reachNote } from '../sim/reach';
 import { shortEuros } from '../sim/money';
 import { type Ray, type Target, floorPoint, pick, pickFurniture, sameTarget } from '../sim/pick';
 import { BOX, DEPTH, type Rect, SIDEWALK, collide, footprint, rect, shopWidth, streetBlocks, tillSpots, wallsOf } from '../sim/space';
@@ -33,6 +34,8 @@ export interface Ui {
   /** Meuble à poser, ou « choisir » : on vise celui à déplacer. */
   build: Placing | 'choisir' | null;
   buildWhy: string | null;
+  /** Remarque sur la distance à la caisse, pendant qu'on place un meuble. */
+  buildNote: { ok: boolean; text: string } | null;
   /** Meuble visé en mode aménagement. */
   aim: string | null;
   choice: Choice | null;
@@ -63,7 +66,7 @@ export class Play {
   readonly session: Session;
   readonly world: World;
   readonly sounds = new Sounds();
-  ui: Ui = { panel: null, tab: 'accueil', price: null, build: null, buildWhy: null, aim: null, choice: null, needClick: false, free: false, refusal: null, till: null };
+  ui: Ui = { panel: null, tab: 'accueil', price: null, build: null, buildWhy: null, buildNote: null, aim: null, choice: null, needClick: false, free: false, refusal: null, till: null };
   ready = false;
   /** Panier de la tablette, gardé quand on la referme. */
   cart: Record<string, number> = {};
@@ -180,7 +183,7 @@ export class Play {
     this.keys.clear();
     if (panel && panel !== this.ui.panel) this.sounds.play('ouvrir');
     // Après une pause, on retente de capturer la souris même si c'était refusé.
-    this.set({ panel, ...extra, ...(panel ? { build: null, buildWhy: null, aim: null } : {}), ...(panel === 'pause' ? { free: false } : {}) });
+    this.set({ panel, ...extra, ...(panel ? { build: null, buildWhy: null, buildNote: null, aim: null } : {}), ...(panel === 'pause' ? { free: false } : {}) });
     if (this.session.role === 'solo') this.session.paused = panel === 'pause';
     this.syncLock();
   }
@@ -192,20 +195,20 @@ export class Play {
   place(t: FurnitureId) {
     const at = floorPoint(this.ray());
     this.ui = { ...this.ui, panel: null };
-    this.set({ build: { t, r: backToWall(this.session.state, at.x, at.z) }, buildWhy: null, aim: null });
+    this.set({ build: { t, r: backToWall(this.session.state, at.x, at.z) }, buildWhy: null, buildNote: null, aim: null });
     this.ghostKey = '';
     this.syncLock();
   }
   rearrange() {
     this.ui = { ...this.ui, panel: null };
-    this.set({ build: 'choisir', buildWhy: null, aim: null });
+    this.set({ build: 'choisir', buildWhy: null, buildNote: null, aim: null });
     this.syncLock();
   }
   private endBuild(back = false) {
     this.ghost = null;
     this.ghostKey = '';
     this.sure = null;
-    this.set({ build: back ? 'choisir' : null, buildWhy: null, aim: null });
+    this.set({ build: back ? 'choisir' : null, buildWhy: null, buildNote: null, aim: null });
   }
 
   /** Le joueur peut-il marcher et agir ? */
@@ -543,7 +546,8 @@ export class Play {
     this.ghostKey = key;
     const why = placementError(s, build.t, spot.x, spot.z, build.r, build.from);
     this.ghost = { t: build.t, ...spot, r: build.r, ok: !why, ...(build.from ? { hide: build.from } : {}) };
-    if (why !== this.ui.buildWhy) this.set({ buildWhy: why });
+    const note = why ? null : reachNote(s, build.t, spot.x, spot.z, build.from);
+    if (why !== this.ui.buildWhy || note?.text !== this.ui.buildNote?.text) this.set({ buildWhy: why, buildNote: note });
   }
 
   /* ---- Ce qu'on regarde --------------------------------------------------- */

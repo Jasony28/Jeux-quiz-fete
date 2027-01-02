@@ -122,7 +122,7 @@ export function nextDay(s: GameState): Result {
   return OK;
 }
 
-/** L'adjoint a passé la commande à l'aube : elle arrive avec les journaux. */
+/** Le bras droit a passé la commande à l'aube : elle arrive avec les journaux. */
 function helperOrder(s: GameState) {
   if (!rankOf(s, 'adjoint') || !s.eco.auto) return;
   const rate = orderRate(s);
@@ -133,7 +133,7 @@ function helperOrder(s: GameState) {
   s.stats.bought += cost;
   for (const [p, n] of lines) for (let i = 0; i < n; i++) dropOff(s, p);
   const boxes = lines.reduce((n, [, k]) => n + k, 0);
-  emit(s, 'info', { t: `Ton adjoint a commandé ${boxes} carton${boxes > 1 ? 's' : ''} pour ${shortEuros(cost)}.` });
+  emit(s, 'info', { t: `Ton bras droit a commandé ${boxes} carton${boxes > 1 ? 's' : ''} pour ${shortEuros(cost)}.` });
 }
 /** Ce qu'on paie vraiment pour un euro de commande : négociation et promotions du grossiste. */
 export const orderRate = (s: GameState) => (1 - skill(s, 'negociation')) * (happening(s)?.supplier ?? 1);

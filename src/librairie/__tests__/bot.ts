@@ -3,7 +3,7 @@ import { DECORS, type DecorPart, decorKey } from '../data/decor';
 import { FURNITURE, type FurnitureId, furnitureDef } from '../data/furniture';
 import { LICENCES, PRODUCTS, licence, product } from '../data/products';
 import { EXTENSIONS, LOAN, STAFF_ROLES, type StaffRole } from '../data/progression';
-import { behindCounter } from '../sim/checkout';
+import { COUNTER_REACH, behindCounter } from '../sim/reach';
 import { customerAge } from '../sim/customers';
 import { apply, orderCost, placementError } from '../sim/commands';
 import { requestFor, stillWanted } from '../sim/requests';
@@ -151,10 +151,13 @@ export class Bot {
     const w = shopWidth(s.eco.size);
     const back = t === 'rack';
     const quarters: Quarter[] = [0, 1, 3, 2];
+    // L'armoire de comptoir ne sert qu'à côté d'une caisse.
+    const tills = Object.keys(s.tills).map((id) => s.furniture[id]);
+    const near = (x: number, z: number) => t !== 'armoire' || tills.some((f) => Math.hypot(f.x - x, f.z - z) <= COUNTER_REACH);
     for (const r of quarters)
       for (let z = back ? -3.7 : 0.3; z < (back ? -0.3 : 8.3); z += 0.25)
         for (let x = 0.25; x < (back ? 5.6 : w - 0.2); x += 0.25)
-          if (!placementError(s, t, x, z, r)) return this.do({ k: 'build', t, x, z, r });
+          if (near(x, z) && !placementError(s, t, x, z, r)) return this.do({ k: 'build', t, x, z, r });
     return false;
   }
 

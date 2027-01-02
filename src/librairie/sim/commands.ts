@@ -435,7 +435,7 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       s.env.promo = cmd.id;
       return OK;
     case 'auto':
-      if (!rankOf(s, 'adjoint')) return no('Il faut la compétence « Adjoint ».');
+      if (!rankOf(s, 'adjoint')) return no('Il faut la compétence « Bras droit ».');
       s.eco.auto = cmd.on;
       return OK;
     case 'decor': {

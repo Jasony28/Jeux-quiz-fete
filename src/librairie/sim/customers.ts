@@ -10,6 +10,7 @@ import { findPath, gridOf } from './nav';
 import { type Rnd, between, intBetween, pickOne } from './rng';
 import { DEPTH, DOOR, WALK_Z, angleOf, capacity, shopWidth, spotFor, tillSpots } from './space';
 import { rankOf, skill } from './skills';
+import { IMPULSE_REACH, behindCounter } from './reach';
 import { arrival, charm, emit, hasStaff, level, newId, poseAt, priceOf, restock, today } from './state';
 import type { Bubble, Customer, GameState, Mover, Till, Wish } from './types';
 
@@ -230,13 +231,16 @@ export function queueSpots(s: GameState, tillId: string): [number, number, numbe
 function joinQueue(s: GameState, c: Customer, rnd: Rnd, before: number[] = []) {
   const tills = Object.values(s.tills);
   if (!tills.length) return leave(s, c, rnd, before);
-  const till = tills.reduce((a, b) => (b.queue.length + (b.c ? 1 : 0) < a.queue.length + (a.c ? 1 : 0) ? b : a));
+  // Il lui faut quelque chose de l'armoire : il va à la caisse qui l'a sous la main.
+  const ask = c.ask?.k === 'produit' ? c.ask.p : null;
+  const near = ask ? tills.filter((t) => behindCounter(s, t.id)[ask] > 0) : [];
+  const till = (near.length ? near : tills).reduce((a, b) => (b.queue.length + (b.c ? 1 : 0) < a.queue.length + (a.c ? 1 : 0) ? b : a));
   c.step = 'file';
   c.queued = s.env.clock;
   till.queue.push(c.id);
   // Achat d'impulsion : une colonne près de la caisse fait craquer dans la file.
   const counter = s.furniture[till.id];
-  const column = Object.values(s.furniture).find((f) => f.t === 'colonne' && Math.hypot(f.x - counter.x, f.z - counter.z) < 2.8 && f.s.some((x) => x.n > 0));
+  const column = Object.values(s.furniture).find((f) => f.t === 'colonne' && Math.hypot(f.x - counter.x, f.z - counter.z) < IMPULSE_REACH && f.s.some((x) => x.n > 0));
   if (column && !c.thief && rnd() < 0.38 + skill(s, 'impulsion')) {
     const slot = pickOne(column.s.filter((x) => x.p && x.n > 0), rnd);
     const p = product(slot.p!);

@@ -5,6 +5,7 @@ import { EXTENSIONS, LOAN } from '../data/progression';
 import { LICENCES, type Product, isPaper, product } from '../data/products';
 import { findNeighbour } from '../data/neighbours';
 import { boosts, boostFor } from './demand';
+import { COUNTER_REACH, lostCabinets } from './reach';
 import { learnable, pointsLeft } from './skills';
 import { capacity } from './space';
 import { allSlots, hasLicence, level, sellable, stockOf, today } from './state';
@@ -59,6 +60,7 @@ export function adviceFor(s: GameState): Advice[] {
     const store = shop.find((p) => p.licence === l.id)?.store;
     if (store && !FURNITURE.some((d) => d.accepts.includes(store) && has(d.id))) out.push({ icon: '🪑', text: `« ${l.name} » : il te faut ${l.needs ?? (store === 'comptoir' ? 'une armoire de comptoir, près de la caisse' : 'un meuble pour les exposer')}.`, tab: 'meubles' });
   }
+  if (lostCabinets(s).length) out.push({ icon: '📏', text: `L’armoire de comptoir est à plus de ${COUNTER_REACH} m de la caisse : rien ne s’y vend. Rapproche-la.`, tab: 'meubles' });
   const gone = shop.filter((p) => !p.daily && stock[p.id]?.displayed && !stock[p.id].shelf && !stock[p.id].boxes && !stock[p.id].ordered);
   if (gone.length) out.push({ icon: '🛒', text: `En rupture : ${names(gone)}.`, tab: 'commander' });
   const room = shelfRoom(s);

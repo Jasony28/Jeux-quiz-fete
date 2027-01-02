@@ -6,7 +6,7 @@ import { LOOK_COUNT, STAFF_BASE, STAFF_LOOKS, outfit } from '../data/people';
 import { LICENCES, PRODUCTS, SHAPES, inSeason, isPaper, product } from '../data/products';
 import { levelOf, xpForLevel } from '../data/progression';
 import { ITEMS } from '../../config/shop';
-import { behindCounter } from '../sim/checkout';
+import { behindCounter } from '../sim/reach';
 import { customerAge, queueSpots } from '../sim/customers';
 import { apply, orderCost, placementError } from '../sim/commands';
 import { releasePlayer } from '../sim/day';
