@@ -14,6 +14,7 @@ import { fr } from '../view/tools';
 import { Btn, Etoiles, Jauge } from './bits';
 import { pluriel, virgule } from './hooks';
 import { Inviter } from './Panels';
+import { Equipage } from './Team';
 import { Rue } from './TabNeighbours';
 import type { Play } from './play';
 
@@ -148,4 +149,5 @@ export function Avis({ play }: { play: Play }) {
   );
 }
 
-export const Coop = ({ play }: { play: Play }) => <Inviter play={play} />;
+/** Seul, on commence par inviter ; à plusieurs, l'équipe passe devant. */
+export const Coop = ({ play }: { play: Play }) => (play.session.others.length ? <><Equipage play={play} /><h3 className="lib-suite">Inviter quelqu’un d’autre</h3><Inviter play={play} /></> : <><Inviter play={play} /><Equipage play={play} /></>);

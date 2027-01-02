@@ -2,6 +2,7 @@
 import { PROFILES } from '../data/people';
 import { type FurnitureId, TOYS, furnitureDef } from '../data/furniture';
 import { isPaper, product } from '../data/products';
+import { JOB_HANDS, JOB_LEGS, MARK_TIME, SIGNS, findSign } from '../data/team';
 import { saveGame } from '../net/saves';
 import type { Session } from '../net/session';
 import { startTicker } from '../net/ticker';
@@ -10,16 +11,18 @@ import { backToWall, snapPlace } from '../sim/build';
 import { dropError, placementError, resale } from '../sim/commands';
 import { reachNote } from '../sim/reach';
 import { shortEuros } from '../sim/money';
-import { type Ray, type Target, floorPoint, pick, pickFurniture, sameTarget } from '../sim/pick';
+import { type Friend, type Ray, type Target, floorPoint, pick, pickFurniture, pointAt, sameTarget } from '../sim/pick';
 import { BOX, DEPTH, type Rect, SIDEWALK, collide, footprint, rect, shopWidth, streetBlocks, tillSpots, wallsOf } from '../sim/space';
 import { skill } from '../sim/skills';
 import { SPOTS, built, squareBlocks } from '../sim/square';
 import { heldBox, today } from '../sim/state';
+import { jobOf, signFor } from '../sim/team';
 import type { Command, GameEvent, Quarter, Result } from '../sim/types';
 import type { Quality } from '../view/ink';
 import { type Eye, type Ghost, World } from '../view/world';
 import { Bubbles } from './bubbles';
 import { guideSpot } from './guide';
+import { type Mark, Marks } from './marks';
 import { getPrefs, onPrefs, setPrefs } from './prefs';
 import type { Toy } from './noises';
 import { Sounds } from './sounds';
@@ -48,6 +51,8 @@ export interface Ui {
   refusal: { t: string; n: number } | null;
   /** Comptoir que je tiens. */
   till: string | null;
+  /** Roue des signes : signe visé, −1 au centre ; `null` quand elle est fermée. */
+  wheel: number | null;
 }
 
 const RADIUS = 0.25;
@@ -67,7 +72,7 @@ export class Play {
   readonly session: Session;
   readonly world: World;
   readonly sounds = new Sounds();
-  ui: Ui = { panel: null, tab: 'accueil', price: null, build: null, buildWhy: null, buildNote: null, aim: null, choice: null, needClick: false, free: false, refusal: null, till: null };
+  ui: Ui = { panel: null, tab: 'accueil', price: null, build: null, buildWhy: null, buildNote: null, aim: null, choice: null, needClick: false, free: false, refusal: null, till: null, wheel: null };
   ready = false;
   /** Panier de la tablette, gardé quand on la referme. */
   cart: Record<string, number> = {};
@@ -75,6 +80,7 @@ export class Play {
 
   private readonly canvas: HTMLCanvasElement;
   private readonly bubbles: Bubbles;
+  private readonly marks: Marks;
   private readonly listeners = new Set<() => void>();
   private readonly stops: (() => void)[] = [];
   private readonly saveAs: boolean;
@@ -126,6 +132,7 @@ export class Play {
     const q = getPrefs().quality;
     this.world = new World(canvas, session, q === 'auto' ? 'haute' : q);
     this.bubbles = new Bubbles(layer);
+    this.marks = new Marks(layer);
     // On arrive par la rue, face à sa vitrine.
     const k = session.others.length;
     Object.assign(this.eye, { x: Math.min(shopWidth(session.state.eco.size) - 1, 3.6 + k * 0.9), z: SIDEWALK.z1 - 0.45, yaw: Math.PI, pitch: -0.2 });
@@ -258,8 +265,8 @@ export class Play {
       this.stops.push(() => target.removeEventListener(type, fn as EventListener, opts));
     };
     on(window, 'keydown', this.keyDown);
-    on(window, 'keyup', (e: KeyboardEvent) => { this.keys.delete(e.code); if ((e.code === 'KeyE' && this.held === 'main') || (e.code === 'KeyF' && this.held === 'alt')) this.stopHold(); });
-    on(window, 'blur', () => { this.keys.clear(); this.stopHold(); this.dragging = null; });
+    on(window, 'keyup', (e: KeyboardEvent) => { this.keys.delete(e.code); if (e.code === 'KeyV') this.closeWheel(true); if ((e.code === 'KeyE' && this.held === 'main') || (e.code === 'KeyF' && this.held === 'alt')) this.stopHold(); });
+    on(window, 'blur', () => { this.keys.clear(); this.closeWheel(false); this.stopHold(); this.dragging = null; });
     on(window, 'resize', () => this.resize());
     on(document, 'pointerlockchange', () => this.lockChanged());
     on(document, 'pointerlockerror', () => this.lockRefused());
@@ -304,6 +311,7 @@ export class Play {
   }
 
   private mouseMove = (e: MouseEvent) => {
+    if (this.ui.wheel !== null) { this.turnWheel(e); return; }
     if (this.till && !this.ui.panel) {
       const at = this.pointer(e);
       this.canvas.style.cursor = this.world.counterAt(...at) !== null ? 'pointer' : 'default';
@@ -333,6 +341,7 @@ export class Play {
   private mouseDown = (e: MouseEvent) => {
     this.sounds.unlock();
     if (!this.ready || this.ui.panel) return;
+    if (this.ui.wheel !== null) { this.closeWheel(e.button === 0); return; }
     if (this.till) {
       if (e.button === 0) { const i = this.world.counterAt(...this.pointer(e)); if (i !== null) this.send({ k: 'scan', i }); }
       return;
@@ -357,6 +366,8 @@ export class Play {
     this.sounds.unlock();
     if (!this.ready || e.ctrlKey || e.metaKey || e.altKey) return;
     const { ui } = this;
+    const digit = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+    if (ui.wheel !== null && digit) { this.set({ wheel: Number(digit[1]) - 1 }); this.closeWheel(true); return; }
     if (e.code === 'Escape') {
       // Échap a déjà rendu la souris : certains navigateurs envoient quand même la touche ensuite.
       if (e.repeat || performance.now() - this.escAt < 250) return;
@@ -384,6 +395,7 @@ export class Play {
       if (e.code === 'Space') { const t = this.session.state.tills[this.till]; if (t?.step === 'scan') this.send({ k: 'scan', i: t.items.findIndex((x) => !x.s) }); }
       else if (e.code === 'KeyE' || (this.time - this.tillSince > 0.5 && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))) this.leaveTill();
       else if (e.code === 'KeyT' && this.session.online) { e.preventDefault(); this.open('chat'); }
+      else if (e.code === 'KeyV') this.openWheel();
       return;
     }
     this.keys.add(e.code);
@@ -399,8 +411,80 @@ export class Play {
       case 'KeyC': this.open('tablette', { tab: 'competences' }); break;
       case 'KeyN': this.nextTune(); break;
       case 'KeyT': if (this.session.online) { e.preventDefault(); this.open('chat'); } break;
+      case 'KeyV': this.openWheel(); break;
+      case 'KeyK': if (this.session.online) this.open('tablette', { tab: 'coop' }); break;
     }
   };
+
+  /* ---- Signes à l'équipe --------------------------------------------------- */
+
+  /** V à peine pressé : le bon signe se devine selon ce qu'on vise. V gardé : la roue. */
+  private openWheel() {
+    if (this.ui.wheel !== null || this.ui.build) return;
+    if (!this.session.others.length) { this.say(this.session.online ? 'Personne à qui faire signe pour l’instant.' : 'Les signes servent à plusieurs. Invite un ami depuis la tablette.'); return; }
+    this.stopHold();
+    this.wheelAt = [0, 0];
+    this.wheelSince = this.time;
+    const { x, z } = this.eye;
+    this.aimed = this.till ? { t: null, x, y: 2.1, z } : pointAt(this.session.state, this.ray(), this.session.clock(), this.friends());
+    this.set({ wheel: -1 });
+  }
+  private turnWheel(e: MouseEvent) {
+    if (this.locked) {
+      const [x, y] = [this.wheelAt[0] + e.movementX, this.wheelAt[1] + e.movementY];
+      const k = Math.min(1, 110 / (Math.hypot(x, y) || 1));
+      this.wheelAt = [x * k, y * k];
+    } else {
+      const r = this.canvas.getBoundingClientRect();
+      this.wheelAt = [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2];
+    }
+    const [x, y] = this.wheelAt;
+    const slice = (Math.PI * 2) / SIGNS.length;
+    const wheel = Math.hypot(x, y) < 34 ? -1 : (Math.round(Math.atan2(x, -y) / slice) + SIGNS.length) % SIGNS.length;
+    if (wheel !== this.ui.wheel) this.set({ wheel });
+  }
+  private closeWheel(send: boolean) {
+    const { wheel } = this.ui;
+    if (wheel === null) return;
+    this.set({ wheel: null });
+    const tap = this.time - this.wheelSince < 0.3;
+    if (!send || (wheel < 0 && !tap) || this.time < this.nextSign || !this.aimed) return;
+    this.nextSign = this.time + 0.7;
+    const cmd = signFor(this.session.state, this.aimed, wheel < 0 ? (this.till ? 'aide' : null) : SIGNS[wheel].id, this.eye);
+    if (this.send(cmd).ok) { const mine = this.session.player?.sign; this.say(`${findSign(cmd.id)!.icon} ${mine?.t ?? ''}`); }
+  }
+  private wheelAt: [number, number] = [0, 0];
+  private wheelSince = 0;
+  private nextSign = 0;
+  private aimed: ReturnType<typeof pointAt> | null = null;
+
+  /** Les autres joueurs, là où on les voit. */
+  private friends(): Friend[] {
+    const { session } = this;
+    return session.others.flatMap((id) => { const p = session.poseOf(id); return p ? [{ id, x: p.x, z: p.z }] : []; });
+  }
+  /** Repères encore visibles : ce que l'équipe montre, et les mains qui viennent de se taper. */
+  private pings(clock: number): Mark[] {
+    const { session } = this;
+    // Le soir, l'horloge s'arrête : les repères aussi.
+    if (session.state.env.phase === 'bilan') return [];
+    const at = new Map(this.friends().map((f) => [f.id, f]));
+    return Object.values(session.state.players).flatMap((p): Mark[] => {
+      const { sign } = p;
+      if (!sign) return [];
+      const age = clock - sign.at;
+      const spot = p.id === session.me ? this.eye : at.get(p.id);
+      if (sign.ok && sign.to && age < 1.3 && p.id < sign.to) {
+        const other = sign.to === session.me ? this.eye : at.get(sign.to);
+        return spot && other ? [{ id: `tope-${p.id}`, x: (spot.x + other.x) / 2, y: 1.75, z: (spot.z + other.z) / 2, icon: '🙌', name: '', color: p.color, left: 1.3 - age, pop: true }] : [];
+      }
+      if (sign.x === undefined || age > MARK_TIME) return [];
+      // « Un coup de main ! » : le repère suit celui qui appelle.
+      const call = sign.id === 'aide';
+      if (call && p.id === session.me) return [];
+      return [{ id: p.id, x: call && spot ? spot.x : sign.x, y: sign.y!, z: call && spot ? spot.z : sign.z!, icon: findSign(sign.id)!.icon, name: p.name, color: p.color, left: MARK_TIME - age }];
+    });
+  }
 
   leaveTill() {
     this.send({ k: 'leaveTill' }, true);
@@ -425,7 +509,8 @@ export class Play {
     this.heldFor += dt;
     if (this.heldFor < this.nextRepeat) return;
     this.repeats++;
-    this.nextRepeat = this.heldFor + (this.repeats > 7 ? HOLD_FAST : HOLD_EVERY) / (1 + skill(this.session.state, 'mains'));
+    const { state, me } = this.session;
+    this.nextRepeat = this.heldFor + (this.repeats > 7 ? HOLD_FAST : HOLD_EVERY) / (1 + skill(state, 'mains') + (jobOf(state, me) === 'rayon' ? JOB_HANDS : 0));
     if (this.ui.choice?.[this.held]?.hold) this.act(this.held, false);
   }
 
@@ -572,7 +657,7 @@ export class Play {
     const { session } = this;
     const s = session.state;
     const hold = s.players[session.me]?.hold;
-    let target = this.free && !this.ui.build ? pick(s, this.ray(), session.clock(), { box: hold?.k === 'box', parcel: hold?.k === 'parcel' }) : null;
+    let target = this.free && !this.ui.build ? pick(s, this.ray(), session.clock(), { box: hold?.k === 'box', parcel: hold?.k === 'parcel', friends: this.friends() }) : null;
     if (target?.k === 'floor' && (hold?.k !== 'box' || dropError(s, target.x, target.z))) target = null;
     const moved = target?.k === 'floor' && this.target?.k === 'floor' ? Math.hypot(target.x - this.target.x, target.z - this.target.z) > 0.01 : !sameTarget(target, this.target);
     if (!moved && !force && session.version === this.seenVersion) return;
@@ -609,7 +694,7 @@ export class Play {
     }
     const len = Math.hypot(f, r) || 1;
     const fries = (this.session.player?.fries ?? -1) > this.session.clock();
-    const speed = (run ? RUN : WALK) * (fries ? FRIES_BOOST : 1) * (1 + skill(this.session.state, 'jambes'));
+    const speed = (run ? RUN : WALK) * (fries ? FRIES_BOOST : 1) * (1 + skill(this.session.state, 'jambes') + (jobOf(this.session.state, this.session.me) === 'livraison' ? JOB_LEGS : 0));
     const [s, c] = [Math.sin(this.eye.yaw), Math.cos(this.eye.yaw)];
     const k = Math.min(1, dt * 13);
     this.vx += (((f * s - r * c) / len) * speed - this.vx) * k;
@@ -690,10 +775,12 @@ export class Play {
     this.bubbles.guide(this.world, this.free && !this.ui.build ? guideSpot(s, session.me, eye) : null, eye, this.size.w, this.size.h);
 
     const clock = session.clock();
+    this.marks.sync(this.world, this.pings(clock), eye, this.size.w, this.size.h);
     this.sounds.mute(session.paused || document.hidden);
     const inside = Object.values(s.customers).filter((c) => c.z < DEPTH).length;
     this.sounds.listen({ x: eye.x, z: eye.z, yaw: eye.yaw, indoor: eye.z < DEPTH }, { weather: s.env.weather, minute: s.env.minute, month: today(s).m, crowd: Math.min(1, inside / 12), water: built(s, 'fontaine') && eye.z > DEPTH ? Math.max(0, 1 - Math.hypot(eye.x - SPOTS.fontaine.x, eye.z - SPOTS.fontaine.z) / 17) ** 1.6 : 0 });
     this.fanfare();
+    this.footsteps();
     this.voices(clock);
     if (this.time > this.savedAt + SAVE_EVERY) this.save();
     if (this.ui.refusal && this.time > this.hideAt) this.set({ refusal: null });
@@ -709,6 +796,18 @@ export class Play {
     if (built(s, 'kiosque') && (wd === 0 || wd === 6) && s.env.minute > 13 * 60 && s.env.minute < 19 * 60 && this.eye.z > DEPTH) this.sounds.play('fanfare', SPOTS.kiosque);
   }
   private nextFanfare = 0;
+
+  /** On entend marcher ses amis, plus doucement que soi. */
+  private footsteps() {
+    for (const f of this.friends()) {
+      const was = this.walks.get(f.id);
+      const d = was ? Math.hypot(f.x - was.x, f.z - was.z) : 0;
+      const stride = (was?.stride ?? 0) + (d < 1 ? d * 0.8 : 0);
+      if (was && Math.floor(stride) > Math.floor(was.stride)) this.sounds.play('pas', f, 0.6);
+      this.walks.set(f.id, { x: f.x, z: f.z, stride });
+    }
+  }
+  private readonly walks = new Map<string, { x: number; z: number; stride: number }>();
 
   /** Les clients marmonnent quand leur bulle apparaît. */
   private voices(clock: number) {
@@ -757,6 +856,7 @@ export class Play {
     if (this.ready) this.save();
     for (const stop of this.stops) stop();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    this.marks.dispose();
     this.bubbles.dispose();
     this.sounds.dispose();
     this.world.dispose();

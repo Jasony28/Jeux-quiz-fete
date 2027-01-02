@@ -19,6 +19,8 @@ export type Target =
   | { k: 'deco'; f: string }
   /** Projet de la place où l'on peut faire quelque chose. */
   | { k: 'place'; id: ProjectId }
+  /** Un autre joueur. */
+  | { k: 'ami'; id: string }
   | { k: 'bin' } | { k: 'fritkot' } | { k: 'velo' } | { k: 'sign' }
   | { k: 'floor'; x: number; z: number };
 
@@ -26,6 +28,9 @@ export interface Ray { ox: number; oy: number; oz: number; dx: number; dy: numbe
 export const REACH = 2.7;
 /** Le fritkot et la bulle se voient d'un peu plus loin. */
 const FAR = 3.4;
+/** À portée de main d'un ami, et aussi loin qu'on peut montrer du doigt. */
+const CLOSE = 2.2;
+const SIGHT = 20;
 /** Panneau Ouvert / Fermé : au mur, à droite de la porte. */
 export const SIGN = { x: DOOR.x + DOOR.w / 2 + 0.27, y: 1.55, w: 0.42, h: 0.28 };
 
@@ -71,12 +76,15 @@ function slotHit(r: Ray, f: Furniture): { i: number; t: number } | null {
 /** Meubles ajourés ou vitrés : on ne bloque le regard qu'au fond, pas devant ce qui y est rangé. */
 const OPEN = new Set<FurnitureId>(['presentoir', 'frigo', 'rack', 'vitrine', 'etal', 'congelateur']);
 
-export interface Hands { box: boolean; parcel: boolean }
+/** Un autre joueur, là où on le voit : sa position ne fait pas partie de l'état du jeu. */
+export interface Friend { id: string; x: number; z: number }
+/** `far` : pour montrer du doigt, on vise aussi loin qu'on voit. */
+export interface Hands { box: boolean; parcel: boolean; friends?: Friend[]; far?: boolean }
 /** Cible la plus proche sous le regard, selon ce que le joueur a dans les mains. */
 export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target | null {
   let best: Target | null = null;
   let dist = Infinity;
-  const see = (t: number, target: Target | null, reach = REACH) => { if (t < dist) { dist = t; best = t <= reach ? target : null; } };
+  const see = (t: number, target: Target | null, reach = REACH) => { if (t < dist) { dist = t; best = t <= (hands.far ? SIGHT : reach) ? target : null; } };
   const free = !hands.box && !hands.parcel;
 
   for (const w of wallsOf(s.eco.size)) see(slab([r.ox, r.oy, r.oz], [r.dx, r.dy, r.dz], [(w.x0 + w.x1) / 2, HEIGHT / 2, (w.z0 + w.z1) / 2], [(w.x1 - w.x0) / 2, HEIGHT / 2, (w.z1 - w.z0) / 2]), null);
@@ -133,9 +141,47 @@ export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target 
     see(turned(r, 0, at.x, 0, at.z, wide, 1.8, wide), { k: 'client', id: c.id }, c.step === 'fuit' ? FAR : REACH);
   }
 
+  for (const f of hands.friends ?? []) see(turned(r, 0, f.x, 0, f.z, 0.46, 1.85, 0.46), { k: 'ami', id: f.id }, CLOSE);
+
   // Rien devant : le sol, pour poser un carton.
   if (r.dy < -0.05) { const t = -r.oy / r.dy; if (t < dist && t < 3.1) return { k: 'floor', x: r.ox + r.dx * t, z: r.oz + r.dz * t }; }
   return best;
+}
+
+/** Où planter le repère au-dessus de ce qu'on montre. */
+export function spotOf(s: GameState, t: Target, clock: number, friends: Friend[] = []): [x: number, y: number, z: number] | null {
+  const top = (id: string): [number, number, number] | null => { const f = s.furniture[id]; return f ? [f.x, furnitureDef(f.t).h + 0.25, f.z] : null; };
+  const local = (id: string, lx: number, y: number, lz: number): [number, number, number] | null => {
+    const f = s.furniture[id];
+    if (!f) return null;
+    const a = (f.r * Math.PI) / 2;
+    return [f.x + lx * Math.cos(a) + lz * Math.sin(a), y, f.z - lx * Math.sin(a) + lz * Math.cos(a)];
+  };
+  switch (t.k) {
+    case 'slot': { const f = s.furniture[t.f]; const g = f && slotsOf(f.t)[t.i]; return g ? local(t.f, g.x, g.y + g.h, g.z) : null; }
+    case 'rack': return local(t.f, RACK_SPOTS[t.i][0], RACK_SPOTS[t.i][1] + 0.5, RACK_SPOTS[t.i][2]);
+    case 'box': { const at = s.boxes[t.id]?.at; return !at || at.k === 'main' ? null : at.k === 'sol' ? [at.x, at.y + 0.6, at.z] : local(at.f, RACK_SPOTS[at.i][0], RACK_SPOTS[at.i][1] + 0.5, RACK_SPOTS[at.i][2]); }
+    case 'parcel': { const at = s.parcels[t.id]?.at; return at?.k === 'etagere' ? local(at.f, PARCEL_SPOTS[at.i][0], PARCEL_SPOTS[at.i][1] + 0.5, PARCEL_SPOTS[at.i][2]) : null; }
+    case 'till': case 'cat': case 'deco': case 'colis': return top(t.f);
+    case 'client': { const c = s.customers[t.id]; if (!c) return null; const at = poseAt(c, clock); return [at.x, 2.1, at.z]; }
+    case 'ami': { const f = friends.find((x) => x.id === t.id); return f ? [f.x, 2.1, f.z] : null; }
+    case 'bin': return [BIN.x, 1.7, BIN.z];
+    case 'fritkot': return [FRITKOT.x, 2.9, FRITKOT.z];
+    case 'velo': return [BIKE.x, 1.5, BIKE.z];
+    case 'sign': return [SIGN.x, SIGN.y + 0.4, DEPTH];
+    case 'place': return [SPOTS[t.id].x, SPOTS[t.id].h + 0.3, SPOTS[t.id].z];
+    case 'floor': return [t.x, 0.35, t.z];
+  }
+}
+/** Ce qu'on montre du doigt, de loin : un objet, ou un simple point du décor. */
+export function pointAt(s: GameState, r: Ray, clock: number, friends: Friend[]): { t: Target | null; x: number; y: number; z: number } {
+  const t = pick(s, r, clock, { box: false, parcel: false, friends, far: true });
+  const at = t && t.k !== 'floor' ? spotOf(s, t, clock, friends) : null;
+  if (t && at) return { t, x: at[0], y: at[1], z: at[2] };
+  let d = r.dy < -0.02 ? Math.min(SIGHT, -r.oy / r.dy) : SIGHT;
+  for (const w of wallsOf(s.eco.size)) d = Math.min(d, slab([r.ox, r.oy, r.oz], [r.dx, r.dy, r.dz], [(w.x0 + w.x1) / 2, HEIGHT / 2, (w.z0 + w.z1) / 2], [(w.x1 - w.x0) / 2, HEIGHT / 2, (w.z1 - w.z0) / 2]));
+  d = Math.max(0.5, d - 0.15);
+  return { t: null, x: r.ox + r.dx * d, y: Math.max(0.35, r.oy + r.dy * d), z: r.oz + r.dz * d };
 }
 
 /** Meuble visé en mode aménagement : sa boîte entière compte, même vide ou à plat. */

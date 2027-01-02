@@ -7,6 +7,7 @@ import type { CustomerType } from '../data/people';
 import type { StaffRole } from '../data/progression';
 import type { LicenceId } from '../data/products';
 import type { ProjectId } from '../data/square';
+import type { JobId, SignId } from '../data/team';
 
 /** Montants en centimes. */
 export type Cents = number;
@@ -42,7 +43,7 @@ export interface Furniture { id: string; t: FurnitureId; x: number; z: number; r
 
 export type BoxPlace = { k: 'sol'; x: number; y: number; z: number; r: number } | { k: 'main'; by: string } | { k: 'rack'; f: string; i: number };
 /** `c` : nombre de cartons portés l'un sur l'autre (1 si absent). */
-export interface Box { id: string; p: string; n: number; at: BoxPlace; c?: number }
+export interface Box { id: string; p: string; n: number; at: BoxPlace; c?: number; /** Jour où il est passé de main en main. */ day?: number }
 
 export type ParcelPlace = { k: 'etagere'; f: string; i: number } | { k: 'main'; by: string };
 export interface Parcel { id: string; n: number; at: ParcelPlace; /** Client venu le chercher. */ for: string | null }
@@ -124,7 +125,15 @@ export interface PlayerState {
   /** Frites avalées : vitesse en plus jusqu'à cette heure (clock). */
   fries: number;
   say: Bubble | null;
+  /** Poste choisi, à plusieurs. */
+  job: JobId | null;
+  /** Dernier signe fait à l'équipe, et le repère qui va avec. */
+  sign: SignState | null;
+  /** Jour dont on a fini de lire le bilan. */
+  ready: number;
 }
+/** `at` : heure du signe (clock) ; `to` : à qui on tend la main ; `ok` : il a tapé dedans. */
+export interface SignState { id: SignId; at: number; t: string; x?: number; y?: number; z?: number; to?: string; ok?: boolean }
 
 export interface Order { id: string; lines: [p: string, boxes: number][]; /** Heure d'arrivée (clock). */ at: number; cost: Cents }
 
@@ -134,7 +143,7 @@ export interface Request { id: string; who: string; lines: { p: string; n: numbe
 /** Décoration choisie : papier peint, sol et façade ; `owned` : tout ce qui a été acheté. */
 export interface Decor { wall: string; floor: string; front: string; owned: string[] }
 
-export interface PlayerStats { name: string; put: number; served: number; caught: number; recycled: number }
+export interface PlayerStats { name: string; put: number; served: number; caught: number; recycled: number; passed: number; loaded: number; shooed: number; signs: number; tips: Cents }
 export interface DayStats {
   sales: Cents;
   /** Prix d'achat des articles vendus. */
@@ -163,6 +172,9 @@ export interface DayStats {
   requests: number;
   fries: number;
   shooed: number;
+  /** Cartons passés de main en main, et mains tapées. */
+  passes: number;
+  fives: number;
   /** Réputation au début de la journée. */
   rep0: number;
   byLicence: Record<string, Cents>;
@@ -173,7 +185,10 @@ export interface DayStats {
 export interface DayReport {
   day: number; sales: Cents; goods: Cents; refund: Cents; commission: Cents; rent: Cents; power: Cents; wages: Cents; loan: Cents; bought: Cents; invest: Cents; fines: Cents; stolen: Cents;
   unsold: Cents; other: Cents; lossChange: Cents; net: Cents; money: Cents; served: number; lost: number; full: number; visitors: number; rep: number; repChange: number; goalsDone: number; best: string | null; missing: string[]; star: string | null;
+  /** Titre de chacun, à plusieurs. */
+  team: Award[];
 }
+export interface Award { name: string; color: string; icon: string; title: string; text: string }
 export interface DayPoint { day: number; sales: Cents; net: Cents; served: number; rep: number; money: Cents }
 
 export interface Review { id: string; name: string; stars: number; text: string; day: number }
@@ -181,8 +196,8 @@ export interface Goal { k: string; n: number; arg?: string; xp: number; cash: Ce
 
 export type EventKind =
   | 'cloche' | 'bip' | 'encaisse' | 'pose' | 'prend' | 'lache' | 'recycle' | 'camion' | 'niveau' | 'info' | 'bravo' | 'alerte' | 'chat' | 'ouvre' | 'ferme' | 'achat' | 'vol' | 'attrape' | 'frites'
-  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement' | 'visite' | 'fanfare';
-export interface GameEvent { i: number; k: EventKind; /** Auteur. */ by?: string; x?: number; z?: number; /** Montant ou valeur. */ v?: number; t?: string }
+  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement' | 'visite' | 'fanfare' | 'signe' | 'passe' | 'tope' | 'defi';
+export interface GameEvent { i: number; k: EventKind; /** Auteur. */ by?: string; /** À qui ça s'adresse. */ to?: string; x?: number; z?: number; /** Montant ou valeur. */ v?: number; t?: string }
 
 export interface GameState {
   v: 1;
@@ -205,6 +220,8 @@ export interface GameState {
   history: DayPoint[];
   reviews: Review[];
   goals: Goal[];
+  /** Défi d'équipe du jour, à partir de deux joueurs. */
+  defi: Goal | null;
   /** Compétences apprises : rang de chacune. */
   skills: Record<string, number>;
   /** Trophées obtenus, avec le jour. */
@@ -238,7 +255,8 @@ export type Command =
   | { k: 'open' }
   | { k: 'close' }
   | { k: 'endDay' }
-  | { k: 'nextDay' }
+  /** À plusieurs, on attend que tout le monde soit prêt, sauf avec `now`. */
+  | { k: 'nextDay'; now?: boolean }
   | { k: 'price'; p: string; v: Cents }
   | { k: 'order'; lines: [p: string, boxes: number][] }
   | { k: 'sub'; p: string; n: number }
@@ -263,7 +281,8 @@ export type Command =
   | { k: 'change'; v: Cents }
   | { k: 'shoo'; c: string }
   | { k: 'catch'; c: string }
-  | { k: 'fries' }
+  /** `all` : une tournée pour toute l'équipe. */
+  | { k: 'fries'; all?: boolean }
   | { k: 'learn'; id: string }
   | { k: 'unlearn' }
   | { k: 'merge'; box: string }
@@ -275,7 +294,11 @@ export type Command =
   | { k: 'visit'; id: ProjectId }
   | { k: 'rename'; name: string }
   | { k: 'skipTuto' }
-  | { k: 'say'; t: string };
+  | { k: 'say'; t: string }
+  | { k: 'sign'; id: SignId; x?: number; y?: number; z?: number; /** Article montré. */ p?: string }
+  | { k: 'pass'; to: string }
+  | { k: 'five'; to: string }
+  | { k: 'job'; id: JobId | null };
 
 export type Result = { ok: true } | { ok: false; why: string };
 export const OK: Result = { ok: true };

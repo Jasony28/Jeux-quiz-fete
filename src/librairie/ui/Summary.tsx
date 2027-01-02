@@ -1,8 +1,10 @@
 /** Le bilan du soir, imprimé comme la une d'un journal. */
+import type { CSSProperties } from 'react';
 import { dateLabel } from '../data/calendar';
 import { product } from '../data/products';
 import { euros } from '../sim/money';
-import { today } from '../sim/state';
+import { onlinePlayers, today } from '../sim/state';
+import { notReady } from '../sim/team';
 import type { DayReport } from '../sim/types';
 import { fr } from '../view/tools';
 import { Btn, Etoiles, Photo } from './bits';
@@ -31,6 +33,9 @@ export function Bilan({ play }: { play: Play }) {
   if (s.env.phase !== 'bilan' || !r) return null;
   const [title, lead] = headline(r);
   const line = (label: string, v: number, always = false) => (v || always ? <div key={label}><dt>{label}</dt><dd className={v < 0 ? 'rouge' : ''}>{euros(v, true)}</dd></div> : null);
+  // À plusieurs, chacun lit à son rythme : le jour suivant commence quand tout le monde est prêt.
+  const several = onlinePlayers(s).length > 1;
+  const waiting = several && session.player?.ready === s.env.day;
   const review = s.reviews.filter((x) => x.day === r.day).sort((a, b) => b.stars - a.stars)[0];
   return (
     <div className="lib-voile bilan">
@@ -57,7 +62,17 @@ export function Bilan({ play }: { play: Play }) {
             {review && <section><h4>Courrier des lecteurs</h4><p>{fr(`« ${review.text} »`)}<br /><small>{review.name}</small></p></section>}
           </aside>
         </div>
-        <footer><Btn tone="cobalt" className="grand" onClick={() => play.send({ k: 'nextDay' })}>Passer au jour {r.day + 1}</Btn></footer>
+        {r.team.length > 0 && (
+          <section className="lib-palmares">
+            <h4>Le palmarès de l’équipe</h4>
+            <ul>{r.team.map((x, i) => <li key={i} style={{ '--c': x.color } as CSSProperties}><i aria-hidden="true">{x.icon}</i><div><b>{x.title}</b><span className="lib-pastille">{x.name}</span><small>{x.text}</small></div></li>)}</ul>
+          </section>
+        )}
+        <footer>
+          {waiting && <p className="attente">On attend {notReady(s).map((p) => p.name).join(' et ')}…</p>}
+          {waiting ? <Btn onClick={() => play.send({ k: 'nextDay', now: true })}>Continuer sans attendre</Btn>
+            : <Btn tone="cobalt" className="grand" onClick={() => play.send({ k: 'nextDay' })}>{several ? `Prêt pour le jour ${r.day + 1}` : `Passer au jour ${r.day + 1}`}</Btn>}
+        </footer>
       </article>
     </div>
   );

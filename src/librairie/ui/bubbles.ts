@@ -6,6 +6,9 @@ import type { Tag } from '../view/people';
 
 interface Item { el: HTMLDivElement; say: HTMLDivElement; name: HTMLDivElement; mark: HTMLDivElement; key: string; seen: number; /** Hauteur de la bulle, en pixels. */ h: number }
 
+/** Couleur claire : le nom s'écrit en foncé par-dessus. */
+const light = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 150; };
+
 export class Bubbles {
   private readonly layer: HTMLElement;
   private readonly items = new Map<string, Item>();
@@ -54,6 +57,7 @@ export class Bubbles {
         it.name.textContent = t.name ?? '';
         it.name.hidden = !t.name;
         it.name.style.setProperty('--c', t.color ?? '#1746a2');
+        it.name.classList.toggle('clair', light(t.color ?? '#1746a2'));
         it.mark.textContent = t.mark ?? '';
         it.mark.hidden = !t.mark;
         it.h = t.say ? it.say.offsetHeight + 12 : 0;

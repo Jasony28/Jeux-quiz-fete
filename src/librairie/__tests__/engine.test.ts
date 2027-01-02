@@ -351,7 +351,7 @@ describe('gestion', () => {
     expect(r.refund).toBe(Math.round(((160 + 130 + 160 + 145) * 10) * 0.9));
     expect(r.money).toBe(money + r.refund - r.rent - r.power);
     expect(Object.values(s.boxes).some((b) => product(b.p).daily)).toBe(false);
-    ok(s, { k: 'nextDay' });
+    ok(s, { k: 'nextDay', now: true });
     expect(s.env).toMatchObject({ day: 2, phase: 'matin' });
     expect(Object.values(s.boxes).filter((b) => product(b.p).daily)).toHaveLength(4);
     expect(s.goals).toHaveLength(3);

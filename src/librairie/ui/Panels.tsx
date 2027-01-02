@@ -144,7 +144,9 @@ export function Commandes() {
       <div><dt><Touche code="KeyB" /></dt><dd>Aménager le magasin</dd></div>
       <div><dt><Touche code="KeyN" /></dt><dd>Morceau suivant à la radio</dd></div>
       <div><dt><Touche>M</Touche></dt><dd>Couper ou remettre le son</dd></div>
-      <div><dt><Touche code="KeyT" /></dt><dd>Parler aux autres joueurs</dd></div>
+      {!SOLO_ONLY && <><div><dt><Touche code="KeyT" /></dt><dd>Écrire aux autres joueurs</dd></div>
+      <div><dt><Touche code="KeyV" /></dt><dd>Montrer ce que tu vises à l’équipe. Garde appuyé pour choisir un signe.</dd></div>
+      <div><dt><Touche code="KeyK" /></dt><dd>Postes et défi, à plusieurs</dd></div></>}
     </dl>
   );
 }

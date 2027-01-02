@@ -2,26 +2,32 @@
 import { CLOSE_AT, levelOf } from '../data/progression';
 import { LICENCES } from '../data/products';
 import { PROFILES } from '../data/people';
+import { JOB_PATIENCE } from '../data/team';
 import { skill } from './skills';
 import { squareSum } from './square';
 import { welcome } from './checkout';
 import { giveUp, queueSpots, resetTill, spawnCustomer, updateCustomer } from './customers';
-import { closeShop, receive } from './day';
+import { closeShop, nextDay, receive } from './day';
 import { crowdMax, happening, nextArrival } from './demand';
 import { inspect } from './inspection';
 import { checkTrophies } from './trophies';
 import { TUTORIAL, goalText, goalValue } from './goals';
 import { shortEuros } from './money';
 import type { Rnd } from './rng';
-import { arrival, emit } from './state';
+import { arrival, emit, onlinePlayers } from './state';
 import { updateStaff } from './staff';
+import { jobOf, notReady, teamChallenge } from './team';
 import type { GameState } from './types';
 
 const EVENING_MAX = 21 * 60;
 
 export function tick(s: GameState, dt: number, rnd: Rnd) {
   const { env } = s;
-  if (env.phase === 'bilan') return;
+  if (env.phase === 'bilan') {
+    // Le dernier qui lisait encore le bilan vient de partir : on n'attend plus personne.
+    if (onlinePlayers(s).length && !notReady(s).length) nextDay(s);
+    return;
+  }
   env.clock += dt;
   if (env.phase === 'ouvert') env.minute += dt;
   else if (env.phase === 'soir') env.minute = Math.min(EVENING_MAX, env.minute + dt * 0.6);
@@ -67,7 +73,7 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
     } else {
       const c = s.customers[t.c];
       const waited = env.clock - t.since;
-      if (waited > PROFILES[c.type].patience * (1 + skill(s, 'sourire') + squareSum(s, 'patience')) * (t.by ? 2.4 : 1)) giveUp(s, c, rnd);
+      if (waited > PROFILES[c.type].patience * (1 + skill(s, 'sourire') + squareSum(s, 'patience')) * (t.by ? 2.4 : 1) * (jobOf(s, t.by) === 'caisse' ? JOB_PATIENCE : 1)) giveUp(s, c, rnd);
     }
   }
   for (const st of Object.values(s.staff)) updateStaff(s, st, rnd);
@@ -80,6 +86,7 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
       s.stats.other += g.cash;
       emit(s, 'objectif', { t: `Objectif réussi : ${goalText(g)}. +${shortEuros(g.cash)} et ${g.xp} XP.` });
     }
+  teamChallenge(s);
   while (s.tuto >= 0 && s.tuto < TUTORIAL.length && TUTORIAL[s.tuto].done(s)) s.tuto++;
   if (s.tuto >= TUTORIAL.length) s.tuto = -1;
 

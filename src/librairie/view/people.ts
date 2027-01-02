@@ -6,12 +6,13 @@ import { type Character, DEFAULT_LOOK, HAIR_COLORS, type Look } from '../../util
 import { PROFILES, STAFF_BASE, outfit } from '../data/people';
 import type { ProjectId } from '../data/square';
 import { isPaper, product } from '../data/products';
+import { FIVE_TIME, GESTURE_TIME, type SignGesture, findSign } from '../data/team';
 import type { Pose } from '../net/session';
 import { hash } from '../sim/rng';
 import { BIKE, FRITKOT } from '../sim/space';
 import { BENCHES, SPOTS, built } from '../sim/square';
 import { poseAt, today } from '../sim/state';
-import type { Bubble, GameState } from '../sim/types';
+import type { Bubble, GameState, SignState } from '../sim/types';
 import { boxMesh, parcelMesh } from './cartons';
 import { itemMesh } from './goods';
 import { STAGE, SWINGS, swingAngle } from './square';
@@ -20,6 +21,12 @@ import { C, outdoor, solid } from './tools';
 const SCALE = 0.36;
 /** Durée d'affichage d'une bulle, en secondes de jeu. */
 const BUBBLE = 3.6;
+/** Geste d'un joueur : deux secondes, ou le temps qu'on vienne taper dans sa main. */
+function waveOf(sign: SignState | null, clock: number): SignGesture | undefined {
+  const def = sign && findSign(sign.id);
+  const age = sign ? clock - sign.at : 0;
+  return def && age < (sign.id === 'tope' ? (sign.ok ? 0.7 : FIVE_TIME) : GESTURE_TIME) ? def.gesture : undefined;
+}
 /** Place gardée autour du joueur : personne ne lui traverse la tête. */
 const ROOM = 0.9;
 
@@ -46,6 +53,8 @@ interface Puppet {
   offset: number;
   /** Hauteur des pieds : assis, sur une estrade ou en plein saut. */
   lift: number;
+  /** Dernier signe fait, et 0 → 1 : bras plus ou moins levé. */
+  wave: { g: SignGesture; k: number };
   /** Pas de côté pour contourner le joueur, et le côté choisi. */
   dodge: { x: number; z: number; side: number };
 }
@@ -105,7 +114,7 @@ export class People {
     let p = this.puppets.get(id);
     if (p && p.key !== key) { this.drop(id, p); p = undefined; }
     if (!p) {
-      p = { key, holder: new Group(), model: null, x, z, a, phase: 0, speed: 0, arms: 0, hold: null, holdKey: '', bought: false, lastStep: '', seen: 0, size, offset: (this.puppets.size * 1.7) % 6, lift: 0, dodge: { x: 0, z: 0, side: 0 } };
+      p = { key, holder: new Group(), model: null, x, z, a, phase: 0, speed: 0, arms: 0, hold: null, holdKey: '', bought: false, lastStep: '', seen: 0, size, offset: (this.puppets.size * 1.7) % 6, lift: 0, wave: { g: 'salut', k: 0 }, dodge: { x: 0, z: 0, side: 0 } };
       p.holder.scale.setScalar(size);
       this.group.add(p.holder);
       this.puppets.set(id, p);
@@ -160,7 +169,7 @@ export class People {
   at(id: string): { x: number; z: number } | undefined { return this.puppets.get(id)?.holder.position; }
 
   /** Pose d'un personnage : pieds, bras et tête. */
-  private pose(p: Puppet, t: number, dt: number, x: number, z: number, a: number, gesture: Gesture, pitch = 0) {
+  private pose(p: Puppet, t: number, dt: number, x: number, z: number, a: number, gesture: Gesture, pitch = 0, wave?: SignGesture) {
     const moved = Math.hypot(x - p.x, z - p.z);
     const v = dt > 0 ? Math.min(6, moved / dt) : 0;
     p.speed += (v - p.speed) * Math.min(1, dt * 9);
@@ -192,6 +201,21 @@ export class People {
     const look = gesture === 'regarde' ? Math.sin(t * 0.9 + p.offset) * 0.45 : Math.sin(t * 0.35 + p.offset) * 0.12 * (1 - k);
     head.rotation.set(gesture === 'lit' ? 0.34 : -pitch * 0.6, look, breath * 0.02);
     if (gesture === 'regarde') { armR.rotation.x += -0.75 - Math.sin(t * 1.3 + p.offset) * 0.55; }
+    // Un signe : le bras se lève par-dessus le reste, sauf si les mains sont prises.
+    if (wave) p.wave.g = wave;
+    p.wave.k += ((wave ? 1 : 0) - p.wave.k) * Math.min(1, dt * 11);
+    const w = p.wave.k * (1 - p.arms);
+    if (p.wave.k < 0.01) return;
+    const mix = (from: number, to: number) => from + (to - from) * w;
+    const g = p.wave.g;
+    const beat = Math.sin(t * 11);
+    armR.rotation.x = mix(armR.rotation.x, g === 'montre' ? -1.5 : g === 'tope' ? -2.3 : -2.75);
+    armR.rotation.z = mix(armR.rotation.z, g === 'montre' ? 0 : g === 'tope' ? 0.08 : 0.25 + beat * 0.32);
+    if (g === 'bravo') {
+      armL.rotation.x = mix(armL.rotation.x, -2.75);
+      armL.rotation.z = mix(armL.rotation.z, -0.25 - beat * 0.32);
+      body.position.y += Math.abs(Math.sin(t * 7)) * 0.2 * p.wave.k;
+    }
   }
 
   /** Figurants : Fernand dans son fritkot et quelques passants sur le trottoir d'en face. */
@@ -305,7 +329,7 @@ export class People {
       if (box) this.carry(p, `carton:${box.p}:${box.c ?? 1}:${isPaper(product(box.p)) ? box.n : box.n % product(box.p).box === 0}`, () => inArms(boxMesh(box.p, box.n, box.c)));
       else if (parcel) this.carry(p, `colis:${parcel.n}`, () => inArms(parcelMesh(parcel.n)));
       else this.carry(p, '', () => null);
-      this.pose(p, t, dt, at.x, at.z, at.yaw, box || parcel ? 'porte' : q.till ? 'repos' : 'marche', at.pitch);
+      this.pose(p, t, dt, at.x, at.z, at.yaw, box || parcel ? 'porte' : q.till ? 'repos' : 'marche', at.pitch, waveOf(q.sign, clock));
       tags.push({ id: q.id, x: p.holder.position.x, y: 1.98, z: p.holder.position.z, name: q.name, color: q.color, ...(bubble(q.say) ? { say: bubble(q.say)! } : {}) });
     }
 

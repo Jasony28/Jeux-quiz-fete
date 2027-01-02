@@ -255,7 +255,7 @@ describe('effet des compétences', () => {
       evening(g);
       for (const b of Object.values(g.boxes)) if (!product(b.p).daily) delete g.boxes[b.id];
       for (const f of Object.values(g.furniture)) for (const x of f.s) if (x.p && !product(x.p).daily) x.n = 0;
-      ok(g, { k: 'nextDay' });
+      ok(g, { k: 'nextDay', now: true });
       return Object.values(g.boxes).filter((b) => !product(b.p).daily).length;
     };
     expect(morning({})).toBe(0);
@@ -316,7 +316,7 @@ describe('trophées', () => {
     expect(countOf(s, 'served')).toBe(s.stats.served);
     expect(countOf(s, 'days')).toBe(1);
     const served = s.stats.served;
-    ok(s, { k: 'nextDay' });
+    ok(s, { k: 'nextDay', now: true });
     expect(countOf(s, 'served')).toBe(served);
   });
 });

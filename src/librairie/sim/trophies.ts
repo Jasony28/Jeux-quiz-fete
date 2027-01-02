@@ -2,7 +2,7 @@
 import { type CountKey, TROPHIES, type Trophy } from '../data/trophies';
 import { rankOf } from './skills';
 import { builtProjects } from './square';
-import { charm, emit } from './state';
+import { charm, emit, onlinePlayers } from './state';
 import type { GameState } from './types';
 import { SKILLS } from '../data/skills';
 
@@ -10,6 +10,7 @@ import { SKILLS } from '../data/skills';
 const DAILY: Partial<Record<CountKey, (s: GameState) => number>> = {
   served: (s) => s.stats.served, sales: (s) => s.stats.sales, fast: (s) => s.stats.fast, caught: (s) => s.stats.caught, shooed: (s) => s.stats.shooed, parcels: (s) => s.stats.parcels,
   recycled: (s) => s.stats.recycled, requests: (s) => s.stats.requests, goals: (s) => s.goals.filter((g) => g.done).length, fries: (s) => s.stats.fries, tips: (s) => s.stats.tips,
+  passes: (s) => s.stats.passes, fives: (s) => s.stats.fives, defis: (s) => (s.defi?.done ? 1 : 0),
 };
 const NOW: Partial<Record<CountKey, (s: GameState) => number>> = {
   best: (s) => Math.max(s.totals.best ?? 0, s.stats.sales),
@@ -24,6 +25,7 @@ const NOW: Partial<Record<CountKey, (s: GameState) => number>> = {
   decor: (s) => s.decor.owned.length,
   projects: (s) => builtProjects(s).length,
   books: (s) => s.books.length,
+  band: (s) => Math.max(s.totals.band ?? 0, onlinePlayers(s).length),
 };
 
 /** Où on en est pour un compteur. Le soir du bilan, la journée est déjà dans les totaux. */
@@ -40,6 +42,8 @@ export function addToTotals(s: GameState, feast: boolean) {
   t.best = Math.max(t.best ?? 0, s.stats.sales);
   t.days = (t.days ?? 0) + 1;
   if (feast) t.feasts = (t.feasts ?? 0) + 1;
+  if (onlinePlayers(s).length > 1) t.duo = (t.duo ?? 0) + 1;
+  t.band = Math.max(t.band ?? 0, onlinePlayers(s).length);
   if (s.goals.length && s.goals.every((g) => g.done) && !s.stats.lost) t.perfect = (t.perfect ?? 0) + 1;
 }
 

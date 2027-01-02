@@ -3,13 +3,15 @@ import { TOYS, furnitureDef } from '../data/furniture';
 import { findNeighbour } from '../data/neighbours';
 import { type Store, isPaper, product } from '../data/products';
 import { findProject } from '../data/square';
+import { findJob } from '../data/team';
 import { armful, friesPrice, friesSeconds } from './commands';
 import { REQUESTS_FROM, requestFor, stillWanted } from './requests';
 import { euros, shortEuros } from './money';
 import type { Target } from './pick';
 import { capacity } from './space';
 import { visited } from './square';
-import { heldBox, level, priceOf, slotRefusal } from './state';
+import { heldBox, level, onlinePlayers, priceOf, slotRefusal } from './state';
+import { doing, waitsForFive } from './team';
 import type { Command, GameState } from './types';
 
 export interface Action {
@@ -44,7 +46,7 @@ export function choiceFor(s: GameState, pid: string, t: Target | null, yaw: numb
       if (box) {
         const stack: Action | null = b.at.k === 'sol' ? { label: 'Empiler dessus', cmd: { k: 'drop', x: b.at.x, z: b.at.z, r: b.at.r } } : null;
         // Bras costauds : un carton du même article se prend en plus.
-        if (b.p === box.p && b.n && armful(s) >= (box.c ?? 1) + (b.c ?? 1)) return say(p.name, what, { label: 'Prendre aussi ce carton', cmd: { k: 'merge', box: b.id } }, null, stack);
+        if (b.p === box.p && b.n && armful(s, pid) >= (box.c ?? 1) + (b.c ?? 1)) return say(p.name, what, { label: 'Prendre aussi ce carton', cmd: { k: 'merge', box: b.id } }, null, stack);
         return stack ? say(p.name, what, stack) : say(p.name, what, null, 'La place est prise.');
       }
       if (parcel) return say(p.name, what, null, 'Tu as déjà les mains pleines.');
@@ -96,10 +98,13 @@ export function choiceFor(s: GameState, pid: string, t: Target | null, yaw: numb
       return say('Bulle à papier', 'Papier et carton', null, box ? `Il reste ${plural(box.n, 'article')} dans ton carton.` : 'Reviens avec un carton vide.');
     case 'fritkot': {
       const left = Math.ceil(me.fries - s.env.clock);
-      if (left > 0) return say('Fritkot Chez Fernand', `Super-vitesse : encore ${left} s`);
       if (box || parcel) return say('Fritkot Chez Fernand', '', null, 'Il faut les deux mains pour un cornet.');
       const price = friesPrice(s);
-      return say('Fritkot Chez Fernand', `${friesSeconds(s)} s de super-vitesse`, { label: `Une grande frite (${price ? shortEuros(price) : 'offerte'})`, cmd: { k: 'fries' } });
+      // À plusieurs, on peut régaler toute l'équipe.
+      const team = onlinePlayers(s).length;
+      const round: Action | null = team > 1 ? { label: `Tournée générale (${price ? shortEuros(price * team) : 'offerte'})`, cmd: { k: 'fries', all: true } } : null;
+      if (left > 0) return say('Fritkot Chez Fernand', `Super-vitesse : encore ${left} s`, null, null, round);
+      return say('Fritkot Chez Fernand', `${friesSeconds(s)} s de super-vitesse`, { label: `Une grande frite (${price ? shortEuros(price) : 'offerte'})`, cmd: { k: 'fries' } }, null, round);
     }
     case 'velo': {
       const title = 'Vélo du coursier';
@@ -117,6 +122,19 @@ export function choiceFor(s: GameState, pid: string, t: Target | null, yaw: numb
       if (!x?.visit) return null;
       if (visited(s, x.id, pid)) return say(x.name, 'C’est fait pour aujourd’hui');
       return box || parcel ? say(x.name, x.visit.detail, null, 'Il faut les mains libres.') : say(x.name, x.visit.detail, { label: x.visit.label, cmd: { k: 'visit', id: x.id } });
+    }
+    case 'ami': {
+      const p = s.players[t.id];
+      if (!p) return null;
+      const busy = doing(s, p.id)?.text;
+      const job = findJob(p.job);
+      const detail = busy ? busy[0].toUpperCase() + busy.slice(1) : job ? `Poste : ${job.name}` : 'Mains libres';
+      if (box || parcel) {
+        const why = p.till ? `${p.name} tient la caisse.` : p.hold ? `${p.name} a déjà les mains pleines.` : null;
+        return say(p.name, detail, why ? null : { label: box ? 'Lui passer le carton' : 'Lui passer le colis', cmd: { k: 'pass', to: p.id } }, why);
+      }
+      if (p.till || p.hold) return say(p.name, detail);
+      return say(p.name, detail, { label: waitsForFive(s, p.id, pid) ? 'Taper dans sa main !' : 'Tope là !', cmd: { k: 'five', to: p.id } });
     }
     case 'deco': {
       const f = s.furniture[t.f];

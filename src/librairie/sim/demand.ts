@@ -2,14 +2,16 @@
 import { WEATHER, feastStrength, feastsOn } from '../data/calendar';
 import { city } from '../data/cities';
 import { CUSTOMER_TYPES, type CustomerProfile, type CustomerType, PROFILES } from '../data/people';
-import { CLOSE_AT, COOP_CROWD, COOP_ROOM, EXTENSIONS, OPEN_AT } from '../data/progression';
+import { CLOSE_AT, COOP_CROWD, COOP_ROOM, EXTENSIONS, OPEN_AT, coopExtra } from '../data/progression';
 import { type Product, isPaper } from '../data/products';
 import { happeningOf } from '../data/happenings';
 import { LEGEND_TRAFFIC } from '../data/skills';
+import { JOB_CROWD } from '../data/team';
 import { type Rnd, intBetween, weighted } from './rng';
 import { rankOf, skill } from './skills';
 import { builtProjects, squareSum, squareTimes } from './square';
 import { type Stock, charm, level, onlinePlayers, priceOf, sellable, stockOf, today } from './state';
+import { hasJob } from './team';
 import type { GameState, Wish } from './types';
 
 /** Évènement du jour, s'il y en a un. */
@@ -67,14 +69,14 @@ const crowd = (s: GameState, minute: number) => CUSTOMER_TYPES.reduce((n, t) => 
 const BUSY = 110;
 const soften = (n: number) => (n <= BUSY ? n : BUSY + (n - BUSY) * 0.15);
 /** Clients qui tiennent dans le magasin en même temps. */
-export const crowdMax = (s: GameState) => EXTENSIONS[s.eco.size].crowd + COOP_ROOM * Math.max(0, onlinePlayers(s).length - 1);
+export const crowdMax = (s: GameState) => EXTENSIONS[s.eco.size].crowd + COOP_ROOM * coopExtra(onlinePlayers(s).length);
 
 /** Clients attendus sur la journée entière. */
 export function expectedCustomers(s: GameState): number {
   const shown = new Set(Object.values(s.furniture).flatMap((f) => f.s.flatMap((x) => (x.p && x.n > 0 ? [x.p] : [])))).size;
   const feasts = feastsOn(today(s).iso, s.shop.city).reduce((k, f) => k * (1 + ((f.feast.traffic ?? 1) - 1) * feastStrength(f)), 1);
   const base = 19 + 5 * (level(s) - 1);
-  const team = 1 + COOP_CROWD * Math.max(0, onlinePlayers(s).length - 1);
+  const team = (1 + COOP_CROWD * coopExtra(onlinePlayers(s).length)) * (hasJob(s, 'accueil') ? 1 + JOB_CROWD : 1);
   // Le choix attire : vite au début, puis un peu plus à chaque nouveau rayon.
   const choice = Math.min(1.1, 0.55 + shown / 22) + Math.min(0.4, Math.max(0, shown - 24) / 260);
   // La place attire : toute la journée, le week-end, et en fin d'après-midi (trois heures sur douze).

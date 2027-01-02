@@ -17,8 +17,9 @@ import { Etoiles, Jauge, Photo, Touche } from './bits';
 import { heure, pluriel, useNews, useTick, useUi } from './hooks';
 import type { Play } from './play';
 import { usePrefs } from './prefs';
+import { Equipiers, Roue } from './Team';
 
-const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣', visite: '✨', fanfare: '🎺' };
+const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣', visite: '✨', fanfare: '🎺', passe: '🤲', tope: '🙌', defi: '🎯' };
 
 /** Sommes qui s'envolent à côté de la caisse. */
 function Gains({ money }: { money: number }) {
@@ -51,6 +52,7 @@ function Argent({ play }: { play: Play }) {
       </div>
       {points > 0 && <p className="lib-points" key={points}><b>{points}</b> {points > 1 ? 'points de compétence' : 'point de compétence'} <Touche code="KeyC" /></p>}
       {mute && <p className="lib-points muet">Son coupé <Touche>M</Touche></p>}
+      <Equipiers play={play} />
     </div>
   );
 }
@@ -106,13 +108,14 @@ function Objectifs({ play }: { play: Play }) {
   );
 }
 
-const keepNews = (e: GameEvent) => (e.k === 'chat' ? 12000 : e.t && e.k !== 'niveau' && e.k !== 'trophee' && ICONS[e.k] ? (e.k === 'evenement' ? 10000 : 6000) : null);
+/** Un signe se voit déjà au-dessus de la tête : ici, seulement ceux des autres, et les cartons qu'on me donne. */
+const keepNews = (e: GameEvent, me: string) => (e.k === 'chat' ? 12000 : e.k === 'signe' ? (e.by === me ? null : 7000) : e.k === 'passe' ? (e.to === me ? 4000 : null) : e.t && e.k !== 'niveau' && e.k !== 'trophee' && ICONS[e.k] ? (e.k === 'evenement' ? 10000 : 6000) : null);
 function Messages({ play }: { play: Play }) {
-  const list = useNews(play.session, keepNews, 5);
+  const list = useNews(play.session, (e) => keepNews(e, play.session.me), 5);
   return (
     <div className="lib-coin bg" aria-live="polite">
-      {list.map((e) => e.k === 'chat'
-        ? <p key={e.key} className="lib-note chat"><b style={{ color: e.who?.color }}>{e.who?.name ?? 'Quelqu’un'}</b> {fr(e.t!)}</p>
+      {list.map((e) => e.k === 'chat' || e.k === 'signe'
+        ? <p key={e.key} className="lib-note chat"><b className="lib-pastille" style={{ '--c': e.who?.color } as CSSProperties}>{e.who?.name ?? 'Quelqu’un'}</b> {fr(e.t!)}</p>
         : <p key={e.key} className={`lib-note ${e.k}`}><i aria-hidden="true">{ICONS[e.k]}</i>{fr(e.t!)}</p>)}
     </div>
   );
@@ -133,7 +136,7 @@ function Mains({ play }: { play: Play }) {
   const fries = Math.ceil((session.player?.fries ?? -1) - session.clock());
   return (
     <div className="lib-coin bd">
-      {fries > 0 && <div className="lib-recitatif frites"><b>🍟 {fries} s</b> de super-vitesse</div>}
+      {fries > 0 && <div className="lib-recitatif frites"><b>⚡ {fries} s</b> de super-vitesse</div>}
       {box && (
         <div className="lib-recitatif porte">
           <Photo p={box.p} day={s.env.day} size={3.6} />
@@ -187,20 +190,6 @@ function Aide({ play }: { play: Play }) {
   );
 }
 
-/** Joueurs présents, quand on est plusieurs. */
-function Equipe({ play }: { play: Play }) {
-  const { session } = play;
-  if (!session.online) return null;
-  return (
-    <div className="lib-joueurs">
-      <span className="code">Code <b>{session.code}</b></span>
-      {Object.values(session.state.players).map((p) => <span key={p.id} style={{ '--c': p.color } as CSSProperties}>{p.name}{p.id === session.me && ' (toi)'}</span>)}
-      {session.waiting && <em>L’hôte est parti, on reprend la partie…</em>}
-      {!session.waiting && session.stalled && <em>Connexion lente…</em>}
-    </div>
-  );
-}
-
 export function Hud({ play }: { play: Play }) {
   useTick(play.session);
   const ui = useUi(play);
@@ -209,12 +198,11 @@ export function Hud({ play }: { play: Play }) {
     <div className={`lib-hud ${quiet ? 'efface' : ''} ${ui.till ? 'comptoir' : ''}`}>
       <Argent play={play} />
       <Horloge play={play} />
-      <Equipe play={play} />
       <Niveau play={play} />
       {!ui.till && <Objectifs play={play} />}
       <Messages play={play} />
       {!ui.till && <Mains play={play} />}
-      <Aide play={play} />
+      {ui.wheel === null ? <Aide play={play} /> : <Roue play={play} />}
       {ui.needClick && !ui.panel && <p className="lib-clic">Clique pour jouer</p>}
       {ui.free && !ui.panel && !ui.till && <p className="lib-clic bas">Glisse la souris pour tourner la tête, clique sur un objet pour agir</p>}
     </div>

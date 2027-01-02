@@ -55,7 +55,7 @@ export class Bot {
 
   act() {
     const { s, pid } = this;
-    if (s.env.phase === 'bilan') { this.do({ k: 'nextDay' }); this.busy = 0; return; }
+    if (s.env.phase === 'bilan') { this.do({ k: 'nextDay', now: true }); this.busy = 0; return; }
     if (s.env.clock < this.busy) return;
     if (s.env.phase !== 'matin' && this.serve()) return;
     if (s.env.clock > this.managed + 25) { this.managed = s.env.clock; this.manage(); }

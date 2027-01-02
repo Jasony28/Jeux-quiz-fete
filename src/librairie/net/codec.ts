@@ -8,7 +8,7 @@ import type { GameEvent, GameState } from '../sim/types';
 export type Flat = Record<string, string>;
 
 const LISTS = { furniture: 'f', tills: 't', boxes: 'b', parcels: 'k', customers: 'c', staff: 'e', players: 'p', orders: 'o' } as const;
-const SINGLES = ['shop', 'eco', 'prices', 'subs', 'report', 'history', 'reviews', 'goals', 'tuto', 'seq', 'acks', 'skills', 'trophies', 'totals', 'requests', 'decor', 'square', 'books'] as const;
+const SINGLES = ['shop', 'eco', 'prices', 'subs', 'report', 'history', 'reviews', 'goals', 'defi', 'tuto', 'seq', 'acks', 'skills', 'trophies', 'totals', 'requests', 'decor', 'square', 'books'] as const;
 /** Parties du bilan qui changent souvent, envoyées à part. */
 const STATS = ['byLicence', 'sold', 'missing', 'players'] as const;
 /** Derniers événements, rangés en boucle. */
@@ -45,7 +45,7 @@ export function decode(flat: Flat): GameState | null {
   events.sort((a, b) => a.i - b.i);
   return {
     v: 1,
-    ...Object.fromEntries(SINGLES.map((key) => [key, get(key, key === 'report' ? null : ['history', 'reviews', 'goals', 'requests', 'books'].includes(key) ? [] : key === 'tuto' ? -1 : {})])),
+    ...Object.fromEntries(SINGLES.map((key) => [key, get(key, key === 'report' || key === 'defi' ? null : ['history', 'reviews', 'goals', 'requests', 'books'].includes(key) ? [] : key === 'tuto' ? -1 : {})])),
     env: get('env'),
     stats: { ...get('stats'), ...Object.fromEntries(STATS.map((key) => [key, get(`s_${key}`)])) },
     events,

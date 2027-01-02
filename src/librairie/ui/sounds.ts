@@ -72,10 +72,10 @@ export class Sounds {
     return pan;
   }
 
-  play(kind: Sound, at?: { x?: number; z?: number }) {
+  play(kind: Sound, at?: { x?: number; z?: number }, soft = 1) {
     if (this.silent) return;
     const synth = this.synth!;
-    const to = this.place('fx', TRIM[kind], at?.x, at?.z);
+    const to = this.place('fx', TRIM[kind] * soft, at?.x, at?.z);
     if (!to) return;
     const t = synth.ctx.currentTime + 0.005;
     const kit: Kit = {

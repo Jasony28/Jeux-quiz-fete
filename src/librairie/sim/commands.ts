@@ -12,11 +12,12 @@ import { euros, shortEuros } from './money';
 import { blockedBy } from './nav';
 import { seeded } from './rng';
 import { SIDEWALK, backZone, capacity, doorways, footprint, inside, overlaps, rect, shopZone, streetBlocks, wallsOf } from './space';
-import { boxAt, emit, hasLicence, heldBox, level, makeFurniture, newId, playerStats, priceOf, slotRefusal, stackHeight } from './state';
+import { boxAt, emit, hasLicence, heldBox, level, makeFurniture, newId, onlinePlayers, playerStats, priceOf, slotRefusal, stackHeight } from './state';
 import { dismiss, hireCost, hireStaff, staffMax, topped } from './staff';
 import { loadBike } from './requests';
 import { learnError, pointsSpent, rankOf, skill } from './skills';
 import { SPOTS, built, fundText, markVisit, paidFor, projectLock, visitGift, visited } from './square';
+import { highFive, jobOf, makeSign, notReady, passTo, takeJob } from './team';
 import { type Box, type Cents, type Command, type Furniture, type GameState, OK, type Quarter, type Result, no } from './types';
 
 export const FRIES_PRICE = 350;
@@ -69,7 +70,7 @@ export const orderCost = (s: GameState, lines: [p: string, boxes: number][]) => 
 export const freeFrom = (s: GameState) => skill(s, 'port', FREE_DELIVERY_FROM);
 export const deliverySeconds = (s: GameState) => skill(s, 'camionnette', DELIVERY_SECONDS);
 /** Cartons du même article qu'on peut porter à la fois. */
-export const armful = (s: GameState) => skill(s, 'bras', 1);
+export const armful = (s: GameState, pid?: string) => skill(s, 'bras', 1) + (jobOf(s, pid) === 'livraison' ? 1 : 0);
 
 export const resale = (def: FurnitureDef) => Math.round(def.price / 200) * 100;
 
@@ -149,12 +150,12 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
     case 'merge': {
       const b = s.boxes[cmd.box];
       if (!box || !b) return no('Ce carton n’est plus là.');
-      if (armful(s) < 2) return no('Il faut la compétence « Bras costauds ».');
+      if (armful(s, pid) < 2) return no('Il faut la compétence « Bras costauds ».');
       if (b.at.k === 'main') return no('Quelqu’un l’a déjà pris.');
       if (b.p !== box.p) return no('Ce n’est pas le même article.');
       if (topped(s, b)) return no('Prends d’abord celui du dessus.');
       const count = (box.c ?? 1) + (b.c ?? 1);
-      if (count > armful(s)) return no(`Pas plus de ${armful(s)} cartons à la fois.`);
+      if (count > armful(s, pid)) return no(`Pas plus de ${armful(s, pid)} cartons à la fois.`);
       box.n += b.n;
       box.c = count;
       delete s.boxes[b.id];
@@ -204,7 +205,10 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
     case 'open': return openShop(s);
     case 'close': return closeShop(s);
     case 'endDay': return endDay(s);
-    case 'nextDay': return nextDay(s);
+    case 'nextDay':
+      if (s.env.phase !== 'bilan') return nextDay(s);
+      me.ready = s.env.day;
+      return cmd.now || !notReady(s).length ? nextDay(s) : OK;
 
     /* ---- Gestion ---- */
     case 'price': {
@@ -390,6 +394,7 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
     case 'shoo': {
       const c = s.customers[cmd.c];
       if (c?.step !== 'lit') return no('Trop tard, la lecture est finie.');
+      playerStats(s, pid).shooed++;
       shoo(s, c, seeded(`${s.shop.seed}:${c.id}:lecture`));
       return OK;
     }
@@ -398,15 +403,16 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       return c ? catchThief(s, c, pid) : no('Trop tard !');
     }
     case 'fries': {
-      const price = friesPrice(s);
+      const table = cmd.all ? onlinePlayers(s) : [me];
+      const price = friesPrice(s) * table.length;
       const broke = poor(s, price);
       if (broke) return broke;
-      if (me.fries > s.env.clock + 20) return no('Finis d’abord ton cornet !');
+      if (table.every((p) => p.fries > s.env.clock + 20)) return no(table.length > 1 ? 'Toute l’équipe file déjà à toute vitesse !' : 'Tu files déjà à toute vitesse !');
       s.eco.money -= price;
       s.stats.other -= price;
-      s.stats.fries++;
-      me.fries = s.env.clock + friesSeconds(s);
-      emit(s, 'frites', { by: pid, t: `${me.name} a pris un paquet sauce andalouse : ${friesSeconds(s)} s de super-vitesse !` });
+      s.stats.fries += table.length;
+      for (const p of table) p.fries = s.env.clock + friesSeconds(s);
+      emit(s, 'frites', { by: pid, t: table.length > 1 ? `Tournée générale de ${me.name} : ${friesSeconds(s)} s de super-vitesse pour tout le monde !` : `${me.name} a pris un paquet sauce andalouse : ${friesSeconds(s)} s de super-vitesse !` });
       return OK;
     }
     case 'load': return loadBike(s, pid);
@@ -506,6 +512,10 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       emit(s, 'chat', { by: pid, t });
       return OK;
     }
+    case 'sign': return makeSign(s, pid, cmd);
+    case 'pass': return passTo(s, pid, cmd.to);
+    case 'five': return highFive(s, pid, cmd.to);
+    case 'job': return takeJob(s, pid, cmd.id);
   }
 }
 

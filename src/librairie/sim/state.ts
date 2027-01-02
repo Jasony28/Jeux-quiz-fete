@@ -14,7 +14,7 @@ import type {
 
 export const emptyStats = (rep0: number): DayStats => ({
   sales: 0, goods: 0, bought: 0, invest: 0, refund: 0, commission: 0, lossChange: 0, fines: 0, stolen: 0, other: 0, served: 0, lost: 0, full: 0, visitors: 0, items: 0, fast: 0, earlyPapers: 0,
-  recycled: 0, caught: 0, parcels: 0, tips: 0, requests: 0, fries: 0, shooed: 0, rep0, byLicence: {}, sold: {}, missing: {}, players: {},
+  recycled: 0, caught: 0, parcels: 0, tips: 0, requests: 0, fries: 0, shooed: 0, passes: 0, fives: 0, rep0, byLicence: {}, sold: {}, missing: {}, players: {},
 });
 
 export const newId = (s: GameState, prefix: string) => `${prefix}${(s.seq.id++).toString(36)}`;
@@ -45,7 +45,7 @@ export function newGame(opts: { id: string; name: string; city: CityId; start: s
     eco: { money: START_MONEY, xp: 0, lvl: 1, rep: 55, licences: ['quotidiens', 'bonbons'], size: 0, loan: 0, auto: true },
     prices: {}, subs: { soiree: 10, minute: 10, belette: 10, avenue: 10 },
     furniture: {}, tills: {}, boxes: {}, parcels: {}, customers: {}, staff: {}, players: {}, orders: {},
-    stats: emptyStats(55), report: null, history: [], reviews: [], goals: [], tuto: 0, events: [], seq: { id: 1, ev: 1 }, acks: {},
+    stats: emptyStats(55), report: null, history: [], reviews: [], goals: [], defi: null, tuto: 0, events: [], seq: { id: 1, ev: 1 }, acks: {},
     skills: {}, trophies: {}, totals: {}, requests: [], decor: { ...DEFAULT_DECOR, owned: [] }, square: {}, books: [],
   };
   makeFurniture(s, 'comptoir', 5.75, 5.9, 3);
@@ -202,12 +202,12 @@ export function poseAt(m: Mover, clock: number): { x: number; z: number; a: numb
 /* ---- Joueurs ------------------------------------------------------------ */
 
 export const newPlayer = (id: string, name: string, color: string, character: PlayerState['character']): PlayerState => ({
-  id, name, color, character, hold: null, till: null, online: true, fries: -999, say: null,
+  id, name, color, character, hold: null, till: null, online: true, fries: -999, say: null, job: null, sign: null, ready: 0,
 });
 export const heldBox = (s: GameState, pid: string): Box | null => {
   const h = s.players[pid]?.hold;
   return h?.k === 'box' ? s.boxes[h.id] ?? null : null;
 };
 export const playerStats = (s: GameState, pid: string) =>
-  (s.stats.players[pid] ??= { name: s.players[pid]?.name ?? 'Joueur', put: 0, served: 0, caught: 0, recycled: 0 });
+  (s.stats.players[pid] ??= { name: s.players[pid]?.name ?? 'Joueur', put: 0, served: 0, caught: 0, recycled: 0, passed: 0, loaded: 0, shooed: 0, signs: 0, tips: 0 });
 export const onlinePlayers = (s: GameState) => Object.values(s.players).filter((p) => p.online);

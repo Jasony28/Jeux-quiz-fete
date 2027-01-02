@@ -5,9 +5,9 @@ import { BOOKS, PROJECTS } from './square';
 /** Ce qu'on compte : des cumuls depuis l'ouverture, ou l'état du moment. */
 export type CountKey =
   | 'served' | 'sales' | 'best' | 'fast' | 'caught' | 'shooed' | 'parcels' | 'recycled' | 'requests' | 'goals' | 'perfect' | 'days' | 'feasts' | 'fries' | 'tips'
-  | 'rep' | 'shown' | 'licences' | 'size' | 'staff' | 'charm' | 'cat' | 'skills' | 'decor' | 'projects' | 'books';
-export type TrophyGroup = 'ventes' | 'service' | 'quartier' | 'magasin';
-export const TROPHY_GROUPS: [TrophyGroup, string][] = [['ventes', 'Les affaires'], ['service', 'Le métier'], ['quartier', 'Le quartier'], ['magasin', 'Le magasin']];
+  | 'rep' | 'shown' | 'licences' | 'size' | 'staff' | 'charm' | 'cat' | 'skills' | 'decor' | 'projects' | 'books' | 'duo' | 'band' | 'passes' | 'fives' | 'defis';
+export type TrophyGroup = 'ventes' | 'service' | 'quartier' | 'magasin' | 'equipe';
+export const TROPHY_GROUPS: [TrophyGroup, string][] = [['ventes', 'Les affaires'], ['service', 'Le métier'], ['quartier', 'Le quartier'], ['magasin', 'Le magasin'], ['equipe', 'À plusieurs']];
 
 export interface Trophy { id: string; group: TrophyGroup; icon: string; name: string; text: string; count: CountKey; goal: number; points: number }
 type Row = [icon: string, name: string, text: string, count: CountKey, goal: number, points?: number];
@@ -75,6 +75,15 @@ export const TROPHIES: Trophy[] = [
     ['🐈', 'Le vrai patron', 'Adopter le chat de la librairie', 'cat', 1],
     ['🎨', 'Coup de pinceau', 'Acheter 3 décors', 'decor', 3],
     ['🎓', 'Élève doué', 'Apprendre 12 rangs de compétences', 'skills', 12],
+  ]),
+  ...group('equipe', [
+    ['👫', 'On est mieux à deux', 'Finir une journée à plusieurs', 'duo', 1],
+    ['🏕️', 'Une affaire d’amis', 'Finir 10 journées à plusieurs', 'duo', 10, 2],
+    ['🎪', 'La bande au complet', 'Être 4 en même temps dans le magasin', 'band', 4, 2],
+    ['🤲', 'Passe-moi le carton', 'Se passer 30 cartons de main en main', 'passes', 30],
+    ['✋', 'Tope là !', 'Se taper 15 fois dans la main', 'fives', 15],
+    ['🎯', 'Tous pour un', 'Réussir 3 défis d’équipe', 'defis', 3],
+    ['🦅', 'Équipe de légende', 'Réussir 15 défis d’équipe', 'defis', 15, 2],
   ]),
 ];
 const byId = new Map(TROPHIES.map((t) => [t.id, t]));

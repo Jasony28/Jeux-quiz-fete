@@ -167,13 +167,6 @@
 .comptoir .lib-coin.bg { top: 10em; bottom: auto; }
 .lib-refus { padding: .35em .9em; border: var(--trait); border-radius: .45em; background: var(--tomate); color: #fff; font-weight: 800; animation: lib-non .3s; &.doux { background: #fff; color: var(--encre); animation: lib-monte .2s; } }
 @keyframes lib-non { 20%, 60% { transform: translateX(-.35em); } 40%, 80% { transform: translateX(.35em); } }
-.lib-joueurs {
-  position: absolute; top: 3.9em; left: 50%; transform: translateX(-50%); display: flex; gap: .4em; white-space: nowrap; font-size: .88em;
-  > * { padding: .12em .6em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--papier); }
-  > span:not(.code)::before { content: ""; display: inline-block; width: .65em; height: .65em; margin-right: .35em; border: 1.5px solid var(--encre); border-radius: 50%; background: var(--c); }
-  .code { background: var(--jaune); b { letter-spacing: .08em; } }
-  em { background: #ffe1da; }
-}
 .lib-clic {
   position: absolute; left: 50%; top: 44%; transform: translateX(-50%); padding: .35em 1em .25em; border: var(--trait); border-radius: .5em; background: var(--jaune); font: 800 1.7em/1.3 var(--titre);
   &.bas { top: auto; bottom: 1.5em; padding: .3em .8em; background: var(--papier); font: 700 .92em/1.35 "Nunito Variable", sans-serif; }
@@ -198,7 +191,7 @@
   &[data-ton="pense"] { border-style: dashed; &::before, &::after { display: none; } }
 }
 @keyframes lib-bulle { from { opacity: 0; transform: scale(.7) translateY(.6em); } }
-.lib-nom { flex: none; width: max-content; margin-bottom: .25em; padding: 0 .55em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--c); color: #fff; font-size: .84em; font-weight: 800; }
+.lib-nom { flex: none; width: max-content; margin-bottom: .25em; padding: 0 .55em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--c); color: #fff; font-size: .84em; font-weight: 800; &.clair { color: var(--encre); } }
 .lib-signal { flex: none; margin-bottom: .1em; font-size: 1.9em; line-height: 1.1; animation: lib-saute .7s infinite alternate ease-in-out; }
 @keyframes lib-saute { to { transform: translateY(-.25em); } }
 .lib-guide {

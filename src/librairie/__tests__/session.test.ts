@@ -277,6 +277,59 @@ describe('coop en ligne', () => {
     expect(view(guest.s.state)).toEqual(view(host.s.state));
   });
 
+  it('à trois : signes, carton passé, « tope là » et matin qui attend tout le monde', async () => {
+    const server = new Server();
+    const host = await open(server);
+    const b = await enter(server, host.code, 'Basile');
+    const c = await enter(server, host.code, 'Chloe');
+    const all = [host, b, c];
+    await pass(1500);
+    // L'hôte a lancé le défi, et tout le monde le voit.
+    expect(host.s.state.defi).not.toBeNull();
+    for (const x of all) expect(x.s.state.defi).toEqual(host.s.state.defi);
+
+    const heard: GameEvent[] = [];
+    c.s.onEvent((e) => heard.push(e));
+    ok(b.s, { k: 'sign', id: 'caisse', x: 5, y: 1.5, z: 6 });
+    await pass(600);
+    for (const x of all) expect(x.s.state.players.p_Basile.sign).toMatchObject({ id: 'caisse', x: 5 });
+    expect(heard.filter((e) => e.k === 'signe')).toHaveLength(1);
+
+    const pack = Object.values(b.s.state.boxes).find((x) => x.p === 'soiree')!;
+    ok(b.s, { k: 'take', box: pack.id });
+    ok(b.s, { k: 'pass', to: 'p_Chloe' });
+    expect(b.s.player.hold).toBeNull();
+    await pass(600);
+    for (const x of all) expect(heldBox(x.s.state, 'p_Chloe')?.id).toBe(pack.id);
+    expect(heard.find((e) => e.k === 'passe')).toMatchObject({ by: 'p_Basile', to: 'p_Chloe' });
+    ok(c.s, { k: 'drop', x: 3, z: 10.8, r: 0 });
+
+    const xp = host.s.state.eco.xp;
+    ok(b.s, { k: 'five', to: 'p_hote' });
+    await pass(600);
+    ok(host.s, { k: 'five', to: 'p_Basile' });
+    await pass(600);
+    expect(host.s.state.eco.xp).toBe(xp + 12);
+    expect(c.s.state.stats.fives).toBe(1);
+
+    ok(c.s, { k: 'job', id: 'accueil' });
+    host.s.state.env.phase = 'soir';
+    host.s.state.customers = {};
+    ok(host.s, { k: 'endDay' });
+    await pass(600);
+    for (const x of all) expect(x.s.state.report?.team).toHaveLength(3);
+    ok(host.s, { k: 'nextDay' });
+    ok(b.s, { k: 'nextDay' });
+    await pass(600);
+    for (const x of all) expect(x.s.state.env).toMatchObject({ day: 1, phase: 'bilan' });
+    // Chloé ferme son ordinateur sans dire au revoir : les autres n'attendent plus.
+    c.c.cut();
+    sessions.splice(sessions.findIndex((x) => x.s === c.s), 1);
+    await pass(4500);
+    for (const x of [host, b]) expect(x.s.state.env).toMatchObject({ day: 2, phase: 'matin' });
+    expect(view(b.s.state)).toEqual(view(host.s.state));
+  });
+
   it('mauvais code, salle pleine', async () => {
     const server = new Server();
     const c = new Client(server);
@@ -284,7 +337,7 @@ describe('coop en ligne', () => {
     await expect(until(Session.join('ABC', { backend: c, profile: who('X'), now }))).rejects.toThrow('4 lettres');
     await expect(until(Session.join('ABCD', { backend: c, profile: who('X'), now }))).rejects.toBeInstanceOf(JoinError);
     const host = await open(server);
-    for (const n of ['B', 'C', 'D']) await enter(server, host.code, n);
+    for (const n of ['B', 'C', 'D', 'E', 'F']) await enter(server, host.code, n);
     await expect(until(Session.join(host.code, { backend: c, profile: who('E'), now }))).rejects.toThrow('complète');
   });
 });

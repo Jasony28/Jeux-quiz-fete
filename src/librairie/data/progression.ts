@@ -46,7 +46,9 @@ export const DELIVERY_SECONDS = 35;
 /** Repris chaque soir : part du prix d'achat remboursée sur les journaux invendus. */
 export const UNSOLD_REFUND = 0.9;
 
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 6;
+/** Joueurs qui amènent du monde en plus du premier : après le quatrième, on est juste plus nombreux pour s'en occuper. */
+export const coopExtra = (players: number) => Math.max(0, Math.min(3, players - 1));
 /** Clients en plus par joueur supplémentaire. */
 export const COOP_CROWD = 0.3;
 /** Clients de plus en même temps pour chaque joueur supplémentaire. */

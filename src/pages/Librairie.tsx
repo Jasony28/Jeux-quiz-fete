@@ -6,6 +6,7 @@ import { Menu, type Start } from '../librairie/ui/Menu';
 import { Partie } from '../librairie/ui/Partie';
 import '../librairie/ui/librairie.css';
 import '../librairie/ui/progression.css';
+import '../librairie/ui/team.css';
 
 const ICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📰</text></svg>";
 

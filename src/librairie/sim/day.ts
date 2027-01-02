@@ -16,6 +16,7 @@ import { addToTotals } from './trophies';
 import { seeded, intBetween } from './rng';
 import { addBox, allSlots, deliver, deliverPapers, emit, emptyStats, hasLicence, newId, parcelFree, rackFree, today } from './state';
 import { putDown, wagesOf } from './staff';
+import { awards } from './team';
 import { type DayReport, type GameState, OK, type Result, no } from './types';
 import { inSeason } from '../data/products';
 
@@ -80,7 +81,7 @@ export function endDay(s: GameState): Result {
     day: s.env.day, sales: st.sales, goods: st.goods, refund, unsold, other: st.other, commission: st.commission, rent, power, wages, loan, bought: st.bought, invest: st.invest,
     fines: st.fines, lossChange: st.lossChange, stolen: st.stolen, net, money: eco.money, served: st.served, lost: st.lost, full: st.full, visitors: st.visitors, rep: eco.rep, repChange: eco.rep - st.rep0,
     goalsDone: s.goals.filter((g) => g.done).length, best: sold[0]?.[0] ?? null,
-    missing: Object.entries(st.missing).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p]) => p), star: players.length > 1 && players[0].score > 0 ? players[0].name : null,
+    missing: Object.entries(st.missing).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p]) => p), star: players.length > 1 && players[0].score > 0 ? players[0].name : null, team: awards(s),
   };
   s.report = report;
   s.history.push({ day: s.env.day, sales: st.sales, net, served: st.served, rep: Math.round(eco.rep), money: eco.money });
@@ -117,6 +118,7 @@ export function nextDay(s: GameState): Result {
   deliverParcels(s);
   env.van = env.clock;
   s.goals = goalsFor(s);
+  s.defi = null;
   emit(s, 'camion', { t: s.eco.licences.includes('pains') ? 'Les journaux et les pistolets sont devant la vitrine.' : 'Les journaux du matin sont devant la vitrine.' });
   helperOrder(s, yesterday);
   renewRequests(s);

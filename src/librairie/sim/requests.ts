@@ -3,7 +3,7 @@ import { NEIGHBOURS, findNeighbour } from '../data/neighbours';
 import { type Product, product } from '../data/products';
 import { type Rnd, intBetween, pickOne, seeded } from './rng';
 import { skill } from './skills';
-import { emit, heldBox, level, newId, sellable } from './state';
+import { emit, heldBox, level, newId, playerStats, sellable } from './state';
 import { type GameState, OK, type Request, type Result, no } from './types';
 
 /** À partir de ce niveau, les voisins comptent sur toi. */
@@ -72,6 +72,7 @@ export function loadBike(s: GameState, pid: string): Result {
   const line = r.lines.find((l) => l.p === box.p && l.got < l.n)!;
   line.got++;
   box.n--;
+  playerStats(s, pid).loaded++;
   // Ces articles sont vendus, mais pas en caisse : leur prix d'achat compte dans le bilan.
   s.stats.goods += product(box.p).cost;
   if (!requestDone(r)) { emit(s, 'pose', { by: pid }); return OK; }

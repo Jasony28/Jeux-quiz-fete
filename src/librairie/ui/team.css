@@ -1,0 +1,95 @@
+/* À plusieurs : l'équipe d'un coup d'œil, la roue des signes, les repères, les postes et le palmarès du soir. */
+
+/* ---- Qui fait quoi ------------------------------------------------------- */
+
+.lib-equipiers {
+  display: grid; gap: .3em; margin-top: .35em; max-width: 21em; font-size: .92em; line-height: 1.25;
+  ul { display: grid; gap: .22em; justify-items: start; }
+  li { display: flex; align-items: center; gap: .4em; max-width: 100%; padding: .1em .65em .1em .45em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--papier); white-space: nowrap; }
+  li::before { content: ""; flex: none; width: .72em; height: .72em; border: 1.5px solid var(--encre); border-radius: 50%; background: var(--c); }
+  li i { font-style: normal; }
+  li small { overflow: hidden; text-overflow: ellipsis; color: #4f4d60; }
+  p { justify-self: start; padding: .1em .65em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--papier); }
+  .code { background: var(--jaune); b { letter-spacing: .1em; } }
+  .touches { display: flex; gap: .9em; border: 0; padding: 0; background: none; span { padding: .1em .5em .1em .15em; border-radius: .4em; background: #fffaf0e6; } }
+  .souci { background: #ffe1da; }
+}
+.lib-defi {
+  display: grid; grid-template-columns: 1fr auto; gap: .05em .7em; width: 19em; max-width: 100%; padding: .35em .65em .5em; border: var(--trait); border-radius: 3px; background: var(--recit);
+  small { grid-column: 1 / -1; color: #5d5337; }
+  em { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .lib-jauge { grid-column: 1 / -1; margin-top: .2em; }
+  &.fait em { color: #1f6b4a; }
+}
+/* À la caisse, le coin est pris par le client : les noms passent sous l'horloge, sans les détails. */
+.comptoir .lib-equipiers {
+  position: fixed; top: 4em; left: 50%; max-width: none; margin: 0; justify-items: center; transform: translateX(-50%);
+  ul { display: flex; gap: .35em; }
+  li small, .touches, .lib-defi { display: none; }
+}
+
+/* ---- Roue des signes ------------------------------------------------------ */
+
+.lib-roue {
+  position: absolute; left: 50%; top: 47%; width: 0; height: 0;
+  animation: lib-roue .13s .11s both ease-out;
+  &::before { content: ""; position: absolute; width: 44em; height: 33em; left: -22em; top: -16.5em; border-radius: 50%; background: radial-gradient(closest-side, #1a1d3300 22%, #1a1d3370 52%, #1a1d3366 74%, #1a1d3300); }
+  > span {
+    position: absolute; left: -4.4em; top: -2.1em; width: 8.8em; height: 4.2em; padding: .25em .3em; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: var(--trait); border-radius: .7em; background: var(--papier); line-height: 1.15; text-align: center;
+    transform: translate(var(--x), var(--y)); transition: background-color .08s;
+    i { font-style: normal; font-size: 1.55em; line-height: 1.15; }
+    b { font-size: .92em; }
+    kbd { position: absolute; right: .4em; top: .2em; font: 800 .72em/1.3 "Nunito Variable", sans-serif; color: var(--gris); }
+    &.vise { background: var(--jaune); outline: 3px solid var(--encre); outline-offset: -2px; z-index: 1; }
+  }
+  > p { position: absolute; left: -6.2em; width: 12.4em; top: 0; transform: translateY(-50%); padding: .4em .7em; border: var(--trait); border-radius: .5em; background: var(--recit); font-weight: 800; text-align: center; line-height: 1.25; }
+}
+@keyframes lib-roue { from { opacity: 0; transform: scale(.86); } }
+
+/* ---- Repères de l'équipe --------------------------------------------------- */
+
+.lib-repere {
+  position: absolute; left: 0; top: 0; z-index: 1200; width: 0; height: 0;
+  i { position: absolute; left: -1.05em; top: -2.75em; width: 2.1em; height: 2.1em; display: grid; place-items: center; font-style: normal; font-size: 1.35em; line-height: 1; border: 2.5px solid var(--encre); border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #fffaf0; animation: lib-repere 1.1s infinite ease-in-out; }
+  i::after { content: ""; position: absolute; left: 50%; bottom: -.62em; width: .62em; height: .62em; margin-left: -.31em; border: solid var(--encre); border-width: 0 2.5px 2.5px 0; background: var(--c); transform: rotate(45deg); }
+  b { position: absolute; top: .35em; left: 0; transform: translateX(-50%); padding: .02em .55em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--papier); font-size: .82em; white-space: nowrap; }
+  &[data-sens="droite"] i, &[data-sens="gauche"] i { top: -1.05em; animation: none; }
+  &[data-sens="droite"] i::after { left: auto; right: -.5em; bottom: 50%; margin: 0 0 -.31em; transform: rotate(-45deg); }
+  &[data-sens="gauche"] i::after { left: -.5em; bottom: 50%; margin: 0 0 -.31em; transform: rotate(135deg); }
+  &[data-sens="droite"] b { top: 1.9em; left: auto; right: -2.4em; transform: none; }
+  &[data-sens="gauche"] b { top: 1.9em; left: -2.4em; transform: none; }
+  &.eclat i { background: none; border: 0; box-shadow: none; font-size: 3.2em; animation: lib-eclat .5s cubic-bezier(.2, 1.9, .5, 1) both; &::after { display: none; } }
+}
+@keyframes lib-repere { 50% { transform: translateY(-.28em); } }
+@keyframes lib-eclat { from { transform: scale(.2) rotate(-25deg); opacity: 0; } }
+
+/* ---- Tablette : les postes et la journée ------------------------------------ */
+
+.lib-jobs {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(12.4em, 1fr)); gap: .6em; margin: .5em 0 1.2em;
+  > li { display: flex; flex-direction: column; gap: .4em; padding: .7em .8em; border: 1.5px solid var(--filet); border-radius: .5em; background: #fff; line-height: 1.3; }
+  > li.pris { border: var(--trait); background: #eef7e6; }
+  .tete { display: flex; align-items: center; gap: .45em; font-size: 1.1em; i { font-style: normal; } }
+  .qui { display: flex; flex-wrap: wrap; gap: .3em; min-height: 1.7em; margin-top: auto; }
+}
+:is(.lib-pastille, .lib-jobs .qui span) { display: inline-flex; align-items: center; gap: .35em; padding: .05em .55em; border: 1.5px solid var(--encre); border-radius: 1em; background: var(--papier); font-size: .9em; }
+:is(.lib-pastille, .lib-jobs .qui span)::before { content: ""; width: .65em; height: .65em; border: 1.5px solid var(--encre); border-radius: 50%; background: var(--c); }
+.lib-defi-texte { margin: .4em 0 .7em; }
+.lib-suite { margin: 1.4em 0 .4em; }
+
+/* ---- Le soir ----------------------------------------------------------------- */
+
+.lib-palmares {
+  margin-top: 1em; padding-top: .7em; border-top: 2px solid var(--encre);
+  h4 { font: 700 1.15em/1.2 var(--journal); }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: .5em 1.2em; margin-top: .5em; }
+  li { display: flex; align-items: center; gap: .6em; line-height: 1.25; }
+  li > i { font-style: normal; font-size: 1.9em; }
+  li b { display: block; }
+  li small { display: block; }
+  .lib-pastille { margin: .1em 0; font-family: "Nunito Variable", sans-serif; font-weight: 700; }
+}
+.lib-gazette footer { flex-wrap: wrap; align-items: center; gap: .6em 1.2em; .attente { font-style: italic; } }
+
+@media (prefers-reduced-motion: reduce) { .lib-repere i, .lib-roue { animation: none; } }

@@ -3,12 +3,14 @@ import { PROFILES } from '../data/people';
 import { MINOR_FINE, PARCEL_FEE } from '../data/progression';
 import { isPaper, product } from '../data/products';
 import { happeningOf } from '../data/happenings';
+import { JOB_TIP } from '../data/team';
 import { confiscate, customerAge, leave, releaseParcel, resetTill, review, speak } from './customers';
 import { cashGiven, euros, roundCash } from './money';
 import { type Rnd, between, seeded } from './rng';
 import { rankOf, skill } from './skills';
 import { COUNTER_REACH, behindCounter } from './reach';
 import { emit, hasLicence, playerStats, priceOf } from './state';
+import { jobOf } from './team';
 import { type Cents, type Customer, type GameState, OK, type Result, type Till, no } from './types';
 
 /** Hasard propre à un client : le même résultat chez tous les joueurs. */
@@ -95,9 +97,10 @@ function finish(s: GameState, t: Till, c: Customer, extra: Cents) {
   const rnd = luck(s, c, 'merci');
   speak(s, c, 'thanks', rnd, {}, 'content');
   if (t.due >= 200 && !c.gripe && rnd() < skill(s, 'pourboire')) {
-    const tip = Math.max(20, Math.min(500, Math.round((t.due * between(0.04, 0.12, rnd)) / 10) * 10));
+    const tip = Math.max(20, Math.min(500, Math.round((t.due * between(0.04, 0.12, rnd) * (jobOf(s, by) === 'caisse' ? JOB_TIP : 1)) / 10) * 10));
     eco.money += tip;
     stats.tips += tip;
+    if (by) playerStats(s, by).tips += tip;
     stats.other += tip;
     speak(s, c, 'tip', rnd, {}, 'content');
     emit(s, 'pourboire', { by, v: tip, x: c.x, z: c.z });
@@ -236,7 +239,7 @@ export function catchThief(s: GameState, c: Customer, by: string): Result {
   speak(s, c, 'caught', luck(s, c, 'voleur'), {}, 'fache');
   c.step = 'part';
   c.thief = false;
-  s.eco.xp += 15;
+  s.eco.xp += jobOf(s, by) === 'accueil' ? 30 : 15;
   s.stats.caught++;
   if (s.players[by]) playerStats(s, by).caught++;
   emit(s, 'attrape', { by, t: `Voleur attrapé par ${name} !` });
