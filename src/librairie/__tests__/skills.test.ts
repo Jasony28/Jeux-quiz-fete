@@ -82,7 +82,7 @@ describe('arbre de compétences', () => {
     const s = game();
     expect(why(s, { k: 'learn', id: 'sourire' })).toMatch(/point/);
     s.eco.xp = xpForLevel(5);
-    expect(why(s, { k: 'learn', id: 'scan' })).toMatch(/Il faut d’abord « Grand sourire »/);
+    expect(why(s, { k: 'learn', id: 'scan' })).toMatch(/Il faut d’abord «\sGrand sourire\s»/);
     ok(s, { k: 'learn', id: 'sourire' });
     ok(s, { k: 'learn', id: 'scan' }, 'b');
     ok(s, { k: 'learn', id: 'scan' });

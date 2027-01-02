@@ -551,17 +551,19 @@ export class Session {
     for (const stop of this.stops) stop();
     this.stops = [];
     if (this.role === 'solo' || !this.code) return;
-    const { root } = this;
+    const { root, backend } = this;
+    const room = roomPath(this.code);
     const alone = Object.keys(this.who).every((id) => id === this.me);
     this.cancelErase?.();
-    if (alone && this.role === 'hote') { void this.backend.remove(roomPath(this.code)).catch(() => {}); return; }
+    if (alone && this.role === 'hote') { void backend.remove(room).catch(() => {}); return; }
     const out: Record<string, unknown> = { [`who/${this.me}`]: null, [`pos/${this.me}`]: null };
     if (this.role === 'hote') {
       releasePlayer(this.state, this.me);
       delete this.state.players[this.me];
       for (const [path, v] of Object.entries(diff(this.base, encode(this.state)))) out[`g/${this.me}/${path}`] = v;
     }
-    void this.backend.update(root, out).catch(() => {});
+    // Partis tous en même temps : le dernier efface la salle.
+    void backend.update(root, out).then(() => backend.get(`${root}/who`)).then((who) => (who ? undefined : backend.remove(room))).catch(() => {});
   }
 }
 

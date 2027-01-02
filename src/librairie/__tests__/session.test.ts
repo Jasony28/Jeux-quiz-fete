@@ -264,6 +264,16 @@ describe('coop en ligne', () => {
     expect(server.read(`rooms/${host.code}`)).toBeNull();
   });
 
+  it('tout le monde part au même moment : la salle s’efface quand même', async () => {
+    const server = new Server();
+    const host = await open(server);
+    const all = [host, await enter(server, host.code, 'Basile'), await enter(server, host.code, 'Chloe')];
+    await pass(500);
+    for (const x of all) x.s.leave();
+    await pass(400);
+    expect(server.read(`rooms/${host.code}`)).toBeNull();
+  });
+
   it('une coupure de l’hôte seul efface la salle, puis elle revient', async () => {
     const server = new Server();
     const host = await open(server);
