@@ -13,6 +13,7 @@ import { charm, charmMax, hasLicence, level } from '../sim/state';
 import { Btn, MeublePhoto, Photo, Saisie, Touche, Visage } from './bits';
 import { pluriel } from './hooks';
 import type { Play } from './play';
+import { SOLO_ONLY } from './prefs';
 
 const KINDS: [FurnitureDef['kind'][], string][] = [[['rayon'], 'Rayons'], [['caisse', 'rack', 'colis'], 'Caisse et réserve'], [['deco'], 'Décoration']];
 
@@ -108,7 +109,7 @@ export function Equipe({ play }: { play: Play }) {
             </li>
           ))}
         </ul>
-      ) : <p className="lib-vide">Pour l’instant, tu fais tout. À deux, on va plus vite : invite un ami ou engage quelqu’un.</p>}
+      ) : <p className="lib-vide">Pour l’instant, tu fais tout. À deux, on va plus vite : {SOLO_ONLY ? '' : 'invite un ami ou '}engage quelqu’un.</p>}
       {staff.length > 0 && <p className="lib-somme">Salaires de ce soir : <b>{euros(wagesOf(s))}</b></p>}
     </>
   );
