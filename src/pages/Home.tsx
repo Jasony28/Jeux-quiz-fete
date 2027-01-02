@@ -8,7 +8,7 @@ const DOORS = [
   { to: '/host', emoji: '📺', title: 'Écran TV (Hôte)', desc: 'Sur le PC branché à la télé', papier: '#b8283a', place: '' },
   { to: '/play', emoji: '📱', title: 'Je suis joueur', desc: 'Sur ton smartphone', papier: '#1b7a56', place: '' },
   // Un jeu à part, au clavier et à la souris : caché sur un téléphone couché, où la place manque.
-  { to: '/librairie', emoji: '📰', title: 'Ma Librairie belge', desc: 'Ton magasin en 3D, seul ou à 4', papier: '#1746a2', place: 'md:col-span-2 lg:col-span-1 short:hidden' },
+  { to: '/librairie', emoji: '📰', title: 'Ma Librairie belge', desc: 'Ton magasin en 3D, de 1 à 6', papier: '#1746a2', place: 'md:col-span-2 lg:col-span-1 short:hidden' },
 ];
 
 export default function Home() {
