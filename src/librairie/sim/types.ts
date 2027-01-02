@@ -196,7 +196,7 @@ export interface Goal { k: string; n: number; arg?: string; xp: number; cash: Ce
 
 export type EventKind =
   | 'cloche' | 'bip' | 'encaisse' | 'pose' | 'prend' | 'lache' | 'recycle' | 'camion' | 'niveau' | 'info' | 'bravo' | 'alerte' | 'chat' | 'ouvre' | 'ferme' | 'achat' | 'vol' | 'attrape' | 'frites'
-  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement' | 'visite' | 'fanfare' | 'signe' | 'passe' | 'tope' | 'defi';
+  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement' | 'visite' | 'fanfare' | 'signe' | 'passe' | 'tope' | 'defi' | 'arrive' | 'depart';
 export interface GameEvent { i: number; k: EventKind; /** Auteur. */ by?: string; /** À qui ça s'adresse. */ to?: string; x?: number; z?: number; /** Montant ou valeur. */ v?: number; t?: string }
 
 export interface GameState {

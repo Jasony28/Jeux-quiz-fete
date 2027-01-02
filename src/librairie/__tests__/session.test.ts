@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../lib/backend/types';
 import { decode, diff, encode, flatten, nest } from '../net/codec';
-import { JoinError, Session } from '../net/session';
+import { ROOM_MEMORY_MS, lastRoom, rememberRoom } from '../net/saves';
+import { JoinError, Session, whoIsIn } from '../net/session';
 import { seeded } from '../sim/rng';
 import { heldBox, newGame } from '../sim/state';
 import type { Command, GameEvent, GameState } from '../sim/types';
@@ -251,6 +252,31 @@ describe('coop en ligne', () => {
     expect(first.s.state.players.p_hote.say?.t).toBe('Me revoilà');
   });
 
+  it('on entend arriver et partir les autres', async () => {
+    const server = new Server();
+    const host = await open(server);
+    const heard: Record<string, string[]> = { hote: [], b: [], c: [] };
+    const listen = (s: Session, name: string) => s.onEvent((e) => { if (e.k === 'arrive' || e.k === 'depart') heard[name].push(`${e.k} ${e.t}`); });
+    listen(host.s, 'hote');
+    const b = await enter(server, host.code, 'Basile');
+    listen(b.s, 'b');
+    await pass(300);
+    const c = await enter(server, host.code, 'Chloe');
+    listen(c.s, 'c');
+    await pass(300);
+    expect(heard.hote.map((x) => x.split(' ')[1])).toEqual(['Basile', 'Chloe']);
+    // Chacun n'apprend que l'arrivée des autres.
+    expect(heard.b.map((x) => x.split(' ')[1])).toEqual(['Chloe']);
+    c.s.leave();
+    await pass(3500);
+    for (const k of ['hote', 'b']) expect(heard[k][heard[k].length - 1]).toBe('depart Chloe a quitté le magasin.');
+    // L'hôte s'en va à son tour : Basile l'apprend une seule fois, et reprend la main.
+    host.s.leave();
+    await pass(3000);
+    expect(b.s.role).toBe('hote');
+    expect(heard.b.filter((x) => x === 'depart Alix a quitté le magasin.')).toHaveLength(1);
+  });
+
   it('l’hôte quitte proprement : la partie continue sans lui', async () => {
     const server = new Server();
     const host = await open(server);
@@ -262,6 +288,35 @@ describe('coop en ligne', () => {
     guest.s.leave();
     await pass(200);
     expect(server.read(`rooms/${host.code}`)).toBeNull();
+  });
+
+  it('page rechargée : le menu sait qui joue encore, et on y retourne', async () => {
+    const server = new Server();
+    const host = await open(server);
+    const guest = await enter(server, host.code, 'Basile');
+    await pass(300);
+    // Le navigateur de Basile se ferme d'un coup.
+    guest.c.cut();
+    guest.s.leave();
+    await pass(300);
+    expect(await whoIsIn(new Client(server), host.code)).toEqual(['Alix']);
+    const back = await enter(server, host.code, 'Basile2');
+    await pass(3500);
+    expect(Object.keys(host.s.state.players).sort()).toEqual(['p_Basile2', 'p_hote']);
+    expect(view(back.s.state)).toEqual(view(host.s.state));
+    expect(await whoIsIn(new Client(server), 'ZZZZ')).toEqual([]);
+  });
+
+  it('la dernière salle est oubliée au bout de quelques heures', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    expect(lastRoom()).toBeNull();
+    rememberRoom('ABCD', 'Chez Net');
+    expect(lastRoom()).toMatchObject({ code: 'ABCD', shop: 'Chez Net' });
+    expect(lastRoom(Date.now() + ROOM_MEMORY_MS + 1)).toBeNull();
+    store.set('lib_salle_v1', '{"code":"../x"}');
+    expect(lastRoom()).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('tout le monde part au même moment : la salle s’efface quand même', async () => {

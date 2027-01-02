@@ -49,6 +49,26 @@ export function deleteSave(id: string) {
   localStorage.setItem(INDEX, JSON.stringify(listSaves().filter((x) => x.id !== id)));
 }
 
+/* ---- Dernière partie à plusieurs ------------------------------------------ */
+
+/** Page rechargée, coupure, mauvais clic : de quoi retrouver ses amis sans retaper le code. */
+export interface LastRoom { code: string; shop: string; at: number }
+const ROOM = 'lib_salle_v1';
+/** Au-delà, la salle est sûrement fermée depuis longtemps. */
+export const ROOM_MEMORY_MS = 4 * 3600e3;
+
+export function rememberRoom(code: string, shop: string) {
+  try { localStorage.setItem(ROOM, JSON.stringify({ code, shop, at: Date.now() } satisfies LastRoom)); } catch { /* stockage bloqué : tant pis */ }
+}
+export function lastRoom(now = Date.now()): LastRoom | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(ROOM) || 'null') as LastRoom | null;
+    return r && /^[A-Z]{4}$/.test(r.code) && now - r.at < ROOM_MEMORY_MS ? r : null;
+  } catch {
+    return null;
+  }
+}
+
 /** À la reprise, plus personne n'est en jeu : chacun repose ce qu'il portait. */
 export function withoutPlayers(s: GameState): GameState {
   for (const id of Object.keys(s.players)) {

@@ -13,7 +13,7 @@ import { MAX_PLAYERS } from '../data/progression';
 import { apply } from '../sim/commands';
 import { releasePlayer } from '../sim/day';
 import type { Rnd } from '../sim/rng';
-import { newPlayer } from '../sim/state';
+import { emit, newPlayer } from '../sim/state';
 import { tick } from '../sim/tick';
 import type { Command, GameEvent, GameState, Result } from '../sim/types';
 import { VERSION, type Flat, decode, diff, encode, flatten, nest } from './codec';
@@ -361,7 +361,9 @@ export class Session {
     if (this.role === 'hote') {
       for (const [pid, w] of Object.entries(who)) {
         this.missingSince.delete(pid);
-        if (!this.state.players[pid] && Object.keys(this.state.players).length < MAX_PLAYERS) this.state.players[pid] = this.freshPlayer(pid, w);
+        if (this.state.players[pid] || Object.keys(this.state.players).length >= MAX_PLAYERS) continue;
+        const p = this.state.players[pid] = this.freshPlayer(pid, w);
+        emit(this.state, 'arrive', { by: pid, t: `${p.name} pousse la porte du magasin !` });
       }
       this.guard(Object.keys(who).every((id) => id === this.me));
       this.bump();
@@ -376,8 +378,7 @@ export class Session {
       const since = this.missingSince.get(pid);
       if (since === undefined) this.missingSince.set(pid, now);
       else if (now - since > 2500) {
-        releasePlayer(this.state, pid);
-        delete this.state.players[pid];
+        sayGoodbye(this.state, pid);
         delete this.state.acks[pid];
         this.tracks.delete(pid);
         this.missingSince.delete(pid);
@@ -496,9 +497,9 @@ export class Session {
     for (const { cmd } of this.pending) apply(s, this.me, cmd);
     this.pending = [];
     this.outbox = [];
-    if (old && old !== this.me) { releasePlayer(s, old); delete s.players[old]; }
-    this.state = s;
     this.seen = s.seq.ev;
+    if (old && old !== this.me) sayGoodbye(s, old);
+    this.state = s;
     this.role = 'hote';
     this.host = this.me;
     this.acc = 0;
@@ -558,13 +559,27 @@ export class Session {
     if (alone && this.role === 'hote') { void backend.remove(room).catch(() => {}); return; }
     const out: Record<string, unknown> = { [`who/${this.me}`]: null, [`pos/${this.me}`]: null };
     if (this.role === 'hote') {
-      releasePlayer(this.state, this.me);
-      delete this.state.players[this.me];
+      sayGoodbye(this.state, this.me);
       for (const [path, v] of Object.entries(diff(this.base, encode(this.state)))) out[`g/${this.me}/${path}`] = v;
     }
     // Partis tous en même temps : le dernier efface la salle.
     void backend.update(root, out).then(() => backend.get(`${root}/who`)).then((who) => (who ? undefined : backend.remove(room))).catch(() => {});
   }
+}
+
+/** Quelqu'un s'en va : il repose ce qu'il portait, et les autres l'apprennent. */
+function sayGoodbye(s: GameState, pid: string) {
+  const p = s.players[pid];
+  if (!p) return;
+  releasePlayer(s, pid);
+  delete s.players[pid];
+  emit(s, 'depart', { by: pid, t: `${p.name} a quitté le magasin.` });
+}
+
+/** Prénoms de ceux qui jouent en ce moment dans cette salle ; vide si elle est fermée. */
+export async function whoIsIn(backend: Backend, code: string): Promise<string[]> {
+  const who = await withTimeout(backend.get(`${roomPath(code)}/lib/who`), JOIN_TIMEOUT_MS).catch(() => null);
+  return Object.values(readWho(who)).sort((a, b) => a.at - b.at).map((w) => w.name);
 }
 
 const envKey = (json: string | undefined) => (json ?? '').replace(/"(minute|clock)":-?[\d.e-]+,?/g, '');

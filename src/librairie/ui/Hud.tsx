@@ -19,7 +19,7 @@ import type { Play } from './play';
 import { usePrefs } from './prefs';
 import { Equipiers, Roue } from './Team';
 
-const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣', visite: '✨', fanfare: '🎺', passe: '🤲', tope: '🙌', defi: '🎯' };
+const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣', visite: '✨', fanfare: '🎺', passe: '🤲', tope: '🙌', defi: '🎯', arrive: '👋', depart: '🚪' };
 
 /** Sommes qui s'envolent à côté de la caisse. */
 function Gains({ money }: { money: number }) {
@@ -108,8 +108,8 @@ function Objectifs({ play }: { play: Play }) {
   );
 }
 
-/** Un signe se voit déjà au-dessus de la tête : ici, seulement ceux des autres, et les cartons qu'on me donne. */
-const keepNews = (e: GameEvent, me: string) => (e.k === 'chat' ? 12000 : e.k === 'signe' ? (e.by === me ? null : 7000) : e.k === 'passe' ? (e.to === me ? 4000 : null) : e.t && e.k !== 'niveau' && e.k !== 'trophee' && ICONS[e.k] ? (e.k === 'evenement' ? 10000 : 6000) : null);
+/** Un signe se voit déjà au-dessus de la tête : ici, seulement ceux des autres, et les cartons qu'on me donne. Ma propre arrivée, je la connais. */
+const keepNews = (e: GameEvent, me: string) => (e.k === 'chat' ? 12000 : e.k === 'signe' ? (e.by === me ? null : 7000) : e.k === 'passe' ? (e.to === me ? 4000 : null) : e.k === 'arrive' && e.by === me ? null : e.t && e.k !== 'niveau' && e.k !== 'trophee' && ICONS[e.k] ? (e.k === 'evenement' ? 10000 : 6000) : null);
 function Messages({ play }: { play: Play }) {
   const list = useNews(play.session, (e) => keepNews(e, play.session.me), 5);
   return (

@@ -3,7 +3,7 @@ import { PROFILES } from '../data/people';
 import { type FurnitureId, TOYS, furnitureDef } from '../data/furniture';
 import { isPaper, product } from '../data/products';
 import { JOB_HANDS, JOB_LEGS, MARK_TIME, SIGNS, findSign } from '../data/team';
-import { saveGame } from '../net/saves';
+import { rememberRoom, saveGame } from '../net/saves';
 import type { Session } from '../net/session';
 import { startTicker } from '../net/ticker';
 import { type Action, type Choice, choiceFor } from '../sim/actions';
@@ -844,7 +844,9 @@ export class Play {
 
   save() {
     this.savedAt = this.time;
-    if (saveGame(this.session.state, this.saveAs) || this.warned) return;
+    const { state, code } = this.session;
+    if (code) rememberRoom(code, state.shop.name);
+    if (saveGame(state, this.saveAs) || this.warned) return;
     this.warned = true;
     this.say('Ton navigateur refuse la sauvegarde : ta partie s’effacera en fermant la page.');
   }

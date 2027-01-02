@@ -238,7 +238,7 @@ ordinateur (clavier + souris), **seul ou jusqu'à 6 dans le même magasin**.
   (scanner, rendre la monnaie, carte), demander la carte d'identité pour le tabac et les billets à gratter, remettre les
   colis, puis clôturer et lire *Le Bilan du soir*. Un tutoriel accompagne le premier jour.
 - **Progresser** : 25 rayons à débloquer (139 articles : bonbons, magazines, boissons, loterie, colis, BD, tabac,
-  chocolaterie, fleurs, jeux de société…), 41 meubles à placer soi-même, 4 agrandissements, décor, employés, prix, avis
+  chocolaterie, fleurs, jeux de société…), 41 meubles à placer soi-même, 3 agrandissements, décor, employés, prix, avis
   des clients, prêt à la banque.
 - **Arbre de compétences** (touche **C**) : 36 compétences en 5 branches (Caisse, Rayons, Commerce, Équipe, Quartier).
   Un point à chaque niveau, 1 à 3 par trophée (61 trophées) et un par projet de la place. On peut tout recommencer ; une fois
@@ -256,7 +256,8 @@ ordinateur (clavier + souris), **seul ou jusqu'à 6 dans le même magasin**.
   - **K** choisit un poste (caisse, rayons, livraisons, accueil), chacun avec son avantage ;
   - un défi d'équipe chaque jour, un palmarès chaque soir, et le lendemain commence quand tout le monde est prêt.
 
-  Plus on est, plus il vient de monde. Si l'hôte part, un autre joueur reprend la partie tout seul. La partie passe par
+  Plus on est, plus il vient de monde. Si l'hôte part, un autre joueur reprend la partie tout seul. Page rechargée ou
+  coupure : le menu propose *Retrouver les autres* pendant 4 h, sans retaper le code. La partie passe par
   `rooms/{CODE}/lib`, avec les **mêmes règles Firebase** que le quiz, et s'efface quand tout le monde est parti.
 - **Sauvegarde** : automatique, dans le navigateur (`localStorage`). Plusieurs librairies possibles.
 

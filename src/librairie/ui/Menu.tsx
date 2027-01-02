@@ -1,5 +1,5 @@
 /** Menu : nouvelle librairie, reprise d'une partie ou visite chez un ami. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NAME_MAX_LENGTH, PLAYER_COLORS } from '../../config/gameConfig';
 import { useAccount } from '../../lib/account';
@@ -8,8 +8,8 @@ import { defaultCharacter } from '../../utils/look';
 import { nextMonday } from '../data/calendar';
 import { CITIES, type CityId, city as cityOf } from '../data/cities';
 import { MAX_PLAYERS } from '../data/progression';
-import { type SaveInfo, deleteSave, listSaves, loadGame } from '../net/saves';
-import { JoinError, type Profile, Session } from '../net/session';
+import { type LastRoom, type SaveInfo, deleteSave, lastRoom, listSaves, loadGame } from '../net/saves';
+import { JoinError, type Profile, Session, whoIsIn } from '../net/session';
 import { euros, shortEuros } from '../sim/money';
 import { newGame } from '../sim/state';
 import { Btn, Saisie } from './bits';
@@ -44,6 +44,18 @@ function Qui() {
   );
 }
 
+/** La partie à plusieurs qu'on vient de quitter, s'il y reste du monde et une place. */
+function useLastRoom() {
+  const [room, setRoom] = useState<(LastRoom & { names: string[] }) | null>(null);
+  useEffect(() => {
+    const last = SOLO_ONLY ? null : lastRoom();
+    let gone = !last;
+    if (last) void whoIsIn(backend, last.code).then((names) => { if (!gone && names.length && names.length < MAX_PLAYERS) setRoom({ ...last, names }); });
+    return () => { gone = true; };
+  }, []);
+  return room;
+}
+
 const traffic = (t: number) => (t >= 1.15 ? 'beaucoup de monde' : t >= 1 ? 'du passage' : 'plutôt calme');
 
 export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => void; code: string; notice: string }) {
@@ -58,6 +70,7 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
   const [sure, setSure] = useState<string | null>(null);
   const [no3d, setNo3d] = useState(false);
   const last = saves[0];
+  const room = useLastRoom();
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   const go = (v: View) => { setError(''); setView(v); };
 
@@ -72,11 +85,11 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
     if (!s) { setError('Cette sauvegarde est abîmée, impossible de l’ouvrir.'); return; }
     onPlay({ session: new Session(s, { backend, profile }), guest: !!info.guest });
   };
-  const join = () => {
-    if (code.length !== 4 || busy) return;
+  const join = (to = code) => {
+    if (to.length !== 4 || busy) return;
     setBusy(true);
     setError('');
-    Session.join(code, { backend, profile })
+    Session.join(to, { backend, profile })
       .then((session) => onPlay({ session, guest: !listSaves().some((x) => x.id === session.state.shop.id && !x.guest) }))
       .catch((err) => { setError(err instanceof JoinError ? err.message : 'Impossible de rejoindre cette librairie.'); setBusy(false); });
   };
@@ -100,6 +113,7 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
 
         {view === 'accueil' && (
           <div className="lib-liste">
+            {room && <Btn tone="cobalt" className="grand deux-lignes" disabled={busy} onClick={() => join(room.code)}>{busy ? 'On pousse la porte…' : 'Retrouver les autres'}<small>{room.shop}, avec {new Intl.ListFormat('fr').format(room.names)}</small></Btn>}
             {last && <Btn tone="tomate" className="grand deux-lignes" onClick={() => resume(last)}>Continuer<small>{last.name}, {cityOf(last.city).name} · jour {last.day}</small></Btn>}
             <Btn tone={last ? 'papier' : 'tomate'} className="grand" onClick={() => go('nouvelle')}>Ouvrir une nouvelle librairie</Btn>
             {saves.length > 1 && <Btn onClick={() => go('parties')}>Mes librairies ({saves.length})</Btn>}
@@ -123,11 +137,11 @@ export function Menu({ onPlay, code: invited, notice }: { onPlay: (s: Start) => 
         )}
 
         {view === 'rejoindre' && (
-          <Saisie className="lib-carton" onOk={join}>
+          <Saisie className="lib-carton" onOk={() => join()}>
             <label className="lib-champ code">Le code de ton ami<input value={code} maxLength={4} autoFocus autoComplete="off" spellCheck={false} placeholder="ABCD" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} /></label>
             <p className="muet">Il le trouve dans le jeu, avec Échap puis « Jouer à plusieurs ». Jusqu’à {MAX_PLAYERS} dans le même magasin.</p>
             {!known && <Qui />}
-            <div className="lib-choix fin">{back}<Btn tone="tomate" className="grand" onClick={join} disabled={code.length !== 4 || busy}>{busy ? 'On pousse la porte…' : 'Entrer'}</Btn></div>
+            <div className="lib-choix fin">{back}<Btn tone="tomate" className="grand" onClick={() => join()} disabled={code.length !== 4 || busy}>{busy ? 'On pousse la porte…' : 'Entrer'}</Btn></div>
           </Saisie>
         )}
 

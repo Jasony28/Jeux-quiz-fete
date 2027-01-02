@@ -51,6 +51,8 @@ export const NOISES: Record<Sound, (k: Kit) => void> = {
   passe: (k) => { k.noise(0, 0.17, 0.36, 700, 0.9, 'bandpass', 1900); k.tone(170, 0.14, 0.08, 0.2, 'sine', 80); },
   tope: (k) => { k.noise(0, 0.03, 0.55, 1500, 0.7); k.noise(0.006, 0.1, 0.3, 850, 0.8); k.tone(230, 0, 0.05, 0.18, 'triangle', 120); notes(k, [79, 84, 88], 0.055, 0.07, 'triangle', 0.2, 0.1); },
   defi: (k) => { notes(k, [67, 72, 79], 0.12, 0.13, 'triangle', 0.3); notes(k, [55, 60], 0.24, 0.07, 'sine', 0.45); },
+  arrive: (k) => { bell(k, 1480, 0, 0.1, 0.6); bell(k, 1976, 0.13, 0.1, 0.9); },
+  depart: (k) => { bell(k, 1245, 0, 0.09, 0.6); bell(k, 988, 0.15, 0.08, 0.8); },
   info: (k) => k.tone(880, 0, 0.1, 0.07),
   alerte: (k) => { k.tone(208, 0, 0.2, 0.14, 'square', 196); k.tone(208, 0.25, 0.3, 0.14, 'square', 165); },
   chat: (k) => k.tone(620, 0, 0.07, 0.13, 'sine', 930),
@@ -96,6 +98,6 @@ export const NOISES: Record<Sound, (k: Kit) => void> = {
 export const TRIM: Record<Sound, number> = {
   pas: 4.3, touche: 4.3, choix: 4, ouvrir: 3.1, fermer: 2.5, prend: 3, pose: 2.2, piece: 1.7, bip: 1.9, lache: 1, recycle: 0.88,
   cloche: 1, encaisse: 0.74, info: 4.8, erreur: 3.1, valide: 2, chat: 3.9, achat: 1.8, pourboire: 1.5, coursier: 1.4, meuble: 1.2, camion: 4.5, frites: 0.84, ronron: 5.9,
-  signe: 2.6, passe: 1.9, tope: 2.2, defi: 1.9, visite: 1.8, fanfare: 2.5, objectif: 1.8, bravo: 1.9, apprend: 1.8, evenement: 1.9, attrape: 1.8, ouvre: 1.6, ferme: 2.5, jour: 2.2, niveau: 1.7, trophee: 2.2, alerte: 2.6, vol: 4.7,
+  signe: 2.6, passe: 1.9, tope: 2.2, defi: 1.9, arrive: 1.1, depart: 1.3, visite: 1.8, fanfare: 2.5, objectif: 1.8, bravo: 1.9, apprend: 1.8, evenement: 1.9, attrape: 1.8, ouvre: 1.6, ferme: 2.5, jour: 2.2, niveau: 1.7, trophee: 2.2, alerte: 2.6, vol: 4.7,
   piano: 1.3, aquarium: 2.1, zinneke: 1.9, mappemonde: 4.4, borne: 3.2, fontaine: 2, photomaton: 2.4, horloge: 3.6, velo: 3.2, jukebox: 1.5,
 };
