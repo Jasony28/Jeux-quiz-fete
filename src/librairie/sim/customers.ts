@@ -10,6 +10,7 @@ import { findPath, gridOf } from './nav';
 import { type Rnd, between, intBetween, pickOne } from './rng';
 import { DEPTH, DOOR, WALK_Z, angleOf, capacity, shopWidth, spotFor, tillSpots } from './space';
 import { rankOf, skill } from './skills';
+import { squareSum } from './square';
 import { IMPULSE_REACH, behindCounter } from './reach';
 import { arrival, charm, emit, hasStaff, level, newId, poseAt, priceOf, restock, today } from './state';
 import type { Bubble, Customer, GameState, Mover, Till, Wish } from './types';
@@ -128,7 +129,7 @@ export function spawnCustomer(s: GameState, rnd: Rnd, forced?: CustomerType): Cu
   const side = rnd() < 0.5 ? -13 : shopWidth(s.eco.size) + 11;
   const c: Customer = {
     id: newId(s, 'p'), name: `${pickOne(FIRST_NAMES, rnd)} ${pickOne(LAST_NAMES, rnd)}`, type, birth, look: CUSTOMER_TYPES.indexOf(type) * LOOKS_PER_TYPE + intBetween(0, LOOKS_PER_TYPE - 1, rnd),
-    step: 'cherche', wishes, bag: [], target: null, ask: counter ? { k: 'produit', p: counter } : null, mood: Math.round(72 + charm(s) * 0.5 + skill(s, 'accueil')), next: 0, queued: 0,
+    step: 'cherche', wishes, bag: [], target: null, ask: counter ? { k: 'produit', p: counter } : null, mood: Math.round(72 + charm(s) * 0.5 + skill(s, 'accueil') + squareSum(s, 'mood')), next: 0, queued: 0,
     thief: level(s) >= 4 && type !== 'senior' && rnd() < 0.045 * (1 - skill(s, 'lynx')), shooed: false, say: null, gripe: null, x: side, z: WALK_Z, a: 0, move: null,
   };
   if (!c.thief && !c.ask && s.eco.licences.includes('colis') && rnd() < 0.24) {
@@ -328,7 +329,7 @@ export function updateCustomer(s: GameState, c: Customer, rnd: Rnd) {
       const till = Object.values(s.tills).find((t) => t.queue.includes(c.id));
       if (!till) return joinQueue(s, c, rnd);
       const waited = clock - c.queued;
-      const patience = PROFILES[c.type].patience * (0.7 + c.mood / 180) * (1 + skill(s, 'sourire'));
+      const patience = PROFILES[c.type].patience * (0.7 + c.mood / 180) * (1 + skill(s, 'sourire') + squareSum(s, 'patience'));
       if (waited > patience) return giveUp(s, c, rnd);
       if (waited > patience * 0.6 && c.gripe?.k !== 'slow') {
         c.gripe = { k: 'slow' };

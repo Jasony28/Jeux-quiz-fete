@@ -6,6 +6,7 @@ import { EXTENSIONS, STAFF_ROLES, type StaffRole } from '../data/progression';
 import { LICENCES, productsOf } from '../data/products';
 import { STORE_NAMES } from '../sim/actions';
 import { powerOf, rentOf } from '../sim/day';
+import { crowdMax } from '../sim/demand';
 import { euros, shortEuros } from '../sim/money';
 import { hireCost, speedOf, staffMax, wageOf, wagesOf } from '../sim/staff';
 import { charm, charmMax, hasLicence, level } from '../sim/state';
@@ -164,13 +165,14 @@ export function Magasin({ play }: { play: Play }) {
       </div>
       {next ? (
         <div className="lib-travaux">
-          <div><h3>{next.name}</h3><p>Le magasin passe de {width(now.width)} à {width(next.width)}. Le loyer augmente de {shortEuros(next.rent)} par jour.</p></div>
+          <div><h3>{next.name}</h3><p>Le magasin passe de {width(now.width)} à {width(next.width)}, et {next.crowd} clients y tiennent à la fois au lieu de {now.crowd}. Le loyer augmente de {shortEuros(next.rent)} par jour.</p></div>
           <Btn tone="jaune" className="grand" disabled={locked || s.eco.money < next.price} onClick={() => play.send({ k: 'extend' })}>{locked ? `Dès le niveau ${next.level}` : `Agrandir pour ${shortEuros(next.price)}`}</Btn>
         </div>
       ) : <p className="lib-vide">Tu occupes tout le pâté de maisons. La rue est à toi.</p>}
       <dl className="lib-lignes etroit">
         <div><dt>Loyer</dt><dd>{euros(rentOf(s))} par jour</dd></div>
         <div><dt>Électricité</dt><dd>{euros(powerOf(s))} par jour</dd></div>
+        <div><dt>Clients en même temps</dt><dd>{crowdMax(s)} au plus{s.stats.full > 0 && `, ${pluriel(s.stats.full, 'passant refoulé', 'passants refoulés')} aujourd’hui`}</dd></div>
         <div><dt>Ambiance (décoration)</dt><dd>{Math.round(charm(s))} sur {charmMax(s)}</dd></div>
       </dl>
       <Decor play={play} />

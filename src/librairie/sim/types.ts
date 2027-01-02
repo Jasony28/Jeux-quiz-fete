@@ -6,6 +6,7 @@ import type { FurnitureId } from '../data/furniture';
 import type { CustomerType } from '../data/people';
 import type { StaffRole } from '../data/progression';
 import type { LicenceId } from '../data/products';
+import type { ProjectId } from '../data/square';
 
 /** Montants en centimes. */
 export type Cents = number;
@@ -30,6 +31,8 @@ export interface Env {
   promo: LicenceId | null;
   /** Évènement du jour : clients du groupe déjà arrivés, ou contrôle déjà passé. */
   rush: number;
+  /** Visites du jour sur la place : « projet:joueur ». */
+  visits: string[];
 }
 
 export interface Eco { money: Cents; xp: number; /** Dernier niveau annoncé. */ lvl: number; /** Réputation, 0 à 100. */ rep: number; licences: LicenceId[]; size: number; /** Jours de crédit restants. */ loan: number; /** Réassort automatique du matin (compétence « Bras droit »). */ auto: boolean }
@@ -146,6 +149,8 @@ export interface DayStats {
   other: Cents;
   served: number;
   lost: number;
+  /** Passants qui n'ont pas pu entrer : magasin plein. */
+  full: number;
   visitors: number;
   items: number;
   fast: number;
@@ -167,7 +172,7 @@ export interface DayStats {
 }
 export interface DayReport {
   day: number; sales: Cents; goods: Cents; refund: Cents; commission: Cents; rent: Cents; power: Cents; wages: Cents; loan: Cents; bought: Cents; invest: Cents; fines: Cents; stolen: Cents;
-  unsold: Cents; other: Cents; lossChange: Cents; net: Cents; money: Cents; served: number; lost: number; visitors: number; rep: number; repChange: number; goalsDone: number; best: string | null; missing: string[]; star: string | null;
+  unsold: Cents; other: Cents; lossChange: Cents; net: Cents; money: Cents; served: number; lost: number; full: number; visitors: number; rep: number; repChange: number; goalsDone: number; best: string | null; missing: string[]; star: string | null;
 }
 export interface DayPoint { day: number; sales: Cents; net: Cents; served: number; rep: number; money: Cents }
 
@@ -176,7 +181,7 @@ export interface Goal { k: string; n: number; arg?: string; xp: number; cash: Ce
 
 export type EventKind =
   | 'cloche' | 'bip' | 'encaisse' | 'pose' | 'prend' | 'lache' | 'recycle' | 'camion' | 'niveau' | 'info' | 'bravo' | 'alerte' | 'chat' | 'ouvre' | 'ferme' | 'achat' | 'vol' | 'attrape' | 'frites'
-  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement';
+  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement' | 'visite' | 'fanfare';
 export interface GameEvent { i: number; k: EventKind; /** Auteur. */ by?: string; x?: number; z?: number; /** Montant ou valeur. */ v?: number; t?: string }
 
 export interface GameState {
@@ -208,6 +213,10 @@ export interface GameState {
   totals: Record<string, number>;
   requests: Request[];
   decor: Decor;
+  /** Projets de la place : somme versée, et jour d'inauguration (0 tant que tout n'est pas payé). */
+  square: Record<string, { paid: Cents; day: number }>;
+  /** Titres trouvés dans la boîte à livres. */
+  books: string[];
   /** Étape du tutoriel ; −1 = terminé. */
   tuto: number;
   events: GameEvent[];
@@ -262,6 +271,8 @@ export type Command =
   | { k: 'promo'; id: LicenceId | null }
   | { k: 'auto'; on: boolean }
   | { k: 'decor'; part: 'wall' | 'floor' | 'front'; id: string }
+  | { k: 'fund'; id: ProjectId; v: Cents }
+  | { k: 'visit'; id: ProjectId }
   | { k: 'rename'; name: string }
   | { k: 'skipTuto' }
   | { k: 'say'; t: string };

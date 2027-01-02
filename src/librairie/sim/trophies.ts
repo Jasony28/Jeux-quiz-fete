@@ -1,6 +1,7 @@
 /** Trophées : ce qu'on a déjà fait, et ceux qui viennent de tomber. */
 import { type CountKey, TROPHIES, type Trophy } from '../data/trophies';
 import { rankOf } from './skills';
+import { builtProjects } from './square';
 import { charm, emit } from './state';
 import type { GameState } from './types';
 import { SKILLS } from '../data/skills';
@@ -21,6 +22,8 @@ const NOW: Partial<Record<CountKey, (s: GameState) => number>> = {
   cat: (s) => Object.values(s.furniture).filter((f) => f.t === 'chat').length,
   skills: (s) => SKILLS.reduce((n, x) => n + rankOf(s, x.id), 0),
   decor: (s) => s.decor.owned.length,
+  projects: (s) => builtProjects(s).length,
+  books: (s) => s.books.length,
 };
 
 /** Où on en est pour un compteur. Le soir du bilan, la journée est déjà dans les totaux. */

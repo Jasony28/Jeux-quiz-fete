@@ -67,7 +67,7 @@ export const SKILLS: Skill[] = [
     ['contrat', 'Contrats malins', '✍️', [2, 1], ['recrutement'], [0.08, 0.16, 0.25], (v) => `Les salaires baissent de ${pct(v)}.`],
     ['prevoyance', 'Prévoyance', '🔎', [0, 2], ['formation'], [0.8], (v) => `Les rayonnistes remplissent dès qu’un emplacement descend sous ${pct(v)}, au lieu de 55 %.`],
     ['grande', 'Grande équipe', '🧑‍🤝‍🧑', [2, 2], ['contrat'], [1, 2], (v) => `${v} place${v > 1 ? 's' : ''} de plus pour chaque métier.`],
-    ['adjoint', 'Bras droit', '🗂️', [1, 3], ['prevoyance', 'grande'], [0.6], (v) => `Chaque matin, le réassort se commande et se livre tout seul, avec au plus ${pct(v)} de la caisse.`, 3],
+    ['adjoint', 'Bras droit', '🗂️', [1, 3], ['prevoyance', 'grande'], [0.6], (v) => `Chaque matin, il fait livrer de quoi tenir la journée, d’après les ventes de la veille, avec au plus ${pct(v)} de la caisse.`, 3],
   ]),
   ...branch('quartier', [
     ['adresse', 'Bonne adresse', '📍', [1, 0], [], [0.04, 0.08, 0.12], (v) => `Il passe ${pct(v)} de clients en plus.`],

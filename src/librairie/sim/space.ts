@@ -158,12 +158,13 @@ export function wallsOf(size: number): Rect[] {
   ];
 }
 /** Obstacles du trottoir et limites du quartier, pour les joueurs. */
-export function streetBlocks(size: number): Rect[] {
+/** `open` : la place d'en face est ouverte, le bord du trottoir est géré par `squareBlocks`. */
+export function streetBlocks(size: number, open = false): Rect[] {
   const w = shopWidth(size);
   return [
     { x0: -40, x1: -WALL, z0: DEPTH, z1: DEPTH + WALL },
     { x0: w + WALL, x1: 60, z0: DEPTH, z1: DEPTH + WALL },
-    { x0: -40, x1: 60, z0: SIDEWALK.z1 - 0.1, z1: SIDEWALK.z1 + 1 },
+    ...(open ? [] : [{ x0: -40, x1: 60, z0: SIDEWALK.z1 - 0.1, z1: SIDEWALK.z1 + 1 }]),
     { x0: -12, x1: -11, z0: DEPTH, z1: 13 },
     { x0: w + 8, x1: w + 9, z0: DEPTH, z1: 13 },
     rect(FRITKOT.x, FRITKOT.z, FRITKOT.w, FRITKOT.d),

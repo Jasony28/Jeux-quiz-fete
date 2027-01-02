@@ -1,10 +1,11 @@
 /** Trophées : chacun rapporte des points de compétence. */
 import { LICENCES } from './products';
+import { BOOKS, PROJECTS } from './square';
 
 /** Ce qu'on compte : des cumuls depuis l'ouverture, ou l'état du moment. */
 export type CountKey =
   | 'served' | 'sales' | 'best' | 'fast' | 'caught' | 'shooed' | 'parcels' | 'recycled' | 'requests' | 'goals' | 'perfect' | 'days' | 'feasts' | 'fries' | 'tips'
-  | 'rep' | 'shown' | 'licences' | 'size' | 'staff' | 'charm' | 'cat' | 'skills' | 'decor';
+  | 'rep' | 'shown' | 'licences' | 'size' | 'staff' | 'charm' | 'cat' | 'skills' | 'decor' | 'projects' | 'books';
 export type TrophyGroup = 'ventes' | 'service' | 'quartier' | 'magasin';
 export const TROPHY_GROUPS: [TrophyGroup, string][] = [['ventes', 'Les affaires'], ['service', 'Le métier'], ['quartier', 'Le quartier'], ['magasin', 'Le magasin']];
 
@@ -53,6 +54,11 @@ export const TROPHIES: Trophy[] = [
     ['💯', 'Cent jours', 'Tenir 100 jours', 'days', 100, 2],
     ['🎉', 'Calendrier en main', 'Être ouvert pendant 5 fêtes', 'feasts', 5],
     ['🍟', 'Client de Fernand', 'Manger 10 cornets de frites', 'fries', 10],
+    ['🧱', 'Première pierre', 'Inaugurer un projet sur la place', 'projects', 1],
+    ['⛲', 'Mécène du quartier', 'Inaugurer 5 projets sur la place', 'projects', 5, 2],
+    ['🎀', 'La plus belle place du pays', 'Terminer toute la place', 'projects', PROJECTS.length, 3],
+    ['📖', 'Rat de boîte à livres', 'Dénicher 8 titres rares', 'books', 8],
+    ['🦉', 'Bibliothèque complète', 'Dénicher les 20 titres rares', 'books', BOOKS.length, 2],
   ]),
   ...group('magasin', [
     ['🧺', 'De tout un peu', 'Exposer 25 articles différents en même temps', 'shown', 25],

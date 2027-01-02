@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { UNSOLD_REFUND } from '../data/progression';
 import { LICENCES, type LicenceId, type Product, isPaper, product } from '../data/products';
 import { findNeighbour } from '../data/neighbours';
-import { homesOf, priceOpinion, restockPlan, shelfRoom } from '../sim/advice';
+import { demandOf, homesOf, priceOpinion, restockPlan, shelfRoom } from '../sim/advice';
 import { boostFor, boosts } from '../sim/demand';
 import { deliverySeconds, freeFrom, orderCost } from '../sim/commands';
 import { orderRate, papersCost } from '../sim/day';
@@ -34,7 +34,7 @@ export function Commander({ play }: { play: Play }) {
   const { full, goods, fee, total } = orderCost(s, lines);
   // Ce que les voisins attendent encore : à ne pas oublier dans la commande.
   const wanted = new Map(s.requests.flatMap((r) => stillWanted(r).map(({ p, n }) => [p.id, { n, who: findNeighbour(r.who) }] as const)));
-  const plan = () => { const extra = restockPlan(s, (s.eco.money - total - 500) / orderRate(s)); setCart({ ...cart, ...Object.fromEntries(extra.map(([p, n]) => [p, (cart[p] ?? 0) + n])) }); play.sounds.play(extra.length ? 'valide' : 'erreur'); };
+  const plan = () => { const extra = restockPlan(s, (s.eco.money - total - 500) / orderRate(s), demandOf(s.stats)); setCart({ ...cart, ...Object.fromEntries(extra.map(([p, n]) => [p, (cart[p] ?? 0) + n])) }); play.sounds.play(extra.length ? 'valide' : 'erreur'); };
   const order = () => { if (play.send({ k: 'order', lines }).ok) setCart({}); };
   const orders = Object.values(s.orders);
   return (

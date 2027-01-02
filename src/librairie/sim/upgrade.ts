@@ -9,13 +9,16 @@ import type { GameState } from './types';
 const OLD_STAFF = 49;
 
 export function upgrade(s: GameState): GameState {
-  s.env = { ...s.env, promo: s.env.promo ?? null, rush: s.env.rush ?? 0 };
+  s.env = { ...s.env, promo: s.env.promo ?? null, rush: s.env.rush ?? 0, visits: s.env.visits ?? [] };
   s.eco = { ...s.eco, auto: s.eco.auto ?? true };
   s.stats = { ...emptyStats(s.eco.rep), ...s.stats };
+  if (s.report) s.report.full ??= 0;
   s.skills ??= {};
   s.trophies ??= {};
   s.requests ??= [];
   s.decor ??= { ...DEFAULT_DECOR, owned: [] };
+  s.square ??= {};
+  s.books ??= [];
   // Les journées déjà vécues comptent pour les trophées.
   s.totals ??= {
     served: s.history.reduce((n, d) => n + d.served, 0), sales: s.history.reduce((n, d) => n + d.sales, 0), best: s.history.reduce((n, d) => Math.max(n, d.sales), 0),

@@ -9,8 +9,12 @@ import { Btn, Etoiles, Photo } from './bits';
 import { pluriel, useTick } from './hooks';
 import type { Play } from './play';
 
+/** En dessous, ça ne vaut pas la peine d'en parler. */
+const FULL_NOTE = 5;
 function headline(r: DayReport): [title: string, lead: string] {
-  const people = `${pluriel(r.served, 'client servi', 'clients servis')}${r.lost ? `, ${r.lost} ${r.lost > 1 ? 'repartis' : 'reparti'} sans rien` : ', et personne de déçu'}.`;
+  const served = `${pluriel(r.served, 'client servi', 'clients servis')}${r.lost ? `, ${r.lost} ${r.lost > 1 ? 'repartis' : 'reparti'} sans rien` : ', et personne de déçu'}.`;
+  const full = r.full > FULL_NOTE ? ` Et ${r.full} passants n’ont pas pu entrer : le magasin était plein.` : '';
+  const people = served + full;
   if (r.fines) return ['L’amende fait mal', `Un mineur servi au comptoir, et la note tombe. ${people}`];
   if (r.net >= 30000) return ['Journée en or à la librairie', `Le quartier entier est passé. ${people}`];
   if (r.net >= 12000) return ['Les affaires tournent', `Le tiroir-caisse a chauffé toute la journée. ${people}`];

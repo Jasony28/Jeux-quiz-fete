@@ -8,6 +8,7 @@ import type { WeatherId } from '../data/calendar';
 import type { City } from '../data/cities';
 import { pickOne, seeded } from '../sim/rng';
 import { BIN, DEPTH, FRITKOT, HOUSES_Z, ROAD_END, SIDEWALK, WALL, shopWidth } from '../sim/space';
+import { CROSSING, SQUARE, onCrossing } from '../sim/square';
 import { Quads, brick, cobble, house, paving, row } from './masonry';
 import { windowDark, windowLit } from './shop';
 import { C, emoji, fit, glass, glow, outdoor, outdoorMap, paint, rounded, street } from './tools';
@@ -71,11 +72,13 @@ function tramKit(): Kit {
 
 export interface StreetView {
   group: Group;
-  update: (o: { minute: number; weather: WeatherId; time: number; clock: number; van: number; nextVan: number | null; eye: { x: number; z: number }; indoor: boolean }) => void;
+  update: (o: { minute: number; weather: WeatherId; time: number; clock: number; van: number; nextVan: number | null; eye: { x: number; z: number }; dt: number; /** Joueurs dans la rue : les voitures les laissent traverser. */ walkers: { x: number; z: number }[] }) => void;
   /** Couleur du ciel au ras des toits : celle du brouillard. */
   horizon: Color;
   /** Le tram passe : pour faire tinter sa cloche. */
   tramAt: () => number | null;
+  /** Il neige ? */
+  snowing: () => boolean;
   dispose: () => void;
 }
 
@@ -85,7 +88,8 @@ const PLATES: Partial<Record<City['id'], string>> = {
   dinant: 'Quai du Saxophone', spa: 'Rue des Sources', binche: 'Rue des Tambours', lln: 'Rue du Blocus',
 };
 
-export function buildStreet(size: number, place: City): StreetView {
+/** `crossing` : le passage piéton de la place est construit. */
+export function buildStreet(size: number, place: City, crossing = false): StreetView {
   const group = new Group();
   const W = shopWidth(size);
   const right = W + 50;
@@ -145,7 +149,7 @@ export function buildStreet(size: number, place: City): StreetView {
   const q = new Quads();
   const k = new Kit();
   const [lit, dark] = [new Kit(), new Kit()];
-  const across = row(LEFT, right, HOUSES_Z, -1, place.facades, `${place.id}-face`);
+  const across = row(LEFT, right, HOUSES_Z, -1, place.facades, `${place.id}-face`, [SQUARE.x0, SQUARE.x1]);
   for (const h of [...across, ...row(LEFT, right, DEPTH + WALL, 1, place.facades, `${place.id}-cote`, [-WALL, W + WALL])]) {
     house(q, k, lit, dark, h);
     if (h.shop) {
@@ -168,6 +172,8 @@ export function buildStreet(size: number, place: City): StreetView {
   add(lampHeads.build().mat!, lampMat);
   const rndTree = seeded(`${place.id}arbres`);
   for (let x = -14.5; x < right - 8; x += 9) {
+    // Rien devant la place : on doit la voir depuis le magasin.
+    if (x > SQUARE.x0 - 1 && x < SQUARE.x1 + 1) continue;
     const z = 19.6;
     k.cyl('#7a5638', 0.1, 0.15, 2.3, { p: [x, 1.15, z] });
     for (let i = 0; i < 5; i++) k.ball(pickOne(['#4f9a58', '#5eaa63', '#3f8a50'], rndTree), 0.62 + rndTree() * 0.28, { p: [x + (rndTree() - 0.5) * 1.1, 2.75 + rndTree() * 1.1, z + (rndTree() - 0.5) * 0.9] });
@@ -231,16 +237,21 @@ export function buildStreet(size: number, place: City): StreetView {
     const g = new Group();
     kitInto(carKit(c), g);
     group.add(g);
-    return { g, lane: i % 2 ? 1 : -1, period: 41 + i * 9.5, shift: i * 17, v: 7 + (i % 3) };
+    return { g, lane: i % 2 ? 1 : -1, period: 41 + i * 9.5, clock: i * 17, v: 7 + (i % 3) };
   });
   // Voitures garées en face
   const parked = new Group();
-  for (const [x, c] of [[-9, '#8ecae6'], [3.5, '#e9c46a'], [13, '#b5838d'], [22, '#6c757d']] as const) { const g = new Group(); kitInto(carKit(c), g); g.position.set(x, -0.12, 17.7); parked.add(g); }
+  for (const [x, c] of [[-16, '#8ecae6'], [-8.5, '#e9c46a'], [23, '#b5838d'], [30, '#6c757d']] as const) { const g = new Group(); kitInto(carKit(c), g); g.position.set(x, -0.12, 17.7); parked.add(g); }
   if (!place.tram) group.add(parked);
   let tram: Group | null = null;
   if (place.tram) { tram = new Group(); kitInto(tramKit(), tram); sign(1.6, 0.3, [6.08, 2.62, 0], Math.PI / 2, (g, w, h) => { g.fillStyle = C.encre; g.fillRect(0, 0, w, h); fit(g, '81  Fritland', 8, 10, w - 16, h - 20, { color: '#ffb703', lines: 1 }); }, tram); group.add(tram); }
   const TRAM_EVERY = 74;
   let tramX: number | null = null;
+  let tramClock = 0;
+  /** Secondes depuis que la camionnette a redémarré. */
+  let leaving = 0;
+  /** Le passage piéton est surélevé : les voitures montent dessus. */
+  const hump = (x: number) => { const k = Math.max(0, 1 - Math.max(CROSSING.x0 - x, x - CROSSING.x1, 0) / 1.5); return -0.12 + (crossing ? 0.1 * k : 0); };
 
   /* Pluie et neige : des traits et des flocons qui retombent sans cesse devant la caméra */
   const DROPS = 1500;
@@ -292,7 +303,8 @@ export function buildStreet(size: number, place: City): StreetView {
     group,
     horizon: skyMat.uniforms.low.value as Color,
     tramAt: () => tramX,
-    update({ minute, weather, time, clock, van: last, nextVan, eye }) {
+    snowing: () => snow.visible,
+    update({ minute, weather, time, clock, van: last, nextVan, eye, dt, walkers }) {
       const h = minute / 60;
       let i = 1;
       while (i < HOURS.length - 1 && HOURS[i][0] < h) i++;
@@ -324,18 +336,39 @@ export function buildStreet(size: number, place: City): StreetView {
       const since = clock - last;
       const until = nextVan === null ? Infinity : nextVan - clock;
       const stop = 4.4;
-      if (until < 3.2) { const u = until / 3.2; van.visible = true; van.position.set(stop - u * u * 34, -0.12, 13.15); } else if (since < 6.5) { const u = Math.max(0, since - 2.2); van.visible = true; van.position.set(stop + u * u * 2.1, -0.12, 13.15); } else van.visible = false;
+      const busy = walkers.some(onCrossing);
+      if (until < 3.2) { const u = until / 3.2; van.visible = true; leaving = 0; van.position.set(stop - u * u * 34, -0.12, 13.15); } else if (since < 2.2) { van.visible = true; leaving = 0; van.position.set(stop, -0.12, 13.15); } else if (van.visible) {
+        // Elle repart, mais pas sur les pieds de quelqu'un.
+        if (!busy || stop + leaving * leaving * 2.1 > CROSSING.x0) leaving += dt;
+        const x = stop + leaving * leaving * 2.1;
+        van.position.set(x, x > CROSSING.x0 - 2 && x < CROSSING.x1 + 2 ? hump(x) : -0.12, 13.15);
+        if (leaving > 4.3) van.visible = false;
+      }
+      /** Allure d'un véhicule : il freine avant le passage piéton, et derrière celui qui le précède. */
+      const pace = (front: number, way: 1 | -1, others: number[]) => {
+        const gaps = others.map((o) => (o - front) * way).filter((g) => g > -1);
+        if (busy) { const line = way > 0 ? CROSSING.x0 - 1.2 - front : front - CROSSING.x1 - 1.2; if (line > -0.6) gaps.push(line); }
+        return Math.max(0, Math.min(1, Math.min(...gaps, 9) / 4));
+      };
+      const onRoad = (x: number) => x < right + 4 && x > LEFT - 8;
+      const at = (c: (typeof cars)[number]) => { const u = (c.clock % c.period) * c.v - 48; return c.lane < 0 ? u : right - 2 - (u + 46); };
       for (const c of cars) {
-        const u = (time + c.shift) % c.period;
-        const x = u * c.v - 48;
-        c.g.visible = x < right + 4 && !(c.lane < 0 && van.visible);
-        c.g.position.set(c.lane < 0 ? x : right - 2 - (x + 46), -0.12, c.lane < 0 ? 13.35 : place.tram ? 16.3 : 15.6);
+        const way = c.lane < 0 ? 1 : -1;
+        const x = at(c);
+        // L'arrière des voitures devant, dans la même file.
+        const ahead = cars.flatMap((o) => (o !== c && o.lane === c.lane && onRoad(at(o)) && (at(o) - x) * way > 0 ? [at(o) - way * 2.4] : []));
+        // Quand la camionnette est attendue, personne d'autre ne s'engage dans sa file.
+        if (!(c.lane < 0 && x < LEFT - 8 && (until < 12 || van.visible))) c.clock += dt * pace(x + way * 1.9, way, ahead);
+        const now = at(c);
+        c.g.visible = onRoad(now) && !(c.lane < 0 && van.visible);
+        c.g.position.set(now, hump(now), c.lane < 0 ? 13.35 : place.tram ? 16.3 : 15.6);
         c.g.rotation.y = c.lane < 0 ? 0 : Math.PI;
         if (tram && c.lane > 0) c.g.visible = false;
       }
       if (tram) {
-        const u = time % TRAM_EVERY;
-        const x = right + 8 - u * 6.5;
+        const x0 = right + 8 - (tramClock % TRAM_EVERY) * 6.5;
+        tramClock += dt * pace(x0 - 6.1, -1, []);
+        const x = right + 8 - (tramClock % TRAM_EVERY) * 6.5;
         tram.visible = x > LEFT - 10;
         tramX = tram.visible ? x : null;
         tram.position.set(x, -0.12, 16.3);

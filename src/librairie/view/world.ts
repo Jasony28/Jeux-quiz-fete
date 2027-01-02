@@ -10,6 +10,7 @@ import { isPaper, product } from '../data/products';
 import type { Session } from '../net/session';
 import { SIGN, type Target } from '../sim/pick';
 import { BIKE, BIN, BOX, DEPTH, DOOR, FRITKOT, WALL, layout, slotsOf, tillSpots, toWorld } from '../sim/space';
+import { SPOTS, built, squareKey } from '../sim/square';
 import { heldBox, poseAt, stackHeight } from '../sim/state';
 import type { Furniture, Quarter } from '../sim/types';
 import { buildBike } from './bike';
@@ -20,6 +21,7 @@ import { Ink, type Quality } from './ink';
 import { Labels } from './labels';
 import { People, type Tag } from './people';
 import { type ShopView, buildShop } from './shop';
+import { type SquareView, buildSquare } from './square';
 import { type StreetView, buildStreet, fogOf } from './street';
 import { C, fontsReady } from './tools';
 
@@ -48,8 +50,10 @@ export class World {
   private readonly bike = buildBike();
   private shop: ShopView | null = null;
   private street: StreetView | null = null;
+  private square: SquareView | null = null;
   private shopKey = '';
   private streetKey = '';
+  private squareKey = '';
   private readonly furniture = new Map<string, { group: Group; key: string; born: number }>();
   private version = -1;
   private doors = 0;
@@ -123,12 +127,19 @@ export class World {
     this.version = this.session.version;
     const place = city(s.shop.city);
     printNews(`${s.shop.id}:${s.env.day}`, (p) => (isPaper(p) ? headlineOf(s.shop.seed, s.shop.start, s.env.day, s.shop.city, p.id) : null));
-    const streetKey = `${s.eco.size}:${place.id}`;
+    const streetKey = `${s.eco.size}:${place.id}:${built(s, 'paves')}`;
     if (streetKey !== this.streetKey) {
       this.streetKey = streetKey;
       if (this.street) { this.scene.remove(this.street.group); this.street.dispose(); }
-      this.street = buildStreet(s.eco.size, place);
+      this.street = buildStreet(s.eco.size, place, built(s, 'paves'));
       this.scene.add(this.street.group);
+    }
+    const places = `${place.id}:${squareKey(s)}`;
+    if (places !== this.squareKey) {
+      this.squareKey = places;
+      if (this.square) { this.scene.remove(this.square.group); this.square.dispose(); }
+      this.square = buildSquare(place, squareKey(s));
+      this.scene.add(this.square.group);
     }
     const shopKey = `${streetKey}:${s.shop.name}:${s.decor.wall},${s.decor.floor},${s.decor.front}`;
     if (shopKey !== this.shopKey) {
@@ -237,6 +248,7 @@ export class World {
       if (c) { const at = poseAt(c, this.session.clock()); const { x, z } = this.people.at(c.id) ?? at; frame(x, 0.02, z, 0.7, 1.75, 0.7, at.a); this.veil.visible = false; }
     } else if (t.k === 'velo') frame(BIKE.x, 0.02, BIKE.z, BIKE.w, 1.15, BIKE.d);
     else if (t.k === 'deco') { const f = s.furniture[t.f]; if (f) { const d = furnitureDef(f.t); frame(f.x, 0.01, f.z, d.w + 0.04, d.h, d.d + 0.04, (f.r * Math.PI) / 2); } }
+    else if (t.k === 'place') { const at = SPOTS[t.id]; frame(at.x, 0.02, at.z, at.w + 0.1, at.h, at.d + 0.1); }
     else if (t.k === 'fritkot') frame(FRITKOT.x, 0.05, FRITKOT.z, FRITKOT.w + 0.1, 2.6, FRITKOT.d + 0.1);
     if (t.k === 'fritkot' || t.k === 'bin' || t.k === 'velo' || t.k === 'deco') this.veil.visible = false;
   }
@@ -391,9 +403,9 @@ export class World {
     this.shop?.swing(this.doors);
     this.shop?.setTime(s.env.minute);
 
-    const indoor = eye.z < DEPTH;
     const arrivals = Object.values(s.orders).map((o) => o.at);
-    this.street?.update({ minute: s.env.minute, weather: s.env.weather, time: v.time, clock, van: s.env.van, nextVan: arrivals.length ? Math.min(...arrivals) : null, eye, indoor });
+    this.street?.update({ minute: s.env.minute, weather: s.env.weather, time: v.time, clock, van: s.env.van, nextVan: arrivals.length ? Math.min(...arrivals) : null, eye, dt: v.dt, walkers: [eye, ...session.others.flatMap((id) => session.poseOf(id) ?? [])] });
+    this.square?.update({ time: v.time, snow: !!this.street?.snowing() });
     const fog = this.scene.fog as Fog;
     [fog.near, fog.far] = fogOf(s.env.weather);
     if (this.street) fog.color.copy(this.street.horizon);
@@ -417,6 +429,7 @@ export class World {
     this.people.dispose();
     this.shop?.dispose();
     this.street?.dispose();
+    this.square?.dispose();
     this.bike.dispose();
     this.goods.dispose();
     this.cartons.dispose();

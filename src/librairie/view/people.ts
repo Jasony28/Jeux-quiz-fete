@@ -1,18 +1,21 @@
 /** Les personnages : clients, employés et autres joueurs. Ils reprennent les modèles des avatars du quiz. */
-import { BoxGeometry, Group, Mesh, type Object3D } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three';
 import { Kit } from '../../components/character3d/kit';
 import { type Model, buildModel } from '../../components/character3d/model';
 import { type Character, DEFAULT_LOOK, HAIR_COLORS, type Look } from '../../utils/look';
 import { PROFILES, STAFF_BASE, outfit } from '../data/people';
+import type { ProjectId } from '../data/square';
 import { isPaper, product } from '../data/products';
 import type { Pose } from '../net/session';
 import { hash } from '../sim/rng';
 import { BIKE, FRITKOT } from '../sim/space';
-import { poseAt } from '../sim/state';
+import { BENCHES, SPOTS, built } from '../sim/square';
+import { poseAt, today } from '../sim/state';
 import type { Bubble, GameState } from '../sim/types';
 import { boxMesh, parcelMesh } from './cartons';
 import { itemMesh } from './goods';
-import { C, solid } from './tools';
+import { STAGE, SWINGS, swingAngle } from './square';
+import { C, outdoor, solid } from './tools';
 
 const SCALE = 0.36;
 /** Durée d'affichage d'une bulle, en secondes de jeu. */
@@ -23,7 +26,7 @@ const ROOM = 0.9;
 /** Ce qu'il faut écrire au-dessus d'une tête. */
 export interface Tag { id: string; x: number; y: number; z: number; name?: string; color?: string; say?: Bubble; /** Signal d'attention. */ mark?: '📖' | '❗' | '⏳' | '📦' }
 
-type Gesture = 'repos' | 'marche' | 'porte' | 'lit' | 'tend' | 'regarde';
+type Gesture = 'repos' | 'marche' | 'porte' | 'lit' | 'tend' | 'regarde' | 'assis';
 interface Puppet {
   key: string;
   holder: Group;
@@ -41,6 +44,8 @@ interface Puppet {
   seen: number;
   size: number;
   offset: number;
+  /** Hauteur des pieds : assis, sur une estrade ou en plein saut. */
+  lift: number;
   /** Pas de côté pour contourner le joueur, et le côté choisi. */
   dodge: { x: number; z: number; side: number };
 }
@@ -100,7 +105,7 @@ export class People {
     let p = this.puppets.get(id);
     if (p && p.key !== key) { this.drop(id, p); p = undefined; }
     if (!p) {
-      p = { key, holder: new Group(), model: null, x, z, a, phase: 0, speed: 0, arms: 0, hold: null, holdKey: '', bought: false, lastStep: '', seen: 0, size, offset: (this.puppets.size * 1.7) % 6, dodge: { x: 0, z: 0, side: 0 } };
+      p = { key, holder: new Group(), model: null, x, z, a, phase: 0, speed: 0, arms: 0, hold: null, holdKey: '', bought: false, lastStep: '', seen: 0, size, offset: (this.puppets.size * 1.7) % 6, lift: 0, dodge: { x: 0, z: 0, side: 0 } };
       p.holder.scale.setScalar(size);
       this.group.add(p.holder);
       this.puppets.set(id, p);
@@ -147,7 +152,7 @@ export class People {
     const k = Math.min(1, dt * (Math.hypot(ox, oz) > Math.hypot(o.x, o.z) ? 18 : 6));
     o.x += (ox - o.x) * k;
     o.z += (oz - o.z) * k;
-    p.holder.position.set(x + o.x, 0, z + o.z);
+    p.holder.position.set(x + o.x, p.lift, z + o.z);
     p.holder.visible = Math.hypot(dx + o.x, dz + o.z) > 0.42;
   }
 
@@ -168,19 +173,20 @@ export class People {
     p.holder.rotation.y = p.a;
     const k = Math.min(1, p.speed / 1.1);
     p.phase += (p.speed * dt * 4.6) / p.size;
-    const raise = gesture === 'porte' || gesture === 'lit' || gesture === 'tend' ? 1 : 0;
+    const raise = gesture === 'porte' || gesture === 'lit' || gesture === 'tend' || gesture === 'assis' ? 1 : 0;
     p.arms += (raise - p.arms) * Math.min(1, dt * 9);
     if (!p.model) return;
     const { body, head, armR, armL, legR, legL } = p.model.bones;
     const swing = Math.sin(p.phase) * k;
     const breath = Math.sin(t * 1.9 + p.offset);
-    legR.rotation.set(swing * 0.75, 0, 0);
-    legL.rotation.set(-swing * 0.75, 0, 0);
+    const sit = gesture === 'assis' ? 1.42 : 0;
+    legR.rotation.set(swing * 0.75 - sit, 0, 0);
+    legL.rotation.set(-swing * 0.75 - sit, 0, 0);
     body.position.set(0, Math.abs(Math.cos(p.phase)) * 0.16 * k, 0);
     body.rotation.set(Math.min(0.2, p.speed * 0.045), 0, swing * 0.05);
     body.scale.set(1, 1 + breath * 0.008 * (1 - k), 1);
     const up = p.arms;
-    const reach = gesture === 'lit' ? -1.28 : gesture === 'tend' ? -1.5 : -1.12;
+    const reach = gesture === 'lit' ? -1.28 : gesture === 'tend' ? -1.5 : gesture === 'assis' ? -0.55 : -1.12;
     armR.rotation.set(-swing * 0.8 * (1 - up) + reach * up, 0, 0.16 * (1 - up) - (gesture === 'lit' ? 0.34 : 0.1) * up);
     armL.rotation.set(swing * 0.8 * (1 - up) + (gesture === 'tend' ? 0 : reach) * up, 0, -0.16 * (1 - up) + (gesture === 'lit' ? 0.34 : 0.1) * up);
     const look = gesture === 'regarde' ? Math.sin(t * 0.9 + p.offset) * 0.45 : Math.sin(t * 0.35 + p.offset) * 0.12 * (1 - k);
@@ -201,11 +207,47 @@ export class People {
     }
   }
 
+  /** La vie de la place : chaque projet terminé amène du monde. */
+  private villagers(s: GameState, t: number, dt: number) {
+    const on = (id: ProjectId) => built(s, id);
+    if (!on('paves')) return;
+    const who = (id: string, look: number, size: number, x: number, z: number, a: number, gesture: Gesture, lift = 0) => {
+      const p = this.puppet(`place-${id}`, `c${look}`, () => outfit(look), size, x, z, a);
+      p.lift = lift;
+      this.pose(p, t, dt, x, z, a, gesture);
+      return p;
+    };
+    // Deux promeneurs font le tour de la fontaine.
+    for (const [i, look] of [30, 24].entries()) { const [x, z, a] = stroll(t * (0.95 - i * 0.2) + i * 13, i === 1); who(`flane${i}`, look, 1, x, z, a, 'marche'); }
+    if (on('bancs')) {
+      // Assis, avec son journal.
+      const [x, z, a] = BENCHES[1];
+      const p = who('banc', 31, 1, x + Math.sin(a) * 0.1, z + Math.cos(a) * 0.1, a, 'assis', -0.28);
+      this.carry(p, 'lit:minute', () => { const g = new Group(); const o = itemMesh('minute'); o.position.set(0, 0.86, 0.36); o.rotation.set(-0.7, Math.PI, 0, 'YXZ'); g.add(o); return g; });
+    }
+    // Les enfants ne sortent pas avant huit heures.
+    if (on('jeux') && s.env.minute > 8 * 60) {
+      const kid = 0.72;
+      // Un enfant par balançoire : il suit la corde.
+      for (const i of [0, 1]) { const a = swingAngle(i, t); who(`bascule${i}`, [15, 18][i], kid, SWINGS.x + (i - 0.5) * SWINGS.gap, SWINGS.z - Math.sin(a) * SWINGS.len, 0, 'assis', SWINGS.y - Math.cos(a) * SWINGS.len - 0.42 * kid); }
+      who('saute', 20, kid, SPOTS.jeux.x - 0.2, SPOTS.jeux.z - 1.9, -1.9 + Math.sin(t * 0.4) * 0.5, 'repos', Math.max(0, Math.sin(t * 5)) * 0.22);
+    }
+    const { wd } = today(s);
+    if (on('kiosque') && (wd === 0 || wd === 6) && s.env.minute > 13 * 60 && s.env.minute < 19 * 60) {
+      for (const [i, look] of [50, 65, 3].entries()) {
+        const a = Math.PI + (i - 1) * 0.5;
+        const p = who(`fanfare${i}`, look, 1, SPOTS.kiosque.x + (1 - i) * 0.85, SPOTS.kiosque.z - 0.35 + Math.abs(i - 1) * 0.35, a + Math.sin(t * 2.2 + i) * 0.12, 'porte', STAGE + Math.abs(Math.sin(t * 2.6 + i)) * 0.03);
+        this.carry(p, `cuivre${i}`, () => instrument(i));
+      }
+    }
+  }
+
   /** Place tout le monde pour cette image et renvoie les bulles à afficher. */
   sync(s: GameState, clock: number, t: number, dt: number, me: string, eye: { x: number; z: number }, poseOf: (pid: string) => Pose | null, crowd = 0): Tag[] {
     this.frame++;
     this.eye = eye;
     this.extras(t, dt, crowd);
+    if (crowd) this.villagers(s, t, dt);
     const tags: Tag[] = [];
     const bubble = (b: Bubble | null) => (b && clock - b.at < BUBBLE && clock >= b.at - 0.5 ? b : undefined);
 
@@ -278,6 +320,30 @@ export class People {
     this.spare = [];
     this.puppets.clear();
   }
+}
+
+/** Promenade en boucle autour de la fontaine, en évitant bancs et kiosque. */
+const LOOP: [number, number][] = [[9.5, 22.4], [6.3, 23], [6, 25.3], [6, 29.8], [7.2, 32.2], [9.2, 32.2], [10.4, 29.8], [10.4, 25.2], [10.3, 22.9]];
+const LEGS = LOOP.map(([x, z], i) => { const [x1, z1] = LOOP[(i + 1) % LOOP.length]; return { x, z, dx: x1 - x, dz: z1 - z, len: Math.hypot(x1 - x, z1 - z) }; });
+const LAP = LEGS.reduce((n, l) => n + l.len, 0);
+function stroll(d: number, back: boolean): [x: number, z: number, a: number] {
+  let left = (((back ? -d : d) % LAP) + LAP) % LAP;
+  for (const l of LEGS) {
+    if (left <= l.len) { const k = left / l.len; return [l.x + l.dx * k, l.z + l.dz * k, Math.atan2(l.dx, l.dz) + (back ? Math.PI : 0)]; }
+    left -= l.len;
+  }
+  return [LOOP[0][0], LOOP[0][1], 0];
+}
+/** Trompette, tambour ou tuba. */
+function instrument(i: number): Group {
+  const k = new Kit();
+  const brass = '#f2c14e';
+  if (i === 1) k.add(new CylinderGeometry(0.2, 0.2, 0.2, 20), C.tomate, { p: [0, 0.6, 0.38], r: [0.3, 0, 0] }).add(new CylinderGeometry(0.205, 0.205, 0.03, 20), C.papier, { p: [0, 0.69, 0.41], r: [0.3, 0, 0] }).add(new CylinderGeometry(0.205, 0.205, 0.03, 20), C.papier, { p: [0, 0.51, 0.35], r: [0.3, 0, 0] });
+  else if (i === 0) k.add(new CylinderGeometry(0.018, 0.018, 0.42, 8).rotateX(Math.PI / 2), brass, { p: [0, 0.98, 0.5] }).add(new CylinderGeometry(0.1, 0.02, 0.16, 16).rotateX(Math.PI / 2), brass, { p: [0, 0.98, 0.78] }).add(new BoxGeometry(0.05, 0.11, 0.12), '#e0ab35', { p: [0, 0.95, 0.46] });
+  else k.add(new TorusGeometry(0.17, 0.05, 8, 20), brass, { p: [0, 0.78, 0.36] }).add(new CylinderGeometry(0.24, 0.05, 0.4, 18), brass, { p: [0.17, 1.12, 0.36] });
+  const g = new Group();
+  g.add(new Mesh(k.build().mat, outdoor));
+  return g;
 }
 
 /** Carton porté contre soi. */

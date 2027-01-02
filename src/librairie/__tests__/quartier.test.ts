@@ -10,7 +10,7 @@ import { xpForLevel } from '../data/progression';
 import { decode, encode } from '../net/codec';
 import { apply, orderCost } from '../sim/commands';
 import { queueSpots, spawnCustomer } from '../sim/customers';
-import { expectedCustomers, happening, wishList } from '../sim/demand';
+import { crowdMax, expectedCustomers, happening, wishList } from '../sim/demand';
 import { inspect, inspectionScore } from '../sim/inspection';
 import { drawRequest, loadBike, renewRequests, requestCash, requestFor } from '../sim/requests';
 import { seeded } from '../sim/rng';
@@ -38,6 +38,53 @@ function onDay(id: string): GameState {
   }
   throw new Error(`« ${id} » n’arrive jamais`);
 }
+
+describe('affluence', () => {
+  it('le magasin contient plus de monde quand il grandit et quand l’équipe grandit', () => {
+    const s = game();
+    s.players = { a: s.players.a };
+    const alone = crowdMax(s);
+    s.eco.size = 3;
+    expect(crowdMax(s)).toBe(alone * 2);
+    s.players.b = newPlayer('b', 'Basile', '#00f', null);
+    s.players.c = newPlayer('c', 'Chloé', '#0f0', null);
+    expect(crowdMax(s)).toBe(alone * 2 + 8);
+    // Les invités absents ne comptent pas.
+    s.players.c.online = false;
+    expect(crowdMax(s)).toBe(alone * 2 + 4);
+  });
+  it('magasin plein : les passants sont comptés, et la tablette propose d’agrandir', () => {
+    const s = game();
+    ok(s, { k: 'open' });
+    while (Object.keys(s.customers).length < crowdMax(s)) spawnCustomer(s, seeded(`foule${Object.keys(s.customers).length}`));
+    for (let i = 0; i < 12; i++) { s.env.nextCustomer = 0; for (const c of Object.values(s.customers)) { c.next = 1e9; c.move = null; } tick(s, 0.01, seeded('porte')); }
+    expect(s.stats.full).toBeGreaterThan(8);
+    expect(adviceFor(s).find((a) => a.tab === 'magasin')?.text).toMatch(/n’ont pas pu entrer/);
+  });
+  it('tous les bonus de passage comptent encore à haut niveau', () => {
+    const s = game();
+    s.eco.xp = xpForLevel(30);
+    const base = expectedCustomers(s);
+    s.skills.adresse = 3;
+    expect(expectedCustomers(s) / base).toBeCloseTo(1.12, 2);
+    // Mais le niveau seul n'attire pas sans fin : quinze niveaux de plus n'amènent presque personne.
+    s.eco.rep = 100;
+    const high = expectedCustomers(s);
+    s.eco.xp = xpForLevel(45);
+    expect(expectedCustomers(s) / high).toBeGreaterThan(1);
+    expect(expectedCustomers(s) / high).toBeLessThan(1.15);
+  });
+  it('une longue file fait proposer un comptoir de plus, ou quelqu’un pour le tenir', () => {
+    const s = game();
+    s.eco.xp = xpForLevel(12);
+    const till = Object.values(s.tills)[0];
+    till.by = 'a';
+    till.queue = ['x1', 'x2', 'x3', 'x4', 'x5'];
+    expect(adviceFor(s).find((a) => a.icon === '🧾')?.tab).toBe('meubles');
+    till.by = null;
+    expect(adviceFor(s).find((a) => a.icon === '🧾')?.tab).toBe('equipe');
+  });
+});
 
 describe('villes et fêtes', () => {
   it('chaque ville a des clients et un loyer', () => {

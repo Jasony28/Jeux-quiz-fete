@@ -6,11 +6,12 @@ import { BASE_POWER, EXTENSIONS, LOAN, MORNING_AT, OPEN_AT, UNSOLD_REFUND } from
 import { isPaper, product } from '../data/products';
 import { feastsOn } from '../data/calendar';
 import { goalsFor } from './goals';
-import { restockPlan } from './advice';
+import { type Demand, demandOf, restockPlan } from './advice';
 import { happening } from './demand';
 import { shortEuros } from './money';
 import { renewRequests } from './requests';
 import { rankOf, skill } from './skills';
+import { openings } from './square';
 import { addToTotals } from './trophies';
 import { seeded, intBetween } from './rng';
 import { addBox, allSlots, deliver, deliverPapers, emit, emptyStats, hasLicence, newId, parcelFree, rackFree, today } from './state';
@@ -77,7 +78,7 @@ export function endDay(s: GameState): Result {
   const players = Object.values(st.players).map((p) => ({ name: p.name, score: p.put * 0.2 + p.served * 3 + p.caught * 5 + p.recycled })).sort((a, b) => b.score - a.score);
   const report: DayReport = {
     day: s.env.day, sales: st.sales, goods: st.goods, refund, unsold, other: st.other, commission: st.commission, rent, power, wages, loan, bought: st.bought, invest: st.invest,
-    fines: st.fines, lossChange: st.lossChange, stolen: st.stolen, net, money: eco.money, served: st.served, lost: st.lost, visitors: st.visitors, rep: eco.rep, repChange: eco.rep - st.rep0,
+    fines: st.fines, lossChange: st.lossChange, stolen: st.stolen, net, money: eco.money, served: st.served, lost: st.lost, full: st.full, visitors: st.visitors, rep: eco.rep, repChange: eco.rep - st.rep0,
     goalsDone: s.goals.filter((g) => g.done).length, best: sold[0]?.[0] ?? null,
     missing: Object.entries(st.missing).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p]) => p), star: players.length > 1 && players[0].score > 0 ? players[0].name : null,
   };
@@ -100,7 +101,9 @@ export function nextDay(s: GameState): Result {
   env.minute = MORNING_AT;
   env.weather = weatherOf(s.shop.seed, s.shop.start, env.day);
   env.rush = 0;
+  env.visits = [];
   s.report = null;
+  const yesterday = demandOf(s.stats);
   s.stats = emptyStats(s.eco.rep);
   // Une fin de saison vide les étiquettes concernées ; les restes partent à prix coûtant.
   const { md } = today(s);
@@ -115,18 +118,19 @@ export function nextDay(s: GameState): Result {
   env.van = env.clock;
   s.goals = goalsFor(s);
   emit(s, 'camion', { t: s.eco.licences.includes('pains') ? 'Les journaux et les pistolets sont devant la vitrine.' : 'Les journaux du matin sont devant la vitrine.' });
-  helperOrder(s);
+  helperOrder(s, yesterday);
   renewRequests(s);
+  for (const x of openings(s)) emit(s, 'evenement', { t: `Inauguration : ${x.name} ! ${x.effect}` });
   const news = happening(s);
   if (news) emit(s, 'evenement', { t: `${news.name} ! ${news.tip}` });
   return OK;
 }
 
 /** Le bras droit a passé la commande à l'aube : elle arrive avec les journaux. */
-function helperOrder(s: GameState) {
+function helperOrder(s: GameState, yesterday: Demand) {
   if (!rankOf(s, 'adjoint') || !s.eco.auto) return;
   const rate = orderRate(s);
-  const lines = restockPlan(s, (s.eco.money * skill(s, 'adjoint')) / rate);
+  const lines = restockPlan(s, (s.eco.money * skill(s, 'adjoint')) / rate, yesterday);
   const cost = Math.round(lines.reduce((n, [p, k]) => n + product(p).cost * product(p).box * k, 0) * rate);
   if (!lines.length || cost > s.eco.money) return;
   s.eco.money -= cost;

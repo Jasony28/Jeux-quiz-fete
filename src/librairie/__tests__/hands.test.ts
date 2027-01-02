@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE, type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
 import { PRODUCTS, product } from '../data/products';
 import { choiceFor } from '../sim/actions';
-import { adviceFor, restockPlan } from '../sim/advice';
+import { adviceFor, demandOf, restockPlan } from '../sim/advice';
 import { backToWall, snapPlace } from '../sim/build';
 import { apply, orderCost, placementError } from '../sim/commands';
 import { type Ray, SIGN, type Target, floorPoint, pick, pickFurniture } from '../sim/pick';
@@ -168,6 +168,12 @@ describe('conseils', () => {
     expect(orderCost(s, plan).goods).toBeLessThanOrEqual(30000);
     for (const [p, n] of restockPlan(s, 2500)) expect(product(p).cost * product(p).box * n).toBeLessThanOrEqual(2500);
     expect(restockPlan(s, 0)).toEqual([]);
+    // Une grosse journée demande plus que des rayons pleins ; ce qui a manqué compte aussi.
+    const calm = Object.fromEntries(restockPlan(s, 1e9));
+    const [id] = Object.keys(calm);
+    const busy = Object.fromEntries(restockPlan(s, 1e9, demandOf({ sold: { [id]: 90 }, missing: { [id]: 10 } })));
+    expect(busy[id] * product(id).box).toBeGreaterThanOrEqual(100);
+    expect(busy[id]).toBeGreaterThan(calm[id]);
   });
   it('signale une licence sans meuble', () => {
     const s = game();

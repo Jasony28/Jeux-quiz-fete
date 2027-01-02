@@ -2,11 +2,13 @@
 import { TOYS, furnitureDef } from '../data/furniture';
 import { findNeighbour } from '../data/neighbours';
 import { type Store, isPaper, product } from '../data/products';
+import { findProject } from '../data/square';
 import { armful, friesPrice, friesSeconds } from './commands';
 import { REQUESTS_FROM, requestFor, stillWanted } from './requests';
 import { euros, shortEuros } from './money';
 import type { Target } from './pick';
 import { capacity } from './space';
+import { visited } from './square';
 import { heldBox, level, priceOf, slotRefusal } from './state';
 import type { Command, GameState } from './types';
 
@@ -109,6 +111,12 @@ export function choiceFor(s: GameState, pid: string, t: Target | null, yaw: numb
       }
       const next = stillWanted(s.requests[0])[0];
       return say(title, `${findNeighbour(s.requests[0].who).name} attend : ${next.n} × ${next.p.name}`, parcel || box ? null : { label: 'Voir les commandes', open: 'commandes' }, box ? 'Personne n’a commandé ça.' : null);
+    }
+    case 'place': {
+      const x = findProject(t.id);
+      if (!x?.visit) return null;
+      if (visited(s, x.id, pid)) return say(x.name, 'C’est fait pour aujourd’hui');
+      return box || parcel ? say(x.name, x.visit.detail, null, 'Il faut les mains libres.') : say(x.name, x.visit.detail, { label: x.visit.label, cmd: { k: 'visit', id: x.id } });
     }
     case 'deco': {
       const f = s.furniture[t.f];

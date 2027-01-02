@@ -1,7 +1,9 @@
 /** Ce que le joueur regarde : un rayon part de l'œil et s'arrête au premier objet utile. */
 import { type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, TOYS, furnitureDef } from '../data/furniture';
+import type { ProjectId } from '../data/square';
 import { BIKE, BIN, BOX, DEPTH, DOOR, FRITKOT, HEIGHT, WALL, slotsOf, wallsOf } from './space';
 import { poseAt } from './state';
+import { SPOTS, builtProjects } from './square';
 import type { Furniture, GameState } from './types';
 
 export type Target =
@@ -15,6 +17,8 @@ export type Target =
   | { k: 'client'; id: string }
   /** Meuble avec lequel on peut jouer : juke-box, piano, statue… */
   | { k: 'deco'; f: string }
+  /** Projet de la place où l'on peut faire quelque chose. */
+  | { k: 'place'; id: ProjectId }
   | { k: 'bin' } | { k: 'fritkot' } | { k: 'velo' } | { k: 'sign' }
   | { k: 'floor'; x: number; z: number };
 
@@ -81,6 +85,9 @@ export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target 
   see(turned(r, 0, BIN.x, 0, BIN.z, BIN.w, 1.35, BIN.d), { k: 'bin' }, FAR);
   see(turned(r, 0, FRITKOT.x, 0, FRITKOT.z, FRITKOT.w, 2.7, FRITKOT.d + 0.2), { k: 'fritkot' }, FAR);
   see(turned(r, 0, BIKE.x, 0, BIKE.z, BIKE.w, 1.25, BIKE.d + 0.1), { k: 'velo' }, FAR);
+
+  // De l'autre côté de la rue : inutile d'y penser depuis le magasin.
+  if (r.oz > 18) for (const x of builtProjects(s)) if (x.visit) { const at = SPOTS[x.id]; see(turned(r, 0, at.x, 0, at.z, at.w, at.h, at.d), { k: 'place', id: x.id }, FAR); }
 
   for (const b of Object.values(s.boxes)) {
     if (b.at.k === 'main') continue;

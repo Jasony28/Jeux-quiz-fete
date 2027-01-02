@@ -1,9 +1,11 @@
 /** La tablette de gestion : un onglet par tâche. */
 import type { FC } from 'react';
 import { LICENCES } from '../data/products';
+import { PROJECTS } from '../data/square';
 import { adviceFor } from '../sim/advice';
 import { euros } from '../sim/money';
 import { pointsLeft } from '../sim/skills';
+import { paidFor, projectLock } from '../sim/square';
 import { hasLicence, level } from '../sim/state';
 import type { GameState } from '../sim/types';
 import { Btn, Touche } from './bits';
@@ -14,12 +16,14 @@ import { Accueil, Avis, Comptes, Coop } from './TabOffice';
 import { Equipe, Licences, Magasin, Meubles } from './TabShop';
 import { Competences, Trophees } from './TabSkills';
 import { Quartier } from './TabNeighbours';
+import { Place } from './TabSquare';
 import { Commander, Matin, PrixTous } from './TabStock';
 
 const TABS: { id: Tab; icon: string; name: string; view: FC<{ play: Play }>; badge?: (s: GameState) => number }[] = [
   { id: 'accueil', icon: '🏠', name: 'Aujourd’hui', view: Accueil, badge: (s) => adviceFor(s).filter((a) => a.icon === '🛒' || a.icon === '🪑').length },
   { id: 'competences', icon: '🎓', name: 'Compétences', view: Competences, badge: (s) => Math.max(0, pointsLeft(s)) },
   { id: 'quartier', icon: '🚲', name: 'Quartier', view: Quartier, badge: (s) => s.requests.length },
+  { id: 'place', icon: '⛲', name: 'La place', view: Place, badge: (s) => PROJECTS.filter((x) => paidFor(s, x.id) < x.cost && !projectLock(s, x, level(s)) && s.eco.money >= x.cost - paidFor(s, x.id)).length },
   { id: 'commander', icon: '🛒', name: 'Commander', view: Commander },
   { id: 'matin', icon: '📰', name: 'Chaque matin', view: Matin },
   { id: 'prix', icon: '🏷️', name: 'Prix', view: PrixTous },

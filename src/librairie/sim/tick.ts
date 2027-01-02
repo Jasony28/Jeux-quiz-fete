@@ -1,12 +1,13 @@
 /** Un pas de simulation : seul l'hôte l'exécute, les autres reçoivent le résultat. */
-import { CLOSE_AT, MAX_CUSTOMERS, levelOf } from '../data/progression';
+import { CLOSE_AT, levelOf } from '../data/progression';
 import { LICENCES } from '../data/products';
 import { PROFILES } from '../data/people';
 import { skill } from './skills';
+import { squareSum } from './square';
 import { welcome } from './checkout';
 import { giveUp, queueSpots, resetTill, spawnCustomer, updateCustomer } from './customers';
 import { closeShop, receive } from './day';
-import { happening, nextArrival } from './demand';
+import { crowdMax, happening, nextArrival } from './demand';
 import { inspect } from './inspection';
 import { checkTrophies } from './trophies';
 import { TUTORIAL, goalText, goalValue } from './goals';
@@ -38,7 +39,7 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
   if (env.phase === 'ouvert') {
     const news = happening(s);
     // Un groupe débarque : ils entrent l'un derrière l'autre.
-    if (news?.rush && env.rush < news.rush.n && env.minute >= news.rush.at + (env.rush * news.rush.during) / news.rush.n && Object.keys(s.customers).length < MAX_CUSTOMERS + 5) {
+    if (news?.rush && env.rush < news.rush.n && env.minute >= news.rush.at + (env.rush * news.rush.during) / news.rush.n && Object.keys(s.customers).length < crowdMax(s) + 5) {
       if (!env.rush) emit(s, 'evenement', { t: news.text });
       env.rush++;
       spawnCustomer(s, rnd, news.rush.type);
@@ -46,7 +47,8 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
     if (news?.check && !env.rush && env.minute >= news.check) { env.rush = 1; inspect(s); }
     if (env.minute >= CLOSE_AT) closeShop(s);
     else if (env.clock >= env.nextCustomer) {
-      if (Object.keys(s.customers).length < MAX_CUSTOMERS) spawnCustomer(s, rnd);
+      if (Object.keys(s.customers).length < crowdMax(s)) spawnCustomer(s, rnd);
+      else s.stats.full++;
       env.nextCustomer = env.clock + nextArrival(s, rnd);
     }
   }
@@ -65,7 +67,7 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
     } else {
       const c = s.customers[t.c];
       const waited = env.clock - t.since;
-      if (waited > PROFILES[c.type].patience * (1 + skill(s, 'sourire')) * (t.by ? 2.4 : 1)) giveUp(s, c, rnd);
+      if (waited > PROFILES[c.type].patience * (1 + skill(s, 'sourire') + squareSum(s, 'patience')) * (t.by ? 2.4 : 1)) giveUp(s, c, rnd);
     }
   }
   for (const st of Object.values(s.staff)) updateStaff(s, st, rnd);

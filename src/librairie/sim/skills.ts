@@ -2,6 +2,7 @@
 import { SKILLS, type Skill, findSkill } from '../data/skills';
 import { levelOf } from '../data/progression';
 import { findTrophy } from '../data/trophies';
+import { squarePoints } from './square';
 import type { GameState } from './types';
 
 type Learned = Pick<GameState, 'skills'>;
@@ -9,8 +10,8 @@ export const rankOf = (s: Learned, id: string) => s.skills[id] ?? 0;
 /** Valeur de l'effet au rang appris ; `base` tant que la compétence est inconnue. */
 export const skill = (s: Learned, id: string, base = 0): number => findSkill(id)?.steps[rankOf(s, id) - 1] ?? base;
 
-/** Un point par niveau gagné, et ceux des trophées. */
-export const pointsEarned = (s: GameState) => levelOf(s.eco.xp) - 1 + Object.keys(s.trophies).reduce((n, id) => n + (findTrophy(id)?.points ?? 0), 0);
+/** Un point par niveau gagné, ceux des trophées et ceux de la place. */
+export const pointsEarned = (s: GameState) => levelOf(s.eco.xp) - 1 + Object.keys(s.trophies).reduce((n, id) => n + (findTrophy(id)?.points ?? 0), 0) + squarePoints(s);
 export const pointsSpent = (s: Learned) => SKILLS.reduce((n, x) => n + rankOf(s, x.id) * x.cost, 0);
 export const pointsLeft = (s: GameState) => pointsEarned(s) - pointsSpent(s);
 

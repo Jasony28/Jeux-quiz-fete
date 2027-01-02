@@ -18,7 +18,7 @@ import { heure, pluriel, useNews, useTick, useUi } from './hooks';
 import type { Play } from './play';
 import { usePrefs } from './prefs';
 
-const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣' };
+const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣', visite: '✨', fanfare: '🎺' };
 
 /** Sommes qui s'envolent à côté de la caisse. */
 function Gains({ money }: { money: number }) {

@@ -2,13 +2,17 @@
 import { DECORS, type DecorPart, decorKey } from '../data/decor';
 import { FURNITURE, type FurnitureId, furnitureDef } from '../data/furniture';
 import { LICENCES, PRODUCTS, licence, product } from '../data/products';
+import { PROJECTS } from '../data/square';
 import { EXTENSIONS, LOAN, STAFF_ROLES, type StaffRole } from '../data/progression';
 import { COUNTER_REACH, behindCounter } from '../sim/reach';
 import { customerAge } from '../sim/customers';
 import { apply, orderCost, placementError } from '../sim/commands';
 import { requestFor, stillWanted } from '../sim/requests';
 import type { Rnd } from '../sim/rng';
+import { cashToKeep } from '../sim/advice';
 import { learnable, rankOf } from '../sim/skills';
+import { paidFor, projectLock } from '../sim/square';
+import { staffMax } from '../sim/staff';
 import { shopWidth } from '../sim/space';
 import { allSlots, charm, charmMax, hasLicence, heldBox, level, newPlayer, sellable, slotRefusal, stockOf } from '../sim/state';
 import { tick } from '../sim/tick';
@@ -166,13 +170,19 @@ export class Bot {
     const reserve = 9000 + level(s) * 1500;
     if (s.eco.money < 4000 && level(s) >= LOAN.level && !s.eco.loan) this.do({ k: 'loan' });
     for (const l of LICENCES) if (!hasLicence(s, l.id) && level(s) >= l.level && s.eco.money > l.price + reserve) this.do({ k: 'licence', id: l.id });
-    const next = EXTENSIONS[s.eco.size + 1];
-    if (next && level(s) >= next.level && s.eco.money > next.price + reserve) this.do({ k: 'extend' });
+    const bigger = EXTENSIONS[s.eco.size + 1];
+    if (bigger && level(s) >= bigger.level && s.eco.money > bigger.price + reserve) this.do({ k: 'extend' });
     if (this.opts.staff !== false)
       for (const role of Object.keys(STAFF_ROLES) as StaffRole[]) {
         const r = STAFF_ROLES[role];
-        if (level(s) >= r.level && !Object.values(s.staff).some((x) => x.role === role) && s.eco.money > r.hire + reserve * 2) this.do({ k: 'hire', role });
+        const team = Object.values(s.staff).filter((x) => x.role === role).length;
+        // Un deuxième caissier dès qu'il y a un deuxième comptoir, un deuxième rayonniste quand les affaires tournent.
+        const wanted = role === 'caissier' ? Object.keys(s.tills).length : level(s) >= 22 ? 2 : 1;
+        if (level(s) >= r.level && team < Math.min(wanted, staffMax(s, role)) && s.eco.money > r.hire + reserve * 2) this.do({ k: 'hire', role });
       }
+    // La file déborde : un comptoir de plus.
+    const tills = Object.values(s.tills);
+    if (tills.length < 3 && level(s) >= furnitureDef('comptoir').level && tills.reduce((n, t) => n + t.queue.length, 0) / tills.length >= 5 && s.eco.money > furnitureDef('comptoir').price + reserve) this.place('comptoir');
     const stock = stockOf(s);
     const free = (p: string) => allSlots(s).some((r) => !r.slot.p && !slotRefusal(r.f, r.i, p));
     const want: Partial<Record<string, FurnitureId>> = { presse: 'murmag', sec: 'etagere', froid: 'frigo', cartes: 'tourniquet', livres: 'bibliotheque', comptoir: 'armoire', chaud: 'cafetiere', gel: 'congelateur', frais: 'vitrine', fleurs: 'etal' };
@@ -199,6 +209,14 @@ export class Bot {
       for (const part of Object.keys(DECORS) as DecorPart[]) {
         const x = DECORS[part].styles.find((d) => !s.decor.owned.includes(decorKey(part, d.id)) && d.price && d.level <= level(s) && s.eco.money > d.price + reserve * 2);
         if (x) { this.do({ k: 'decor', part, id: x.id }); break; }
+      }
+      // La place passe après les rayons et les travaux, et jamais avec l'argent des commandes de demain.
+      const project = PROJECTS.find((x) => paidFor(s, x.id) < x.cost && !projectLock(s, x, level(s)));
+      const later = LICENCES.some((l) => !hasLicence(s, l.id) && level(s) >= l.level) || (bigger && level(s) >= bigger.level);
+      if (project && !later) {
+        const left = project.cost - paidFor(s, project.id);
+        const v = Math.min(left, s.eco.money - reserve * 2 - cashToKeep(s));
+        if (v >= 50_000 || v === left) this.do({ k: 'fund', id: project.id, v });
       }
       const pretty = FURNITURE.find((d) => d.kind === 'deco' && d.level <= level(s) && s.eco.money > d.price + reserve * 2.5 && !Object.values(s.furniture).some((x) => x.t === d.id));
       if (pretty && charm(s) < charmMax(s)) this.place(pretty.id);

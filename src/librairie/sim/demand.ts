@@ -2,12 +2,13 @@
 import { WEATHER, feastStrength, feastsOn } from '../data/calendar';
 import { city } from '../data/cities';
 import { CUSTOMER_TYPES, type CustomerProfile, type CustomerType, PROFILES } from '../data/people';
-import { CLOSE_AT, COOP_CROWD, OPEN_AT } from '../data/progression';
+import { CLOSE_AT, COOP_CROWD, COOP_ROOM, EXTENSIONS, OPEN_AT } from '../data/progression';
 import { type Product, isPaper } from '../data/products';
 import { happeningOf } from '../data/happenings';
 import { LEGEND_TRAFFIC } from '../data/skills';
 import { type Rnd, intBetween, weighted } from './rng';
 import { rankOf, skill } from './skills';
+import { builtProjects, squareSum, squareTimes } from './square';
 import { type Stock, charm, level, onlinePlayers, priceOf, sellable, stockOf, today } from './state';
 import type { GameState, Wish } from './types';
 
@@ -25,6 +26,7 @@ export function boosts(s: GameState): Record<string, number> {
   if (wd === 6) out.quotidiens = (out.quotidiens ?? 1) * 1.25;
   if (wd === 3) out.enfant = (out.enfant ?? 1) * 1.3;
   for (const [tag, v] of Object.entries(happening(s)?.boost ?? {})) out[tag] = (out[tag] ?? 1) * v;
+  for (const x of builtProjects(s)) for (const [tag, v] of Object.entries(x.gains.boost ?? {})) out[tag] = (out[tag] ?? 1) * v;
   if (s.env.promo) out[s.env.promo] = (out[s.env.promo] ?? 1) * skill(s, 'vitrine', 1);
   return out;
 }
@@ -38,6 +40,9 @@ const lerpHours = (curve: [number, number][], h: number) => {
   }
   return curve[curve.length - 1][1];
 };
+
+/** Les guirlandes de la place attirent du monde à partir de 16 h. */
+const EVENING_AT = 16 * 60;
 
 /** Jours où les écoles sont fermées : week-end, mercredi après-midi et grandes vacances. */
 function typeWeight(s: GameState, type: CustomerType, minute: number): number {
@@ -53,9 +58,16 @@ function typeWeight(s: GameState, type: CustomerType, minute: number): number {
   if (type === 'cycliste') w *= (d.m >= 3 && d.m <= 10 ? 0.7 : 0.2) * (weekend ? 1.8 : 0.7);
   // Les collectionneurs ne viennent que s'il y a quelque chose à collectionner.
   if (type === 'collectionneur') w *= s.eco.licences.includes('collection') ? 1.1 : s.eco.licences.includes('bd') ? 0.5 : 0.05;
-  return w * (happening(s)?.crowd?.[type] ?? 1);
+  if (minute >= EVENING_AT) w *= 1 + squareSum(s, 'evening');
+  return w * (happening(s)?.crowd?.[type] ?? 1) * squareTimes(s, type);
 }
 const crowd = (s: GameState, minute: number) => CUSTOMER_TYPES.reduce((n, t) => n + typeWeight(s, t, minute), 0);
+
+/** Au-delà d'une belle journée, le niveau et le choix attirent de moins en moins : le reste se gagne avec les bonus. */
+const BUSY = 110;
+const soften = (n: number) => (n <= BUSY ? n : BUSY + (n - BUSY) * 0.15);
+/** Clients qui tiennent dans le magasin en même temps. */
+export const crowdMax = (s: GameState) => EXTENSIONS[s.eco.size].crowd + COOP_ROOM * Math.max(0, onlinePlayers(s).length - 1);
 
 /** Clients attendus sur la journée entière. */
 export function expectedCustomers(s: GameState): number {
@@ -65,8 +77,11 @@ export function expectedCustomers(s: GameState): number {
   const team = 1 + COOP_CROWD * Math.max(0, onlinePlayers(s).length - 1);
   // Le choix attire : vite au début, puis un peu plus à chaque nouveau rayon.
   const choice = Math.min(1.1, 0.55 + shown / 22) + Math.min(0.4, Math.max(0, shown - 24) / 260);
-  const fame = (1 + skill(s, 'adresse')) * (rankOf(s, 'legende') ? 1 + LEGEND_TRAFFIC : 1) * (happening(s)?.traffic ?? 1);
-  return base * city(s.shop.city).traffic * WEATHER[s.env.weather].traffic * feasts * (0.55 + s.eco.rep * 0.009) * (1 + charm(s) / 160) * choice * fame * team;
+  // La place attire : toute la journée, le week-end, et en fin d'après-midi (trois heures sur douze).
+  const { wd } = today(s);
+  const place = 1 + squareSum(s, 'traffic') + (wd === 0 || wd === 6 ? squareSum(s, 'weekend') : 0) + squareSum(s, 'evening') / 4;
+  const fame = place * (1 + skill(s, 'adresse')) * (rankOf(s, 'legende') ? 1 + LEGEND_TRAFFIC : 1) * (happening(s)?.traffic ?? 1);
+  return soften(base * (0.55 + s.eco.rep * 0.009) * choice) * city(s.shop.city).traffic * WEATHER[s.env.weather].traffic * feasts * (1 + charm(s) / 160) * fame * team;
 }
 
 /** Secondes avant le prochain client. */

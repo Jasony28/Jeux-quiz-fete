@@ -18,11 +18,12 @@ export function levelOf(xp: number): number {
   return level;
 }
 
-export const EXTENSIONS: { width: number; price: number; level: number; rent: number; name: string }[] = [
-  { width: 7.5, price: 0, level: 1, rent: 0, name: 'Petite librairie de quartier' },
-  { width: 11, price: 90000, level: 5, rent: 1500, name: 'On casse le mur du coiffeur' },
-  { width: 14.5, price: 240000, level: 10, rent: 2600, name: 'L’ancienne mercerie' },
-  { width: 18, price: 500000, level: 16, rent: 4000, name: 'Tout le pâté de maisons' },
+/** `crowd` : clients qui tiennent dans le magasin en même temps. */
+export const EXTENSIONS: { width: number; price: number; level: number; rent: number; crowd: number; name: string }[] = [
+  { width: 7.5, price: 0, level: 1, rent: 0, crowd: 12, name: 'Petite librairie de quartier' },
+  { width: 11, price: 90000, level: 5, rent: 1500, crowd: 16, name: 'On casse le mur du coiffeur' },
+  { width: 14.5, price: 240000, level: 10, rent: 2600, crowd: 20, name: 'L’ancienne mercerie' },
+  { width: 18, price: 500000, level: 16, rent: 4000, crowd: 24, name: 'Tout le pâté de maisons' },
 ];
 
 export type StaffRole = 'caissier' | 'rayonniste' | 'vigile' | 'etalagiste';
@@ -48,8 +49,8 @@ export const UNSOLD_REFUND = 0.9;
 export const MAX_PLAYERS = 4;
 /** Clients en plus par joueur supplémentaire. */
 export const COOP_CROWD = 0.3;
-/** Nombre de clients présents en même temps, au plus. */
-export const MAX_CUSTOMERS = 18;
+/** Clients de plus en même temps pour chaque joueur supplémentaire. */
+export const COOP_ROOM = 4;
 
 export const PARCEL_FEE = 70;
 export const MINOR_FINE = 25000;

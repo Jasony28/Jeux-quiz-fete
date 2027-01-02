@@ -2,6 +2,7 @@
 import { type FurnitureDef, type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
 import { DECORS, decorKey } from '../data/decor';
 import { UNLEARN_PRICE, findSkill } from '../data/skills';
+import { BOOKS, findProject } from '../data/square';
 import { DELIVERY_FEE, DELIVERY_SECONDS, EXTENSIONS, FREE_DELIVERY_FROM, LOAN, STAFF_ROLES } from '../data/progression';
 import { type LicenceId, findProduct, licence, product } from '../data/products';
 import { catchThief, give, handParcel, payCard, payChange, refuse, scan } from './checkout';
@@ -15,6 +16,7 @@ import { boxAt, emit, hasLicence, heldBox, level, makeFurniture, newId, playerSt
 import { dismiss, hireCost, hireStaff, staffMax, topped } from './staff';
 import { loadBike } from './requests';
 import { learnError, pointsSpent, rankOf, skill } from './skills';
+import { SPOTS, built, fundText, markVisit, paidFor, projectLock, visitGift, visited } from './square';
 import { type Box, type Cents, type Command, type Furniture, type GameState, OK, type Quarter, type Result, no } from './types';
 
 export const FRIES_PRICE = 350;
@@ -451,6 +453,41 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       }
       s.decor[cmd.part] = style.id;
       emit(s, 'meuble', { by: pid });
+      return OK;
+    }
+    case 'fund': {
+      const x = findProject(cmd.id);
+      if (!x) return no('Projet inconnu.');
+      const left = x.cost - paidFor(s, x.id);
+      if (left <= 0) return no('Ce projet est déjà payé.');
+      const lock = projectLock(s, x, level(s));
+      if (lock) return no(`${lock}.`);
+      const v = Math.min(left, Math.max(0, Math.round(cmd.v)));
+      if (!v) return no('Rien à verser.');
+      const broke = poor(s, v);
+      if (broke) return broke;
+      spend(s, v, 'invest');
+      const done = v === left;
+      s.square[x.id] = { paid: x.cost - left + v, day: done ? s.env.day + 1 : 0 };
+      emit(s, done ? 'bravo' : 'achat', { by: pid, v, t: fundText(me.name, x, v, left - v) });
+      return OK;
+    }
+    case 'visit': {
+      const x = findProject(cmd.id);
+      if (!x?.visit || !built(s, x.id)) return no('Rien à faire ici pour l’instant.');
+      if (visited(s, x.id, pid)) return no('Une fois par jour, c’est la règle. Reviens demain.');
+      const gift = visitGift(s, x.id, pid)!;
+      const broke = gift.cash < 0 ? poor(s, -gift.cash) : null;
+      if (broke) return broke;
+      markVisit(s, x.id, pid);
+      s.eco.money += gift.cash;
+      s.stats.other += gift.cash;
+      s.eco.xp += gift.xp;
+      s.eco.rep = Math.min(100, s.eco.rep + gift.rep);
+      if (gift.fresh) s.books.push(gift.book!);
+      if (gift.mood) for (const c of Object.values(s.customers)) c.mood = Math.min(100, c.mood + gift.mood);
+      const gains = [gift.xp ? `+${gift.xp} XP` : '', gift.rep ? `+${gift.rep} de réputation` : '', gift.fresh ? `${s.books.length} titres sur ${BOOKS.length}` : ''].filter(Boolean).join(', ');
+      emit(s, x.id === 'kiosque' ? 'fanfare' : 'visite', { by: pid, t: `${gift.text}${gains ? ` ${gains}.` : ''}`, x: SPOTS[x.id].x, z: SPOTS[x.id].z });
       return OK;
     }
     case 'rename': {

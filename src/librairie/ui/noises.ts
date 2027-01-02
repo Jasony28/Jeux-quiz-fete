@@ -37,6 +37,14 @@ export const NOISES: Record<Sound, (k: Kit) => void> = {
   coursier: (k) => { for (const at of [0, 0.16]) for (let i = 0; i < 4; i++) bell(k, 2450 + i * 20, at + i * 0.03, 0.06, 0.3); },
   evenement: (k) => { notes(k, [72, 76, 79], 0.13, 0.13, 'triangle', 0.34); notes(k, [60, 67], 0.26, 0.08, 'sine', 0.5); },
   objectif: (k) => notes(k, [72, 76, 81], 0.085, 0.14),
+  visite: (k) => { [76, 83, 88].forEach((m, i) => bell(k, hz(m), i * 0.09, 0.07, 0.7)); k.noise(0.1, 0.4, 0.04, 2600, 0.6, 'bandpass', 5200); },
+  fanfare: (k) => {
+    // La fanfare du quartier : deux trompettes presque d'accord, un tuba et un tambour.
+    const tune: [beat: number, len: number, midi: number][] = [[0, 1, 67], [1, 1, 72], [2, 1, 76], [3, 2, 79], [5, 1, 76], [6, 1.6, 79], [8, 1, 81], [9, 1, 79], [10, 1, 77], [11, 2, 76], [13, 1, 74], [14, 1, 76], [15, 2.6, 72]];
+    const beat = 0.19;
+    for (const [at, len, m] of tune) for (const [gap, off, g] of [[0, 1.004, 0.05], [-5, 0.993, 0.032]]) { const t = Math.max(0, at * beat + (Math.random() - 0.5) * 0.03); k.tone(hz(m + gap) * off, t, len * beat * 1.15, g, 'sawtooth'); k.tone(hz(m + gap) * 2, t, len * beat, g * 0.3, 'triangle'); }
+    for (let i = 0; i < 9; i++) { k.tone(hz(i % 2 ? 43 : 36), i * beat * 2, beat * 1.3, 0.16, 'triangle'); k.noise(i * beat * 2, 0.09, 0.09, 150, 0.9, 'lowpass'); k.noise((i * 2 + 1) * beat, 0.06, 0.07, 2400, 0.8); }
+  },
   bravo: (k) => notes(k, [72, 79], 0.1, 0.14),
   info: (k) => k.tone(880, 0, 0.1, 0.07),
   alerte: (k) => { k.tone(208, 0, 0.2, 0.14, 'square', 196); k.tone(208, 0.25, 0.3, 0.14, 'square', 165); },
@@ -83,6 +91,6 @@ export const NOISES: Record<Sound, (k: Kit) => void> = {
 export const TRIM: Record<Sound, number> = {
   pas: 4.3, touche: 4.3, choix: 4, ouvrir: 3.1, fermer: 2.5, prend: 3, pose: 2.2, piece: 1.7, bip: 1.9, lache: 1, recycle: 0.88,
   cloche: 1, encaisse: 0.74, info: 4.8, erreur: 3.1, valide: 2, chat: 3.9, achat: 1.8, pourboire: 1.5, coursier: 1.4, meuble: 1.2, camion: 4.5, frites: 0.84, ronron: 5.9,
-  objectif: 1.8, bravo: 1.9, apprend: 1.8, evenement: 1.9, attrape: 1.8, ouvre: 1.6, ferme: 2.5, jour: 2.2, niveau: 1.7, trophee: 2.2, alerte: 2.6, vol: 4.7,
+  visite: 1.8, fanfare: 2.5, objectif: 1.8, bravo: 1.9, apprend: 1.8, evenement: 1.9, attrape: 1.8, ouvre: 1.6, ferme: 2.5, jour: 2.2, niveau: 1.7, trophee: 2.2, alerte: 2.6, vol: 4.7,
   piano: 1.3, aquarium: 2.1, zinneke: 1.9, mappemonde: 4.4, borne: 3.2, fontaine: 2, photomaton: 2.4, horloge: 3.6, velo: 3.2, jukebox: 1.5,
 };

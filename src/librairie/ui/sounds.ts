@@ -6,7 +6,7 @@ import { type Bus, type Levels, Synth } from './synth';
 
 export interface Ear { x: number; z: number; yaw: number; indoor: boolean }
 /** Ce qui se passe autour : temps, heure, mois et monde dans le magasin (0 à 1). */
-export interface Scene { weather: WeatherId; minute: number; month: number; crowd: number }
+export interface Scene { weather: WeatherId; minute: number; month: number; crowd: number; /** Bruit de la fontaine, 0 à 1. */ water: number }
 type Wind = ReturnType<Synth['wind']>;
 
 /** Nouvelles pour lesquelles la radio se fait toute petite. */
@@ -18,10 +18,11 @@ export class Sounds {
   private rain!: Wind;
   private street!: Wind;
   private chatter!: Wind;
+  private water!: Wind;
   private levels: Levels = { volume: 0.8, fx: 0.8, voice: 0.7, music: 0.5, air: 0.6, mute: false };
   /** Où sont les oreilles : position et direction du regard. */
   private ear: Ear = { x: 0, z: 0, yaw: 0, indoor: true };
-  private scene: Scene = { weather: 'nuages', minute: 420, month: 1, crowd: 0 };
+  private scene: Scene = { weather: 'nuages', minute: 420, month: 1, crowd: 0, water: 0 };
   private paused = false;
   private nextBird = 0;
   private nextMurmur = 0;
@@ -35,6 +36,7 @@ export class Sounds {
     this.rain = this.synth.wind('lowpass', 5200, 0.2);
     this.street = this.synth.wind('lowpass', 420, 0.3);
     this.chatter = this.synth.wind('bandpass', 430, 1.1);
+    this.water = this.synth.wind('bandpass', 1500, 0.5);
     this.radio = new Radio(this.synth);
     this.setLevels(this.levels);
   }
@@ -130,6 +132,7 @@ export class Sounds {
     this.rain.gain.gain.setTargetAtTime(wet * (ear.indoor ? 1.5 : 1), t, 0.25);
     this.rain.filter.frequency.setTargetAtTime(ear.indoor ? 900 : 5200, t, 0.2);
     this.street.gain.gain.setTargetAtTime(ear.indoor ? 0.045 : 0.12, t, 0.3);
+    this.water.gain.gain.setTargetAtTime(scene.water * 0.09, t, 0.25);
     // Brouhaha : il ondule, comme de vraies conversations.
     if (t > this.nextMurmur) {
       this.nextMurmur = t + 0.12 + rnd() * 0.22;

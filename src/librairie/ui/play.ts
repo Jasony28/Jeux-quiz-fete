@@ -13,6 +13,7 @@ import { shortEuros } from '../sim/money';
 import { type Ray, type Target, floorPoint, pick, pickFurniture, sameTarget } from '../sim/pick';
 import { BOX, DEPTH, type Rect, SIDEWALK, collide, footprint, rect, shopWidth, streetBlocks, tillSpots, wallsOf } from '../sim/space';
 import { skill } from '../sim/skills';
+import { SPOTS, built, squareBlocks } from '../sim/square';
 import { heldBox, today } from '../sim/state';
 import type { Command, GameEvent, Quarter, Result } from '../sim/types';
 import type { Quality } from '../view/ink';
@@ -24,7 +25,7 @@ import type { Toy } from './noises';
 import { Sounds } from './sounds';
 
 export type Panel = 'tablette' | 'prix' | 'pause' | 'chat' | null;
-export type Tab = 'accueil' | 'competences' | 'quartier' | 'trophees' | 'commander' | 'matin' | 'prix' | 'meubles' | 'licences' | 'equipe' | 'magasin' | 'comptes' | 'avis' | 'coop';
+export type Tab = 'accueil' | 'competences' | 'quartier' | 'place' | 'trophees' | 'commander' | 'matin' | 'prix' | 'meubles' | 'licences' | 'equipe' | 'magasin' | 'comptes' | 'avis' | 'coop';
 export interface Placing { t: FurnitureId; r: Quarter; /** Meuble déplacé. */ from?: string }
 export interface Ui {
   panel: Panel;
@@ -593,7 +594,7 @@ export class Play {
   private updateBlocks() {
     const s = this.session.state;
     this.blocks = [
-      ...wallsOf(s.eco.size), ...streetBlocks(s.eco.size),
+      ...wallsOf(s.eco.size), ...streetBlocks(s.eco.size, built(s, 'paves')), ...squareBlocks(s),
       ...Object.values(s.furniture).filter((f) => !furnitureDef(f.t).flat).map(footprint),
       ...Object.values(s.boxes).flatMap((b) => (b.at.k === 'sol' && !isPaper(product(b.p)) ? [rect(b.at.x, b.at.z, BOX.w * 0.75, BOX.d * 0.75)] : [])),
     ];
@@ -691,12 +692,23 @@ export class Play {
     const clock = session.clock();
     this.sounds.mute(session.paused || document.hidden);
     const inside = Object.values(s.customers).filter((c) => c.z < DEPTH).length;
-    this.sounds.listen({ x: eye.x, z: eye.z, yaw: eye.yaw, indoor: eye.z < DEPTH }, { weather: s.env.weather, minute: s.env.minute, month: today(s).m, crowd: Math.min(1, inside / 12) });
+    this.sounds.listen({ x: eye.x, z: eye.z, yaw: eye.yaw, indoor: eye.z < DEPTH }, { weather: s.env.weather, minute: s.env.minute, month: today(s).m, crowd: Math.min(1, inside / 12), water: built(s, 'fontaine') && eye.z > DEPTH ? Math.max(0, 1 - Math.hypot(eye.x - SPOTS.fontaine.x, eye.z - SPOTS.fontaine.z) / 17) ** 1.6 : 0 });
+    this.fanfare();
     this.voices(clock);
     if (this.time > this.savedAt + SAVE_EVERY) this.save();
     if (this.ui.refusal && this.time > this.hideAt) this.set({ refusal: null });
     this.watchSpeed(raw);
   };
+
+  /** Le week-end après-midi, la fanfare joue au kiosque : on l'entend en s'approchant. */
+  private fanfare() {
+    const s = this.session.state;
+    if (this.time < this.nextFanfare) return;
+    this.nextFanfare = this.time + 9 + Math.random() * 9;
+    const { wd } = today(s);
+    if (built(s, 'kiosque') && (wd === 0 || wd === 6) && s.env.minute > 13 * 60 && s.env.minute < 19 * 60 && this.eye.z > DEPTH) this.sounds.play('fanfare', SPOTS.kiosque);
+  }
+  private nextFanfare = 0;
 
   /** Les clients marmonnent quand leur bulle apparaît. */
   private voices(clock: number) {

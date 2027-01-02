@@ -13,7 +13,7 @@ import type {
 } from './types';
 
 export const emptyStats = (rep0: number): DayStats => ({
-  sales: 0, goods: 0, bought: 0, invest: 0, refund: 0, commission: 0, lossChange: 0, fines: 0, stolen: 0, other: 0, served: 0, lost: 0, visitors: 0, items: 0, fast: 0, earlyPapers: 0,
+  sales: 0, goods: 0, bought: 0, invest: 0, refund: 0, commission: 0, lossChange: 0, fines: 0, stolen: 0, other: 0, served: 0, lost: 0, full: 0, visitors: 0, items: 0, fast: 0, earlyPapers: 0,
   recycled: 0, caught: 0, parcels: 0, tips: 0, requests: 0, fries: 0, shooed: 0, rep0, byLicence: {}, sold: {}, missing: {}, players: {},
 });
 
@@ -41,12 +41,12 @@ export function newGame(opts: { id: string; name: string; city: CityId; start: s
   const s: GameState = {
     v: 1,
     shop: { id: opts.id, name: opts.name, city: opts.city, start: opts.start, seed },
-    env: { day: 1, phase: 'matin', minute: MORNING_AT, clock: 0, weather: weatherOf(seed, opts.start, 1), van: -999, nextCustomer: 0, promo: null, rush: 0 },
+    env: { day: 1, phase: 'matin', minute: MORNING_AT, clock: 0, weather: weatherOf(seed, opts.start, 1), van: -999, nextCustomer: 0, promo: null, rush: 0, visits: [] },
     eco: { money: START_MONEY, xp: 0, lvl: 1, rep: 55, licences: ['quotidiens', 'bonbons'], size: 0, loan: 0, auto: true },
     prices: {}, subs: { soiree: 10, minute: 10, belette: 10, avenue: 10 },
     furniture: {}, tills: {}, boxes: {}, parcels: {}, customers: {}, staff: {}, players: {}, orders: {},
     stats: emptyStats(55), report: null, history: [], reviews: [], goals: [], tuto: 0, events: [], seq: { id: 1, ev: 1 }, acks: {},
-    skills: {}, trophies: {}, totals: {}, requests: [], decor: { ...DEFAULT_DECOR, owned: [] },
+    skills: {}, trophies: {}, totals: {}, requests: [], decor: { ...DEFAULT_DECOR, owned: [] }, square: {}, books: [],
   };
   makeFurniture(s, 'comptoir', 5.75, 5.9, 3);
   makeFurniture(s, 'presentoir', 0.35, 5.3, 1);
