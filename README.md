@@ -232,24 +232,38 @@ les téléphones retrouvent leur place, appuyez sur **P** pour repartir. *Ignore
 ## 📰 Ma Librairie belge (`/librairie`)
 
 Un jeu à part, sans télé ni téléphone : vous tenez une librairie-presse belge **en 3D, à la première personne**, sur
-ordinateur (clavier + souris), **seul ou jusqu'à 4 dans le même magasin**.
+ordinateur (clavier + souris), **seul ou jusqu'à 6 dans le même magasin**.
 
 - **Une journée** (environ 12 minutes) : ranger les journaux du matin, remplir les rayons, ouvrir, encaisser
   (scanner, rendre la monnaie, carte), demander la carte d'identité pour le tabac et les billets à gratter, remettre les
   colis, puis clôturer et lire *Le Bilan du soir*. Un tutoriel accompagne le premier jour.
-- **Progresser** : 16 rayons à débloquer (bonbons, magazines, boissons, loterie, colis, BD, tabac, chocolaterie…), 20 meubles
-  à placer soi-même, agrandissements, employés, prix, avis des clients, prêt à la banque.
-- **La Belgique** : 10 villes avec leur clientèle, météo (attention à la drache), calendrier (Saint-Nicolas, Fête
+- **Progresser** : 25 rayons à débloquer (139 articles : bonbons, magazines, boissons, loterie, colis, BD, tabac,
+  chocolaterie, fleurs, jeux de société…), 41 meubles à placer soi-même, 4 agrandissements, décor, employés, prix, avis
+  des clients, prêt à la banque.
+- **Arbre de compétences** (touche **C**) : 36 compétences en 5 branches (Caisse, Rayons, Commerce, Équipe, Quartier).
+  Un point à chaque niveau, 1 à 3 par trophée (61 trophées) et un par projet de la place. On peut tout recommencer ; une fois
+  l'arbre complet, les points en trop s'échangent contre de l'argent.
+- **Le quartier** : 18 voisins passent commande (à déposer au vélo du coursier), 16 imprévus dans la rue, et un terrain
+  vague à transformer en place : 10 projets à financer, de la boîte à livres (20 titres rares) à la Statue de la Frite.
+- **La Belgique** : 14 villes avec leur clientèle, météo (attention à la drache), 44 fêtes (Saint-Nicolas, Fête
   nationale, rentrée…), fritkot, tram à Bruxelles. Les titres et les marques sont inventés.
 - **Commandes** : ZQSD pour marcher, Maj pour courir, **E** ou clic pour agir, **Tab** pour la tablette, **B** pour
-  aménager, **Échap** pour la pause et les réglages (souris, volume, qualité de l'image).
-- **Coop en ligne** : *Échap → Jouer à plusieurs* donne un code de 4 lettres et un lien. Si l'hôte part, un autre joueur
-  reprend la partie tout seul. La partie passe par `rooms/{CODE}/lib`, avec les **mêmes règles Firebase** que le quiz, et
-  s'efface quand tout le monde est parti.
+  aménager, **M** pour couper le son, **Échap** pour la pause et les réglages (souris, volumes, qualité de l'image).
+- **Coop en ligne** : *Échap → Jouer à plusieurs* donne un code de 4 lettres et un lien. À plusieurs :
+  - **V** fait signe (une pression devine le bon signe, maintenir ouvre la roue) et pose un repère que tout le monde voit ;
+    **T** écrit un message ;
+  - **E** sur un ami lui passe le carton qu'on porte, ou « Tope là ! » : 30 s de super-vitesse pour les deux ;
+  - **K** choisit un poste (caisse, rayons, livraisons, accueil), chacun avec son avantage ;
+  - un défi d'équipe chaque jour, un palmarès chaque soir, et le lendemain commence quand tout le monde est prêt.
+
+  Plus on est, plus il vient de monde. Si l'hôte part, un autre joueur reprend la partie tout seul. La partie passe par
+  `rooms/{CODE}/lib`, avec les **mêmes règles Firebase** que le quiz, et s'efface quand tout le monde est parti.
 - **Sauvegarde** : automatique, dans le navigateur (`localStorage`). Plusieurs librairies possibles.
 
-Tout le décor, les emballages et les sons sont fabriqués par le code : il n'y a aucun fichier à télécharger. Pour ajouter un
-article, un meuble, une ville ou une fête, il suffit d'une ligne dans `src/librairie/data/`.
+Tout le décor, les emballages, les musiques et les sons sont fabriqués par le code : il n'y a aucun fichier à télécharger.
+Pour ajouter un article, un meuble, une ville, une fête, une compétence ou un trophée, il suffit d'une ligne dans
+`src/librairie/data/`. Les textes s'écrivent avec des espaces ordinaires : `scripts/espaces.ts` rend insécables ceux qui
+précèdent « ? », « ! », « : » ou « % » au moment de construire le site.
 
 `npm run build:librairie` prépare aussi une version **solo** sur une page à part (`dist-solo/`), sans connexion ni Firebase.
 

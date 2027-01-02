@@ -21,6 +21,11 @@
   .lib-jauge { grid-column: 1 / -1; margin-top: .2em; }
   &.fait em { color: #1f6b4a; }
 }
+/* Fenêtre basse : les noms côte à côte, et seulement les derniers messages. */
+@media (max-height: 700px) {
+  .lib-equipiers { ul { display: flex; flex-wrap: wrap; } li small { display: none; } }
+  .lib-coin.bg > .lib-note:nth-last-child(n + 4) { display: none; }
+}
 /* À la caisse, le coin est pris par le client : les noms passent sous l'horloge, sans les détails. */
 .comptoir .lib-equipiers {
   position: fixed; top: 4em; left: 50%; max-width: none; margin: 0; justify-items: center; transform: translateX(-50%);
