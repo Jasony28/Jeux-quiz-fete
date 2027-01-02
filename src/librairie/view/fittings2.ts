@@ -125,15 +125,19 @@ const makers = {
     for (let i = 0; i < 3; i++) box(k, i % 2 ? C.bois : C.boisClair, d.w, 0.09, 0.028, 0, 0.56 + i * 0.115, -0.185 - i * 0.008);
   },
   palmier(k, d) {
-    k.cyl('#d9a05b', 0.24, 0.18, 0.36, { p: [0, 0.18, 0] }).ring('#b87d3f', 0.235, 0.018, { p: [0, 0.34, 0] }).cyl('#5b3a26', 0.22, 0.22, 0.02, { p: [0, 0.35, 0] });
+    k.cyl('#d9a05b', 0.24, 0.18, 0.36, { p: [0, 0.18, 0] }).ring('#b87d3f', 0.235, 0.018, { p: [0, 0.34, 0] }).cyl('#5b3a26', 0.22, 0.22, 0.02, { p: [0, 0.362, 0] });
     for (let i = 0; i < 9; i++) k.cyl(i % 2 ? '#8a6239' : '#a67a4a', 0.05 - i * 0.0022, 0.062 - i * 0.0022, 0.155, { p: [Math.sin(i * 0.22) * 0.05, 0.42 + i * 0.145, 0] });
     const top = d.h - 0.42;
+    // Neuf palmes : des folioles qui se chevauchent le long d'un arc, vers le haut puis vers le bas.
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
-      const drop = 0.25 + (i % 3) * 0.16;
-      for (let j = 0; j < 4; j++) {
-        const r = 0.08 + j * 0.1;
-        k.add(new SphereGeometry(0.085 - j * 0.011, 8, 5).scale(0.75, 0.12, 1).rotateX(drop + j * 0.3).rotateY(a), (i + j) % 2 ? '#3f9a5f' : '#2f7d5b', { p: [Math.sin(a) * r + 0.05, top + 0.1 + (2 - i % 3) * 0.07 - j * j * 0.024 * (1 + (i % 3) * 0.5), Math.cos(a) * r] });
+      let [r, y, dip] = [0.02, top + 0.02, -0.75 + (i % 3) * 0.3];
+      for (let j = 0; j < 7; j++) {
+        r += Math.cos(dip) * 0.062;
+        y -= Math.sin(dip) * 0.062;
+        const wide = [0.6, 0.85, 1, 1, 0.85, 0.65, 0.4][j];
+        k.add(new SphereGeometry(0.072, 7, 4).scale(wide, 0.14, 0.95).rotateX(dip).rotateY(a), j % 2 ? '#3f9a5f' : '#2f8a58', { p: [Math.sin(a) * r + 0.05, y, Math.cos(a) * r] });
+        dip += 0.29;
       }
     }
     for (const [x, z] of [[0.05, 0.05], [-0.02, 0.04], [0.06, -0.04]]) k.ball('#7a4a25', 0.045, { p: [x + 0.03, top - 0.02, z] });
@@ -147,7 +151,7 @@ const makers = {
     box(k, '#dff1ff', d.w - 0.24, 0.72, 0.006, 0, 0.78, d.d / 2 - 0.006, {}, 'glass');
     box(k, C.boisFonce, d.w, 0.5, d.d, 0, 1.44, 0);
     for (const x of SIDES) tube(k, GOLD, 0.014, 0.44, x * (d.w / 2 - 0.03), 1.44, d.d / 2);
-    k.add(new CylinderGeometry(d.w / 2 + 0.02, d.w / 2 + 0.02, d.d + 0.03, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.72, 1), C.bois, { p: [0, 1.69, 0] });
+    k.add(new CylinderGeometry(d.w / 2 + 0.02, d.w / 2 + 0.02, d.d + 0.03, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.72, 1), C.bois, { p: [0, 1.69, 0] });
     k.ball(GOLD, 0.035, { p: [0, d.h - 0.07, 0] });
     signs.push({ w: 0.4, h: 0.4, p: [0, 1.45, d.d / 2 + 0.005], draw: (g, w, h) => {
       g.fillStyle = C.papier; g.strokeStyle = GOLD; g.lineWidth = w * 0.05;
@@ -314,7 +318,9 @@ const makers = {
     for (let i = 0; i < 5; i++) box(k, '#6a6a7c', 0.28, 0.004, 0.004, 0, 0.85 + i * 0.035, 0.001 - i * 0.007);
     for (const x of SIDES) { box(k, GOLD, 0.05, 0.02, 0.05, x * 0.58, 0.9, -0.01); tube(k, GOLD, 0.01, 0.12, x * 0.58, 0.96, 0); k.ball('#ffe7a8', 0.035, { p: [x * 0.58, 1.05, 0] }, 'glow'); }
     for (const x of [-0.06, 0.06]) box(k, GOLD, 0.045, 0.014, 0.1, x, 0.06, 0.05);
-    k.add(new SphereGeometry(0.06, 12, 8).scale(1, 1.2, 1), '#e8933a', { p: [-0.55, d.h + 0.02, -0.18] });
+    // Un métronome, que personne n'écoute.
+    k.add(new CylinderGeometry(0.03, 0.075, 0.2, 4).rotateY(Math.PI / 4), '#a5683a', { p: [-0.5, d.h + 0.1, -0.16] });
+    box(k, GOLD, 0.008, 0.15, 0.008, -0.49, d.h + 0.11, -0.09, { r: [-0.16, 0, -0.25] });
   },
   fontaine(k, d) {
     k.lathe('#cfc8ba', [[0, 0], [d.w / 2 - 0.02, 0], [d.w / 2, 0.06], [d.w / 2 - 0.05, 0.12], [d.w / 2 - 0.03, 0.3], [d.w / 2, 0.36], [d.w / 2 - 0.09, 0.36], [d.w / 2 - 0.11, 0.2], [0, 0.18]]);

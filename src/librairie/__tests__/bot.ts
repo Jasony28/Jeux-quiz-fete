@@ -1,13 +1,16 @@
 /** Robot-joueur : il tient la librairie tout seul, pour tester le moteur et régler l'équilibrage. */
-import { type FurnitureId, furnitureDef } from '../data/furniture';
+import { DECORS, type DecorPart, decorKey } from '../data/decor';
+import { FURNITURE, type FurnitureId, furnitureDef } from '../data/furniture';
 import { LICENCES, PRODUCTS, licence, product } from '../data/products';
 import { EXTENSIONS, LOAN, STAFF_ROLES, type StaffRole } from '../data/progression';
 import { behindCounter } from '../sim/checkout';
 import { customerAge } from '../sim/customers';
 import { apply, orderCost, placementError } from '../sim/commands';
+import { requestFor, stillWanted } from '../sim/requests';
 import type { Rnd } from '../sim/rng';
+import { learnable, rankOf } from '../sim/skills';
 import { shopWidth } from '../sim/space';
-import { allSlots, hasLicence, heldBox, level, newPlayer, sellable, slotRefusal, stockOf } from '../sim/state';
+import { allSlots, charm, charmMax, hasLicence, heldBox, level, newPlayer, sellable, slotRefusal, stockOf } from '../sim/state';
 import { tick } from '../sim/tick';
 import type { Command, GameState, Quarter } from '../sim/types';
 
@@ -15,6 +18,8 @@ export interface BotOptions {
   /** 1 = bon joueur ; 2 = deux fois plus lent. */
   slow?: number;
   staff?: boolean;
+  /** `false` : n'apprend rien, ne décore pas et ignore les voisins. */
+  extras?: boolean;
   pid?: string;
   /** Marge demandée sur les prix libres (1 = prix conseillé). */
   markup?: number;
@@ -93,14 +98,33 @@ export class Bot {
     return false;
   }
 
+  /** Pose le carton tenu : dans un rayonnage, sinon par terre en réserve, puis n'importe où dans la salle. */
+  private putDown() {
+    const { s } = this;
+    for (const f of Object.values(s.furniture)) if (f.t === 'rack') for (let i = 0; i < 9; i++) if (this.do({ k: 'rack', f: f.id, i }, false)) return;
+    for (let i = 0; i < 40; i++) if (this.do({ k: 'drop', x: 2.5 + (i % 6) * 0.55, z: -0.7 - Math.floor(i / 6) * 0.45, r: 0 }, false)) return;
+    for (let z = 1; z < 8; z += 0.5) for (let x = 0.5; x < shopWidth(s.eco.size) - 0.4; x += 0.5) if (this.do({ k: 'drop', x, z, r: 0 }, false)) return;
+    this.opts.errors?.push(`j${s.env.day} nulle part où poser un carton`);
+  }
+
   /** Remplit l'emplacement le plus vide pour lequel il reste un carton. */
   private stock(): boolean {
     const { s, pid } = this;
     const held = heldBox(s, pid);
-    if (held && !held.n) { this.do({ k: 'trash' }); this.wait(4); return true; }
+    if (held) { if (held.n) this.putDown(); else this.do({ k: 'trash' }); this.wait(4); return true; }
     const open = s.env.phase === 'ouvert';
     for (const b of Object.values(s.boxes)) {
       if (b.at.k === 'main' || !b.n) continue;
+      // Un voisin attend cet article : direction le vélo du coursier.
+      if (this.opts.extras !== false && requestFor(s, b.p)) {
+        if (s.players[pid].till) this.do({ k: 'leaveTill' });
+        if (!this.do({ k: 'take', box: b.id }, false)) continue;
+        let k = 0;
+        while (heldBox(s, pid)?.n && requestFor(s, b.p)) { this.do({ k: 'load' }); k++; }
+        if (heldBox(s, pid)?.n) this.putDown();
+        this.wait(11 + k * 0.2);
+        return true;
+      }
       const slots = allSlots(s).filter((r) => !slotRefusal(r.f, r.i, b.p));
       const same = slots.find((r) => r.slot.p === b.p);
       const displayed = allSlots(s).some((r) => r.slot.p === b.p);
@@ -115,10 +139,7 @@ export class Bot {
         const again = allSlots(s).find((r) => r.slot.p === b.p && !slotRefusal(r.f, r.i, b.p));
         if (again) while (b.n > 0 && !slotRefusal(again.f, again.i, b.p)) { this.do({ k: 'put', f: again.f.id, i: again.i }); n++; }
       }
-      if (b.n > 0) {
-        const rack = Object.values(s.furniture).find((f) => f.t === 'rack' && Array.from({ length: 9 }, (_, i) => i).some((i) => apply(s, pid, { k: 'rack', f: f.id, i }).ok));
-        if (!rack) for (let i = 0; i < 40 && heldBox(s, pid); i++) this.do({ k: 'drop', x: 2.5 + (i % 6) * 0.55, z: -0.7 - Math.floor(i / 6) * 0.45, r: 0 }, false);
-      }
+      if (b.n > 0) this.putDown();
       this.wait(6 + n * 0.17);
       return true;
     }
@@ -151,17 +172,33 @@ export class Bot {
       }
     const stock = stockOf(s);
     const free = (p: string) => allSlots(s).some((r) => !r.slot.p && !slotRefusal(r.f, r.i, p));
-    const want: Partial<Record<string, FurnitureId>> = { presse: 'murmag', sec: 'etagere', froid: 'frigo', cartes: 'tourniquet', livres: 'bibliotheque', comptoir: 'armoire' };
+    const want: Partial<Record<string, FurnitureId>> = { presse: 'murmag', sec: 'etagere', froid: 'frigo', cartes: 'tourniquet', livres: 'bibliotheque', comptoir: 'armoire', chaud: 'cafetiere', gel: 'congelateur', frais: 'vitrine', fleurs: 'etal' };
     const needed = new Set<FurnitureId>();
     const lines: [string, number][] = [];
     let budget = s.eco.money - reserve / 2;
     for (const p of sellable(s)) {
       const e = stock[p.id];
       if (!e?.displayed && !free(p.id)) { const t = want[p.store]; if (t) needed.add(t); continue; }
-      if (p.daily) continue;
+      // Le bras droit commande déjà le matin ce qui part vite.
+      if (p.daily || (s.eco.auto && rankOf(s, 'adjoint') && e?.displayed)) continue;
       const have = (e?.shelf ?? 0) + (e?.boxes ?? 0) + (e?.ordered ?? 0);
       const sold = Math.max(s.stats.sold[p.id] ?? 0, 2);
       if (have < Math.max(p.box * 0.6, sold * 1.1) && budget > p.cost * p.box) { lines.push([p.id, 1]); budget -= p.cost * p.box; }
+    }
+    if (this.opts.extras !== false) {
+      // Ce que les voisins attendent et qui manque en réserve.
+      for (const r of s.requests) for (const { p, n } of stillWanted(r)) {
+        const have = (stock[p.id]?.boxes ?? 0) + (stock[p.id]?.ordered ?? 0);
+        if (have < n && !lines.some(([id]) => id === p.id) && budget > p.cost * p.box) { const k = Math.ceil((n - have) / p.box); lines.push([p.id, k]); budget -= p.cost * p.box * k; }
+      }
+      const next = learnable(s).sort((a, b) => a.cost - b.cost)[0];
+      if (next) this.do({ k: 'learn', id: next.id });
+      for (const part of Object.keys(DECORS) as DecorPart[]) {
+        const x = DECORS[part].styles.find((d) => !s.decor.owned.includes(decorKey(part, d.id)) && d.price && d.level <= level(s) && s.eco.money > d.price + reserve * 2);
+        if (x) { this.do({ k: 'decor', part, id: x.id }); break; }
+      }
+      const pretty = FURNITURE.find((d) => d.kind === 'deco' && d.level <= level(s) && s.eco.money > d.price + reserve * 2.5 && !Object.values(s.furniture).some((x) => x.t === d.id));
+      if (pretty && charm(s) < charmMax(s)) this.place(pretty.id);
     }
     if (lines.length && s.eco.money > orderCost(s, lines).total) this.do({ k: 'order', lines });
     for (const t of needed) if (level(s) >= furnitureDef(t).level && s.eco.money > furnitureDef(t).price + reserve) { if (!this.place(t)) this.opts.errors?.push(`j${s.env.day} pas de place pour ${t}`); break; }

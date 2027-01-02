@@ -3,7 +3,8 @@ import type { CityId } from '../data/cities';
 import { LICENCES } from '../data/products';
 import { euros } from '../sim/money';
 import { seeded } from '../sim/rng';
-import { level, newGame } from '../sim/state';
+import { pointsEarned, pointsSpent } from '../sim/skills';
+import { charm, level, newGame } from '../sim/state';
 import { Bot, playUntil } from './bot';
 
 /**
@@ -28,7 +29,7 @@ describe('équilibrage', () => {
         if (!x.report || x.report.day === last) return;
         last = x.report.day;
         const r = x.report;
-        rows.push(`j${String(r.day).padStart(2)} niv ${String(level(x)).padStart(2)} ${euros(r.money).padStart(12)} ventes ${euros(r.sales).padStart(11)} net ${euros(r.net).padStart(10)} invest ${euros(r.invest).padStart(10)} clients ${r.served}/${r.visitors} perdus ${r.lost} rép ${r.rep.toFixed(0)} manque ${r.missing.slice(0, 2).join(',')} lic ${x.eco.licences.length}/${LICENCES.length} taille ${x.eco.size} staff ${Object.keys(x.staff).length} cartons ${Object.keys(x.boxes).length}`);
+        rows.push(`j${String(r.day).padStart(2)} niv ${String(level(x)).padStart(2)} ${euros(r.money).padStart(12)} ventes ${euros(r.sales).padStart(11)} net ${euros(r.net).padStart(10)} invest ${euros(r.invest).padStart(10)} clients ${r.served}/${r.visitors} perdus ${r.lost} rép ${r.rep.toFixed(0)} manque ${r.missing.slice(0, 2).join(',')} lic ${x.eco.licences.length}/${LICENCES.length} taille ${x.eco.size} staff ${Object.keys(x.staff).length} cartons ${Object.keys(x.boxes).length} pts ${pointsSpent(x)}/${pointsEarned(x)} tro ${Object.keys(x.trophies).length} vois ${x.totals.requests ?? 0} déco ${x.decor.owned.length} amb ${charm(x)}`);
       }, 0.2);
       if (SHOW) console.log(`\n${city} (lenteur ${slow}, prix ×${markup})\n${rows.join('\n')}\nErreurs : ${errors.length}\n${errors.slice(0, 12).join('\n')}`);
       expect(errors).toEqual([]);

@@ -93,6 +93,8 @@ const covers = {
     fill2(g, 0, h * 0.44, w, h * 0.56, mix('#fff4e0', bg, 0.12));
     dots(g, 0, h * 0.44, w, h * 0.56, h * 0.06, mix('#fff4e0', bg, 0.4), 0);
     fill2(g, 0, h * 0.72, w, h * 0.05, mix(bg, '#000000', 0.25));
+    // Pastilles pour les fleurs en relief : pétales, cœur et feuille.
+    [bg, mix(bg, '#ffffff', 0.22), mix(bg, '#000000', 0.14), mix(bg, ink, 0.65), '#4c9a62'].forEach((c, i) => fill2(g, (i / 5) * w, h * 0.95, w / 5 + 1, h * 0.05, c));
   },
   jeu(g, w, h, p) {
     const [bg, ink, icon] = p.art;

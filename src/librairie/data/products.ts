@@ -269,7 +269,7 @@ export const PRODUCTS: Product[] = [
 
   ...rows('fleurs', 'fleurs', [
     ['roses', 'Bouquet de roses', 750, 1590, 6, 'bouquet', '#e63946', '#fff0f3', '🌹', 1.1, ['valentin', 'cadeau']],
-    ['tulipes', 'Tulipes', 420, 950, 8, 'bouquet', '#ffb703', '#7b2d00', '🌷', 1.1, ['cadeau', 'paques']],
+    ['tulipes', 'Tulipes', 420, 950, 8, 'bouquet', '#ff8fab', '#7b1e3a', '🌷', 1.1, ['cadeau', 'paques']],
     ['tournesols', 'Tournesols', 480, 1090, 6, 'bouquet', '#f4c20d', '#4a2608', '🌻', 1, ['cadeau', 'jardin']],
     ['orchidee', 'Orchidée en pot', 900, 1890, 4, 'bouquet', '#c77dff', '#fff4ff', '🪻', 0.7, ['cadeau']],
     ['muguet', 'Brin de muguet', 110, 350, 20, 'bouquet', '#f1fff0', '#2f7d5b', '🤍', 2.4, ['cadeau'], ['04-26', '05-03']],

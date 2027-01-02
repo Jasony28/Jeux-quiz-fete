@@ -152,14 +152,16 @@ export function slotRefusal(f: Furniture, i: number, p: string): string | null {
 /** Remet un article en rayon (client parti, voleur attrapé) ; faute de place, dans un carton entamé. */
 export function restock(s: GameState, p: string) {
   for (const { f, i, slot } of allSlots(s)) if (slot.p === p && slot.n < capacity(p, f.t, i)) { slot.n++; return; }
-  const open = Object.values(s.boxes).find((b) => b.p === p && b.n < product(p).box);
-  if (open) open.n++;
+  const open = Object.values(s.boxes).filter((b) => b.p === p && b.n < product(p).box);
+  // Plutôt un carton posé que celui que quelqu'un a dans les bras.
+  const box = open.find((b) => b.at.k !== 'main') ?? open[0];
+  if (box) box.n++;
 }
 
-/** Ambiance apportée par la décoration, avec des rendements décroissants. */
 export const hasStaff = (s: GameState, role: StaffRole) => Object.values(s.staff).some((st) => st.role === role);
 /** Au-delà, les clients ne voient plus la différence. */
 export const charmMax = (s: GameState) => 24 + skill(s, 'gout');
+/** Ambiance apportée par la décoration, avec des rendements décroissants. */
 export function charm(s: GameState): number {
   const seen: Record<string, number> = {};
   let total = 0;

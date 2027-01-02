@@ -109,10 +109,18 @@ const SHAPE_MAKERS: Partial<Record<Shape, (w: number, h: number, d: number) => B
   // Une miche : l'image est projetée de face.
   pain: (w, h, d) => part(new SphereGeometry(1, 14, 9).scale(w / 2, h / 2, d / 2).translate(0, h / 2, 0), (x, y) => [(x / w + 0.5) * FRONT, y / h]),
   bouquet: (w, h) => {
-    const wrap = turned([[w * 0.13, 0], [w * 0.16, h * 0.03], [w * 0.4, h * 0.56], [w * 0.5, h * 0.66], [w * 0.44, h * 0.84], [w * 0.24, h * 0.97], [0.001, h]], h, 9);
-    // Quelques fleurs qui dépassent, peintes avec le haut de l'image.
-    const bloom = (x: number, y: number, z: number, r: number) => part(new SphereGeometry(r, 7, 5).translate(x * w, y * h, z * w), (_x, _y, _z, u, v) => [(0.3 + u * 0.4) * FRONT, 0.74 + v * 0.14]);
-    return merge(wrap, bloom(0.3, 0.82, 0.2, w * 0.14), bloom(-0.32, 0.8, 0.14, w * 0.13), bloom(0.02, 0.93, 0.22, w * 0.13), bloom(0.05, 0.76, 0.4, w * 0.13), bloom(-0.1, 0.85, -0.3, w * 0.14));
+    const paper = turned([[w * 0.11, 0], [w * 0.17, h * 0.2], [w * 0.36, h * 0.56], [w * 0.5, h * 0.7], [w * 0.44, h * 0.68], [0.001, h * 0.6]], h, 9);
+    // Pastilles de couleur tout en bas de l'image : trois teintes de pétales, le cœur et la feuille.
+    const dab = (g: BufferGeometry, k: number) => part(g, () => [((k + 0.5) / 5) * FRONT, 0.025]);
+    const heads = [[0, 0.94, 0], ...[0, 1, 2, 3, 4].map((i) => [0.25, 0.87, (i / 5) * Math.PI * 2]), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0.41, 0.77, ((i + 0.5) / 8) * Math.PI * 2])];
+    const flowers = heads.flatMap(([r, y, a], i) => {
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+      const out = new Vector3(x, r ? 0.34 : 1, z).normalize();
+      const size = w * (0.13 + (i % 3) * 0.012);
+      return [dab(new SphereGeometry(size, 7, 4).scale(1, 0.86, 1).translate(x * w, y * h, z * w), i % 3), dab(new SphereGeometry(size * 0.42, 5, 3).translate(x * w + out.x * size * 0.72, y * h + out.y * size * 0.72, z * w + out.z * size * 0.72), 3)];
+    });
+    const leaves = [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2 + 0.3; return dab(new SphereGeometry(w * 0.16, 5, 3).scale(0.5, 0.16, 1).rotateX(-0.5).translate(0, h * 0.72, w * 0.45).rotateY(a), 4); });
+    return merge(paper, ...flowers, ...leaves);
   },
   peluche: (w, h, d) => {
     const ball = (r: number, x: number, y: number, z: number, color: string, s: [number, number, number] = [1, 1, 1]) => painted(new SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z), color);

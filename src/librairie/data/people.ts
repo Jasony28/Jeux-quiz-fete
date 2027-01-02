@@ -265,12 +265,16 @@ export const TYPE_LINES: Partial<Record<CustomerType, string[]>> = {
 
 /** Avis laissés en ligne, selon ce qui s'est passé. */
 export const REVIEWS = {
-  great: ['Accueil au top, tout y est. Je recommande !', 'Ma librairie préférée, et de loin.', 'Rapide, souriant, propre. Oufti !', 'On y entre pour un journal, on ressort avec trois trucs.'],
-  good: ['Bon petit magasin de quartier.', 'Rien à redire, je reviendrai.', 'Sympa et pas trop cher.'],
-  missing: ['Plus de « {p} »… Il faut réapprovisionner !', 'Je cherchais « {p} », rien du tout.'],
-  pricey: ['« {p} » beaucoup trop cher.', 'Les prix piquent, surtout « {p} ».'],
-  slow: ['Une attente interminable à la caisse.', 'J’ai eu le temps de lire le journal en entier dans la file.'],
-  left: ['Personne à la caisse, j’ai tout reposé et salut.', 'Trop de monde, pas assez de bras.'],
-  change: ['Attention à votre monnaie, il manquait des sous !', 'Le rendu de monnaie, c’est pas leur fort.'],
+  great: [
+    'Accueil au top, tout y est. Je recommande !', 'Ma librairie préférée, et de loin.', 'Rapide, souriant, propre. Oufti !', 'On y entre pour un journal, on ressort avec trois trucs.',
+    'Ils connaissent mon prénom et mon journal.', 'J’ai déménagé, je reviens quand même ici.', 'Même quand il drache, il fait beau dans ce magasin.', 'Ma fille ne veut plus acheter ses bonbons ailleurs.',
+    'Le genre d’adresse qu’on garde pour soi. Oups.', 'Cinq étoiles, et j’en mettrais une sixième pour le sourire.',
+  ],
+  good: ['Bon petit magasin de quartier.', 'Rien à redire, je reviendrai.', 'Sympa et pas trop cher.', 'On trouve ce qu’on cherche, c’est déjà beaucoup.', 'Correct, et toujours un mot gentil.', 'Ça sent bon le papier.', 'J’y passe tous les matins.'],
+  missing: ['Plus de « {p} »… Il faut réapprovisionner !', 'Je cherchais « {p} », rien du tout.', 'Le rayon de « {p} » est vide comme mon frigo.', '« {p} » ? « Demain », m’a-t-on dit. Comme hier.'],
+  pricey: ['« {p} » beaucoup trop cher.', 'Les prix piquent, surtout « {p} ».', 'J’ai reposé « {p} » en voyant l’étiquette.', 'Pour ce prix-là, « {p} » devrait faire le café.'],
+  slow: ['Une attente interminable à la caisse.', 'J’ai eu le temps de lire le journal en entier dans la file.', 'J’ai fêté mon anniversaire dans la file.', 'Ouvrez une deuxième caisse, par pitié !'],
+  left: ['Personne à la caisse, j’ai tout reposé et salut.', 'Trop de monde, pas assez de bras.', 'J’ai attendu, attendu… puis je suis parti.'],
+  change: ['Attention à votre monnaie, il manquait des sous !', 'Le rendu de monnaie, c’est pas leur fort.', 'Recomptez toujours vos pièces ici.'],
 } satisfies Record<string, string[]>;
 export type ReviewKey = keyof typeof REVIEWS;

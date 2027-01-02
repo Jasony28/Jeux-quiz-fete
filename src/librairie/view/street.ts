@@ -79,6 +79,12 @@ export interface StreetView {
   dispose: () => void;
 }
 
+/** Plaques de rue des villes qui ont leur mot à dire. */
+const PLATES: Partial<Record<City['id'], string>> = {
+  bruxelles: 'Rue de la Drache · Drachestraat', cote: 'Digue de Mer · Zeedijk', eupen: 'Regenstraße', gand: 'Regenstraat',
+  dinant: 'Quai du Saxophone', spa: 'Rue des Sources', binche: 'Rue des Tambours', lln: 'Rue du Blocus',
+};
+
 export function buildStreet(size: number, place: City): StreetView {
   const group = new Group();
   const W = shopWidth(size);
@@ -175,15 +181,15 @@ export function buildStreet(size: number, place: City): StreetView {
   for (let i = 0; i < 3; i++) k.add(new BoxGeometry(1.7, 0.04, 0.11), C.bois, { p: [bx, 0.46, 9 + i * 0.14] }).add(new BoxGeometry(1.7, 0.1, 0.03), C.bois, { p: [bx, 0.62 + i * 0.14, 8.95 - i * 0.02] });
   for (const s of [-1, 1]) k.add(new BoxGeometry(0.06, 0.46, 0.42), '#2c4a44', { p: [bx + s * 0.7, 0.23, 9.13] }).add(new BoxGeometry(0.06, 0.5, 0.05), '#2c4a44', { p: [bx + s * 0.7, 0.7, 8.92] });
   for (let i = 0; i < 2; i++) {
-    const [x, c] = [-3.1 + i * 0.75, [C.vert, C.tomate][i]];
+    const [x, c] = [W + 6.1 + i * 0.85, [C.vert, C.tomate][i]];
     const z = 9.05;
     for (const d of [-0.5, 0.5]) k.add(new TorusGeometry(0.33, 0.022, 6, 24), '#23263a', { p: [x + d, 0.34, z] });
     const bar = (x0: number, y0: number, x1: number, y1: number, r = 0.02) => k.add(new CylinderGeometry(r, r, Math.hypot(x1 - x0, y1 - y0), 6).rotateZ(Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2), c, { p: [x + (x0 + x1) / 2, (y0 + y1) / 2, z] });
     bar(-0.5, 0.34, -0.15, 0.78); bar(-0.5, 0.34, 0, 0.32); bar(0, 0.32, -0.15, 0.85); bar(0, 0.32, 0.38, 0.8); bar(-0.15, 0.78, 0.38, 0.8); bar(0.5, 0.34, 0.36, 0.95);
     k.add(new BoxGeometry(0.22, 0.05, 0.12), '#23263a', { p: [x - 0.16, 0.89, z] }).add(new CylinderGeometry(0.014, 0.014, 0.42, 6).rotateX(Math.PI / 2), '#23263a', { p: [x + 0.35, 0.97, z] });
   }
-  // Panneau de rue bilingue à Bruxelles, et flamand à la Côte
-  const plate = place.id === 'bruxelles' ? 'Rue de la Drache · Drachestraat' : place.id === 'cote' ? 'Digue de Mer · Zeedijk' : place.id === 'eupen' ? 'Regenstraße' : 'Rue de la Drache';
+  // Le nom de la rue, dans la langue du coin.
+  const plate = PLATES[place.id] ?? 'Rue de la Drache';
   sign(1.5, 0.3, [-1.5, 2.84, DEPTH + WALL + 0.14], 0, (g, w, h) => { rounded(g, 3, 3, w - 6, h - 6, 12, C.cobalt, C.papier, 8); fit(g, plate, 26, 16, w - 52, h - 32, { color: C.papier, lines: 2 }); });
 
   /* Bulle à papier */

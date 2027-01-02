@@ -1,7 +1,8 @@
 /** Villes : clientèle, loyer et fête locale. */
 import type { CustomerType } from './people';
 
-export type CityId = 'bruxelles' | 'liege' | 'namur' | 'charleroi' | 'mons' | 'lln' | 'tournai' | 'cote' | 'bastogne' | 'eupen';
+export type CityId = 'bruxelles' | 'liege' | 'namur' | 'charleroi' | 'mons' | 'lln' | 'tournai' | 'cote' | 'bastogne' | 'eupen'
+  | 'dinant' | 'spa' | 'binche' | 'gand';
 
 export interface City {
   id: CityId;
@@ -28,7 +29,7 @@ export const CITIES: City[] = [
   },
   {
     id: 'liege', name: 'Liège', desc: 'La Cité ardente : des habitués, des étudiants et zéro chichi.', rent: 4500, traffic: 1.05,
-    crowd: { habitue: 1.4, etudiant: 1.4 }, nl: 0.02, de: 0.03, facades: ['#a5452f', '#8f3a2a', '#c96f4a', '#e5d3b3', '#7d3327', '#b85c3e'],
+    crowd: { habitue: 1.4, etudiant: 1.4 }, nl: 0.02, de: 0.03, facades: ['#a5452f', '#8f3a2a', '#c96f4a', '#e5d3b3', '#7d3327', '#b85c3e'], tram: true,
   },
   {
     id: 'namur', name: 'Namur', desc: 'La capitale wallonne, tranquille : parfait pour débuter.', rent: 4000, traffic: 1,
@@ -52,7 +53,7 @@ export const CITIES: City[] = [
   },
   {
     id: 'cote', name: 'La Côte', desc: 'Sur la digue : calme en hiver, la folie en été. Cartes-vues à gogo.', rent: 5200, traffic: 0.9,
-    crowd: { touriste: 2.6, senior: 1.6, navetteur: 0.3, etudiant: 0.5 }, nl: 0.45, de: 0.05, facades: ['#f2efe6', '#bfd9e6', '#f6e3b4', '#e8c6b0', '#dbe7df', '#f4f1ea'],
+    crowd: { touriste: 2.6, senior: 1.6, navetteur: 0.3, etudiant: 0.5 }, nl: 0.45, de: 0.05, facades: ['#f2efe6', '#bfd9e6', '#f6e3b4', '#e8c6b0', '#dbe7df', '#f4f1ea'], tram: true,
   },
   {
     id: 'bastogne', name: 'Bastogne', desc: 'L’Ardenne : touristes curieux, hivers blancs et gros pulls.', rent: 3000, traffic: 0.85,
@@ -61,6 +62,22 @@ export const CITIES: City[] = [
   {
     id: 'eupen', name: 'Eupen', desc: 'La Belgique germanophone : « Guten Tag » et ponctualité.', rent: 3200, traffic: 0.85,
     crowd: { navetteur: 1.2, parent: 1.3 }, nl: 0.03, de: 0.6, facades: ['#e6e1d6', '#9b4a37', '#cdbfa5', '#7f8a86', '#f0ebe0', '#b8694c'],
+  },
+  {
+    id: 'dinant', name: 'Dinant', desc: 'Au pied du rocher : des kayaks l’été, des saxophones partout et un loyer gentil.', rent: 3100, traffic: 0.88,
+    crowd: { touriste: 2.2, habitue: 1.2, navetteur: 0.7 }, nl: 0.12, de: 0.03, facades: ['#c9c2b2', '#8e8b84', '#b98a63', '#e6dcc6', '#7b7f86', '#a35d45'],
+  },
+  {
+    id: 'spa', name: 'Spa', desc: 'Ville d’eaux : des curistes tout détendus, des chapeaux et de belles vitrines.', rent: 4300, traffic: 0.92,
+    crowd: { senior: 2, touriste: 1.7, etudiant: 0.5 }, nl: 0.1, de: 0.15, facades: ['#f4eee0', '#dfe7d9', '#e9d3c0', '#cbd8dc', '#f7f3ea', '#d9c7ae'],
+  },
+  {
+    id: 'binche', name: 'Binche', desc: 'Une petite ville bien calme… sauf à Carnaval, où tout le monde danse.', rent: 2700, traffic: 0.88,
+    crowd: { habitue: 1.6, parent: 1.3, touriste: 0.6 }, nl: 0.01, de: 0, facades: ['#b1674a', '#d5c19c', '#8f4a38', '#c98f68', '#a89f90', '#e2d3b4'],
+  },
+  {
+    id: 'gand', name: 'Gand', desc: 'Des étudiants, des milliers de vélos et des clients qui disent « dag ». Grande ville, grand loyer.', rent: 5800, traffic: 1.15,
+    crowd: { etudiant: 2, touriste: 1.5, navetteur: 1.2 }, nl: 0.85, de: 0.02, facades: ['#a8543c', '#7d6b5a', '#d9c49a', '#8a3f30', '#bfae8f', '#5f6a6b'], tram: true,
   },
 ];
 
