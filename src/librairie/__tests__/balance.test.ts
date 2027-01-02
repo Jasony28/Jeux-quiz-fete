@@ -9,10 +9,10 @@ import { Bot, playUntil } from './bot';
 /**
  * Tableau d'équilibrage :
  * VITE_BALANCE=namur,1,1 npx vitest run src/librairie/__tests__/balance.test.ts --reporter=verbose --disable-console-intercept
- * (ville, lenteur du joueur, prix ; plusieurs cas séparés par « ; »)
+ * (ville, lenteur du joueur, prix ; plusieurs cas séparés par « ; » ; VITE_DAYS change le nombre de jours)
  */
 const SHOW: string = import.meta.env.VITE_BALANCE ?? '';
-const DAYS = SHOW ? 22 : 7;
+const DAYS = Number(import.meta.env.VITE_DAYS) || (SHOW ? 22 : 7);
 
 describe('équilibrage', () => {
   const cases = (SHOW || 'namur,1,1').split(';').map((c) => c.split(',')).map(([city, slow, markup]) => [city as CityId, Number(slow), Number(markup)] as const);

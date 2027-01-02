@@ -26,15 +26,20 @@ export interface Env {
   /** Heure (clock) du dernier passage de la camionnette. */
   van: number;
   nextCustomer: number;
+  /** Rayon mis en vitrine aujourd'hui (compétence « Vitrine du jour »). */
+  promo: LicenceId | null;
+  /** Évènement du jour : clients du groupe déjà arrivés, ou contrôle déjà passé. */
+  rush: number;
 }
 
-export interface Eco { money: Cents; xp: number; /** Dernier niveau annoncé. */ lvl: number; /** Réputation, 0 à 100. */ rep: number; licences: LicenceId[]; size: number; /** Jours de crédit restants. */ loan: number }
+export interface Eco { money: Cents; xp: number; /** Dernier niveau annoncé. */ lvl: number; /** Réputation, 0 à 100. */ rep: number; licences: LicenceId[]; size: number; /** Jours de crédit restants. */ loan: number; /** Réassort automatique du matin (compétence « Bras droit »). */ auto: boolean }
 
 export interface Slot { p: string | null; n: number }
 export interface Furniture { id: string; t: FurnitureId; x: number; z: number; r: Quarter; s: Slot[] }
 
 export type BoxPlace = { k: 'sol'; x: number; y: number; z: number; r: number } | { k: 'main'; by: string } | { k: 'rack'; f: string; i: number };
-export interface Box { id: string; p: string; n: number; at: BoxPlace }
+/** `c` : nombre de cartons portés l'un sur l'autre (1 si absent). */
+export interface Box { id: string; p: string; n: number; at: BoxPlace; c?: number }
 
 export type ParcelPlace = { k: 'etagere'; f: string; i: number } | { k: 'main'; by: string };
 export interface Parcel { id: string; n: number; at: ParcelPlace; /** Client venu le chercher. */ for: string | null }
@@ -120,6 +125,12 @@ export interface PlayerState {
 
 export interface Order { id: string; lines: [p: string, boxes: number][]; /** Heure d'arrivée (clock). */ at: number; cost: Cents }
 
+/** Commande du quartier : à déposer dans le vélo cargo du coursier avant la fin du jour `due`. */
+export interface Request { id: string; who: string; lines: { p: string; n: number; got: number }[]; due: number; cash: Cents; xp: number }
+
+/** Décoration choisie : papier peint, sol et façade ; `owned` : tout ce qui a été acheté. */
+export interface Decor { wall: string; floor: string; front: string; owned: string[] }
+
 export interface PlayerStats { name: string; put: number; served: number; caught: number; recycled: number }
 export interface DayStats {
   sales: Cents;
@@ -142,6 +153,11 @@ export interface DayStats {
   recycled: number;
   caught: number;
   parcels: number;
+  /** Pourboires, en centimes (déjà comptés dans `other`). */
+  tips: Cents;
+  requests: number;
+  fries: number;
+  shooed: number;
   /** Réputation au début de la journée. */
   rep0: number;
   byLicence: Record<string, Cents>;
@@ -160,7 +176,7 @@ export interface Goal { k: string; n: number; arg?: string; xp: number; cash: Ce
 
 export type EventKind =
   | 'cloche' | 'bip' | 'encaisse' | 'pose' | 'prend' | 'lache' | 'recycle' | 'camion' | 'niveau' | 'info' | 'bravo' | 'alerte' | 'chat' | 'ouvre' | 'ferme' | 'achat' | 'vol' | 'attrape' | 'frites'
-  | 'objectif' | 'meuble' | 'jour';
+  | 'objectif' | 'meuble' | 'jour' | 'trophee' | 'apprend' | 'pourboire' | 'coursier' | 'evenement';
 export interface GameEvent { i: number; k: EventKind; /** Auteur. */ by?: string; x?: number; z?: number; /** Montant ou valeur. */ v?: number; t?: string }
 
 export interface GameState {
@@ -184,6 +200,14 @@ export interface GameState {
   history: DayPoint[];
   reviews: Review[];
   goals: Goal[];
+  /** Compétences apprises : rang de chacune. */
+  skills: Record<string, number>;
+  /** Trophées obtenus, avec le jour. */
+  trophies: Record<string, number>;
+  /** Totaux depuis l'ouverture, sans la journée en cours. */
+  totals: Record<string, number>;
+  requests: Request[];
+  decor: Decor;
   /** Étape du tutoriel ; −1 = terminé. */
   tuto: number;
   events: GameEvent[];
@@ -231,6 +255,13 @@ export type Command =
   | { k: 'shoo'; c: string }
   | { k: 'catch'; c: string }
   | { k: 'fries' }
+  | { k: 'learn'; id: string }
+  | { k: 'unlearn' }
+  | { k: 'merge'; box: string }
+  | { k: 'load' }
+  | { k: 'promo'; id: LicenceId | null }
+  | { k: 'auto'; on: boolean }
+  | { k: 'decor'; part: 'wall' | 'floor' | 'front'; id: string }
   | { k: 'rename'; name: string }
   | { k: 'skipTuto' }
   | { k: 'say'; t: string };

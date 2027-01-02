@@ -1,6 +1,6 @@
 /** Chemins des clients et des employés : grille de 25 cm, A* puis lissage en ligne droite. */
 import { furnitureDef } from '../data/furniture';
-import { BIN, DEPTH, DOOR, footprint, rect, shopWidth, spotFor, tillSpots, wallsOf } from './space';
+import { BIKE, BIN, DEPTH, DOOR, footprint, rect, shopWidth, spotFor, tillSpots, wallsOf } from './space';
 import type { Furniture, GameState } from './types';
 
 const CELL = 0.25;
@@ -23,7 +23,7 @@ export function buildGrid(size: number, furniture: Furniture[]): Grid {
   const cols = Math.ceil((shopWidth(size) + 2) / CELL);
   const rows = Math.ceil((Z1 - Z0) / CELL);
   const blocked = new Uint8Array(cols * rows);
-  const blocks = [...wallsOf(size), rect(BIN.x, BIN.z, BIN.w, BIN.d), ...furniture.filter((f) => !furnitureDef(f.t).flat).map(footprint)];
+  const blocks = [...wallsOf(size), rect(BIN.x, BIN.z, BIN.w, BIN.d), rect(BIKE.x, BIKE.z, BIKE.w, BIKE.d), ...furniture.filter((f) => !furnitureDef(f.t).flat).map(footprint)];
   for (const b of blocks) {
     const c0 = Math.max(0, Math.ceil((b.x0 - MARGIN - X0) / CELL - 0.5));
     const c1 = Math.min(cols - 1, Math.floor((b.x1 + MARGIN - X0) / CELL - 0.5));

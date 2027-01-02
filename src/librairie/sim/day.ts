@@ -3,18 +3,26 @@ import { city } from '../data/cities';
 import { weatherOf } from '../data/calendar';
 import { furnitureDef } from '../data/furniture';
 import { BASE_POWER, EXTENSIONS, LOAN, MORNING_AT, OPEN_AT, UNSOLD_REFUND } from '../data/progression';
-import { product } from '../data/products';
+import { isPaper, product } from '../data/products';
+import { feastsOn } from '../data/calendar';
 import { goalsFor } from './goals';
+import { restockPlan } from './advice';
+import { happening } from './demand';
+import { shortEuros } from './money';
+import { renewRequests } from './requests';
+import { rankOf, skill } from './skills';
+import { addToTotals } from './trophies';
 import { seeded, intBetween } from './rng';
-import { allSlots, deliver, deliverPapers, emit, emptyStats, hasLicence, newId, parcelFree, today } from './state';
+import { addBox, allSlots, deliver, deliverPapers, emit, emptyStats, hasLicence, newId, parcelFree, rackFree, today } from './state';
 import { putDown, wagesOf } from './staff';
 import { type DayReport, type GameState, OK, type Result, no } from './types';
 import { inSeason } from '../data/products';
 
-export const rentOf = (s: GameState) => city(s.shop.city).rent + EXTENSIONS.slice(0, s.eco.size + 1).reduce((n, e) => n + e.rent, 0);
+export const rentOf = (s: GameState) => Math.round((city(s.shop.city).rent + EXTENSIONS.slice(0, s.eco.size + 1).reduce((n, e) => n + e.rent, 0)) * (1 - skill(s, 'bail')));
 export const powerOf = (s: GameState) => BASE_POWER + Object.values(s.furniture).reduce((n, f) => n + furnitureDef(f.t).power, 0);
 export const loanOf = (s: GameState) => (s.eco.loan > 0 ? LOAN.daily : 0);
-export const papersCost = (s: GameState) => Object.entries(s.subs).reduce((n, [p, k]) => n + product(p).cost * k, 0);
+/** Ce que coûtent les livraisons du matin, seulement ce qui se vend à cette date. */
+export const papersCost = (s: GameState, md = today(s).md) => Object.entries(s.subs).reduce((n, [p, k]) => n + (inSeason(product(p), md) ? product(p).cost * k : 0), 0);
 
 export function openShop(s: GameState): Result {
   if (s.env.phase !== 'matin') return no('Le magasin est déjà ouvert.');
@@ -31,17 +39,18 @@ export function closeShop(s: GameState): Result {
   return OK;
 }
 
-/** Retire les journaux du jour, en rayon et en paquets. Renvoie leur valeur d'achat. */
-function collectPapers(s: GameState): number {
-  let value = 0;
+/** Retire les journaux et le frais du jour, en rayon et en cartons. Renvoie leur valeur d'achat, journaux à part. */
+function collectPapers(s: GameState): { papers: number; fresh: number } {
+  const value = { papers: 0, fresh: 0 };
+  const kind = (p: string) => (isPaper(product(p)) ? 'papers' : 'fresh');
   for (const { slot } of allSlots(s)) {
     if (!slot.p || !product(slot.p).daily) continue;
-    value += product(slot.p).cost * slot.n;
+    value[kind(slot.p)] += product(slot.p).cost * slot.n;
     slot.n = 0;
   }
   for (const b of Object.values(s.boxes)) {
     if (!product(b.p).daily) continue;
-    value += product(b.p).cost * b.n;
+    value[kind(b.p)] += product(b.p).cost * b.n;
     for (const p of Object.values(s.players)) if (p.hold?.k === 'box' && p.hold.id === b.id) p.hold = null;
     delete s.boxes[b.id];
   }
@@ -52,20 +61,22 @@ export function endDay(s: GameState): Result {
   if (s.env.phase !== 'soir') return no('La journée n’est pas finie.');
   if (Object.values(s.customers).some((c) => c.step !== 'part' && c.step !== 'fuit')) return no('Il reste des clients dans le magasin.');
   const { stats: st, eco } = s;
-  const papers = collectPapers(s);
-  const refund = Math.round(papers * UNSOLD_REFUND);
+  const { papers, fresh } = collectPapers(s);
+  const refund = Math.round(papers * skill(s, 'invendus', UNSOLD_REFUND));
+  const unsold = papers + fresh - refund;
   const [rent, power, wages, loan] = [rentOf(s), powerOf(s), wagesOf(s), loanOf(s)];
-  const gumballs = Object.values(s.furniture).filter((f) => f.t === 'distributeur').length * (150 + Math.round(st.visitors * 6));
-  st.other += gumballs;
-  eco.money += refund + gumballs - rent - power - wages - loan;
+  // Les pièces des machines : distributeur, borne d'arcade, photomaton.
+  const coins = Object.values(s.furniture).reduce((n, f) => { const e = furnitureDef(f.t).earn; return n + (e ? e.base + Math.round(st.visitors * e.each) : 0); }, 0);
+  st.other += coins;
+  eco.money += refund + coins - rent - power - wages - loan;
   st.refund = refund;
   if (eco.loan > 0) eco.loan--;
   for (const e of Object.values(s.staff)) e.days++;
-  const net = st.sales + st.commission + st.other - st.goods - (papers - refund) - rent - power - wages - loan - st.fines - st.lossChange - st.stolen;
+  const net = st.sales + st.commission + st.other - st.goods - unsold - rent - power - wages - loan - st.fines - st.lossChange - st.stolen;
   const sold = Object.entries(st.sold).sort((a, b) => b[1] - a[1]);
   const players = Object.values(st.players).map((p) => ({ name: p.name, score: p.put * 0.2 + p.served * 3 + p.caught * 5 + p.recycled })).sort((a, b) => b.score - a.score);
   const report: DayReport = {
-    day: s.env.day, sales: st.sales, goods: st.goods, refund, unsold: papers - refund, other: st.other, commission: st.commission, rent, power, wages, loan, bought: st.bought, invest: st.invest,
+    day: s.env.day, sales: st.sales, goods: st.goods, refund, unsold, other: st.other, commission: st.commission, rent, power, wages, loan, bought: st.bought, invest: st.invest,
     fines: st.fines, lossChange: st.lossChange, stolen: st.stolen, net, money: eco.money, served: st.served, lost: st.lost, visitors: st.visitors, rep: eco.rep, repChange: eco.rep - st.rep0,
     goalsDone: s.goals.filter((g) => g.done).length, best: sold[0]?.[0] ?? null,
     missing: Object.entries(st.missing).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p]) => p), star: players.length > 1 && players[0].score > 0 ? players[0].name : null,
@@ -73,6 +84,7 @@ export function endDay(s: GameState): Result {
   s.report = report;
   s.history.push({ day: s.env.day, sales: st.sales, net, served: st.served, rep: Math.round(eco.rep), money: eco.money });
   if (s.history.length > 40) s.history.shift();
+  addToTotals(s, feastsOn(today(s).iso, s.shop.city).some((f) => f.inDays === 0));
   s.customers = {};
   for (const t of Object.values(s.tills)) t.queue = [];
   s.env.phase = 'bilan';
@@ -87,6 +99,7 @@ export function nextDay(s: GameState): Result {
   env.phase = 'matin';
   env.minute = MORNING_AT;
   env.weather = weatherOf(s.shop.seed, s.shop.start, env.day);
+  env.rush = 0;
   s.report = null;
   s.stats = emptyStats(s.eco.rep);
   // Une fin de saison vide les étiquettes concernées ; les restes partent à prix coûtant.
@@ -101,15 +114,42 @@ export function nextDay(s: GameState): Result {
   deliverParcels(s);
   env.van = env.clock;
   s.goals = goalsFor(s);
-  emit(s, 'camion', { t: 'Les journaux du matin sont devant la vitrine.' });
+  emit(s, 'camion', { t: s.eco.licences.includes('pains') ? 'Les journaux et les pistolets sont devant la vitrine.' : 'Les journaux du matin sont devant la vitrine.' });
+  helperOrder(s);
+  renewRequests(s);
+  const news = happening(s);
+  if (news) emit(s, 'evenement', { t: `${news.name} ! ${news.tip}` });
   return OK;
+}
+
+/** L'adjoint a passé la commande à l'aube : elle arrive avec les journaux. */
+function helperOrder(s: GameState) {
+  if (!rankOf(s, 'adjoint') || !s.eco.auto) return;
+  const rate = orderRate(s);
+  const lines = restockPlan(s, (s.eco.money * skill(s, 'adjoint')) / rate);
+  const cost = Math.round(lines.reduce((n, [p, k]) => n + product(p).cost * product(p).box * k, 0) * rate);
+  if (!lines.length || cost > s.eco.money) return;
+  s.eco.money -= cost;
+  s.stats.bought += cost;
+  for (const [p, n] of lines) for (let i = 0; i < n; i++) dropOff(s, p);
+  const boxes = lines.reduce((n, [, k]) => n + k, 0);
+  emit(s, 'info', { t: `Ton adjoint a commandé ${boxes} carton${boxes > 1 ? 's' : ''} pour ${shortEuros(cost)}.` });
+}
+/** Ce qu'on paie vraiment pour un euro de commande : négociation et promotions du grossiste. */
+export const orderRate = (s: GameState) => (1 - skill(s, 'negociation')) * (happening(s)?.supplier ?? 1);
+
+/** Un carton commandé : sur un rayonnage libre si le livreur range, sinon devant la vitrine. */
+function dropOff(s: GameState, p: string) {
+  const rack = rankOf(s, 'range') ? Object.values(s.furniture).find((f) => f.t === 'rack' && rackFree(s, f) >= 0) : undefined;
+  if (rack) addBox(s, p, product(p).box, { k: 'rack', f: rack.id, i: rackFree(s, rack) });
+  else deliver(s, p, product(p).box);
 }
 
 /** La camionnette dépose une commande. */
 export function receive(s: GameState, id: string) {
   const order = s.orders[id];
   if (!order) return;
-  for (const [p, n] of order.lines) for (let i = 0; i < n; i++) deliver(s, p, product(p).box);
+  for (const [p, n] of order.lines) for (let i = 0; i < n; i++) dropOff(s, p);
   delete s.orders[id];
   s.env.van = s.env.clock;
 }

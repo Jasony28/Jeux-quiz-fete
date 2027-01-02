@@ -109,13 +109,17 @@ export function Inviter({ play }: { play: Play }) {
 
 export function Reglages() {
   const prefs = usePrefs();
-  const slider = (label: string, key: 'volume' | 'music' | 'sens', max: number) => (
+  const slider = (label: string, key: 'volume' | 'fx' | 'voice' | 'music' | 'air' | 'sens', max: number) => (
     <label className="lib-reglage"><span>{label}</span><input type="range" min={key === 'sens' ? 0.2 : 0} max={max} step={0.05} value={prefs[key]} onChange={(e) => setPrefs({ [key]: Number(e.target.value) })} /><output>{Math.round(prefs[key] * 100)} %</output></label>
   );
   return (
     <div className="lib-reglages">
-      {slider('Volume', 'volume', 1)}
+      {slider('Volume général', 'volume', 1)}
+      {slider('Bruitages', 'fx', 1)}
+      {slider('Voix des clients', 'voice', 1)}
       {slider('Radio du magasin', 'music', 1)}
+      {slider('Rue et météo', 'air', 1)}
+      <label className="lib-reglage case"><span>Couper tous les sons <Touche>M</Touche></span><input type="checkbox" checked={prefs.mute} onChange={(e) => setPrefs({ mute: e.target.checked })} /></label>
       {slider('Vitesse de la souris', 'sens', 3)}
       <label className="lib-reglage"><span>Qualité de l’image</span>
         <select value={prefs.quality} onChange={(e) => setPrefs({ quality: e.target.value as typeof prefs.quality })}>
@@ -136,7 +140,10 @@ export function Commandes() {
       <div><dt><Touche code="KeyF" /> ou <Touche>Clic droit</Touche></dt><dd>Reprendre un article du rayon</dd></div>
       <div><dt><Touche code="KeyG" /></dt><dd>Poser ce que tu portes</dd></div>
       <div><dt><Touche>Tab</Touche></dt><dd>Tablette : commandes, prix, meubles, équipe</dd></div>
+      <div><dt><Touche code="KeyC" /></dt><dd>Arbre de compétences</dd></div>
       <div><dt><Touche code="KeyB" /></dt><dd>Aménager le magasin</dd></div>
+      <div><dt><Touche code="KeyN" /></dt><dd>Morceau suivant à la radio</dd></div>
+      <div><dt><Touche>M</Touche></dt><dd>Couper ou remettre le son</dd></div>
       <div><dt><Touche code="KeyT" /></dt><dd>Parler aux autres joueurs</dd></div>
     </dl>
   );

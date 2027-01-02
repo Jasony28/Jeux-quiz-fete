@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { LICENCES } from '../data/products';
 import { adviceFor } from '../sim/advice';
 import { euros } from '../sim/money';
+import { pointsLeft } from '../sim/skills';
 import { hasLicence, level } from '../sim/state';
 import type { GameState } from '../sim/types';
 import { Btn, Touche } from './bits';
@@ -11,18 +12,23 @@ import { SOLO_ONLY } from './prefs';
 import type { Play, Tab } from './play';
 import { Accueil, Avis, Comptes, Coop } from './TabOffice';
 import { Equipe, Licences, Magasin, Meubles } from './TabShop';
+import { Competences, Trophees } from './TabSkills';
+import { Quartier } from './TabNeighbours';
 import { Commander, Matin, PrixTous } from './TabStock';
 
 const TABS: { id: Tab; icon: string; name: string; view: FC<{ play: Play }>; badge?: (s: GameState) => number }[] = [
   { id: 'accueil', icon: '🏠', name: 'Aujourd’hui', view: Accueil, badge: (s) => adviceFor(s).filter((a) => a.icon === '🛒' || a.icon === '🪑').length },
+  { id: 'competences', icon: '🎓', name: 'Compétences', view: Competences, badge: (s) => Math.max(0, pointsLeft(s)) },
+  { id: 'quartier', icon: '🚲', name: 'Quartier', view: Quartier, badge: (s) => s.requests.length },
   { id: 'commander', icon: '🛒', name: 'Commander', view: Commander },
-  { id: 'matin', icon: '📰', name: 'Presse du matin', view: Matin },
+  { id: 'matin', icon: '📰', name: 'Chaque matin', view: Matin },
   { id: 'prix', icon: '🏷️', name: 'Prix', view: PrixTous },
   { id: 'meubles', icon: '🪑', name: 'Meubles', view: Meubles },
   { id: 'licences', icon: '🔓', name: 'Nouveaux rayons', view: Licences, badge: (s) => LICENCES.filter((l) => !hasLicence(s, l.id) && level(s) >= l.level && s.eco.money >= l.price).length },
   { id: 'equipe', icon: '🧑‍🤝‍🧑', name: 'Équipe', view: Equipe },
   { id: 'magasin', icon: '🏗️', name: 'Magasin', view: Magasin },
   { id: 'comptes', icon: '📒', name: 'Comptes', view: Comptes },
+  { id: 'trophees', icon: '🏆', name: 'Trophées', view: Trophees },
   { id: 'avis', icon: '💬', name: 'Avis des clients', view: Avis },
   ...(SOLO_ONLY ? [] : [{ id: 'coop' as const, icon: '🎮', name: 'Jouer à plusieurs', view: Coop }]),
 ];

@@ -2,15 +2,18 @@
 import { BufferGeometry, Color, type CanvasTexture, Float32BufferAttribute, Mesh, MeshLambertMaterial } from 'three';
 import { product } from '../data/products';
 import { euros } from '../sim/money';
-import { slotsOf, toWorld } from '../sim/space';
+import { skill } from '../sim/skills';
+import { capacity, slotsOf, toWorld } from '../sim/space';
 import { priceOf } from '../sim/state';
 import type { GameState } from '../sim/types';
 import { LABEL } from './fittings';
 import { C, TEXT_FONT, fit, rounded, textureOf } from './tools';
 
-const [W, H] = [2048, 1024];
+const [W, H] = [2048, 2048];
 const COLS = 12;
-const ROWS = 12;
+const ROWS = 24;
+/** La dernière case de l'image est gardée pour la pastille rouge. */
+const DOT = COLS * ROWS - 1;
 const [TW, TH] = [Math.floor(W / COLS), Math.floor(H / ROWS)];
 
 export class Labels {
@@ -25,6 +28,10 @@ export class Labels {
     canvas.width = W;
     canvas.height = H;
     this.g = canvas.getContext('2d')!;
+    // Pastille des rayons presque vides (compétence « Œil du libraire »).
+    const [dx, dy] = [(DOT % COLS) * TW, Math.floor(DOT / COLS) * TH];
+    this.g.fillStyle = C.tomate;
+    this.g.fillRect(dx, dy, TW, TH);
     this.map = textureOf(canvas);
     this.mesh = new Mesh(new BufferGeometry(), new MeshLambertMaterial({ map: this.map, vertexColors: true, fog: false }));
     this.mesh.frustumCulled = false;
@@ -35,7 +42,7 @@ export class Labels {
     if (!t) {
       // Plus de place : la plus vieille étiquette cède la sienne.
       let at = this.tiles.size;
-      if (at >= COLS * ROWS) { const [old, { at: free }] = this.tiles.entries().next().value!; this.tiles.delete(old); at = free; }
+      if (at >= DOT) { const [old, { at: free }] = this.tiles.entries().next().value!; this.tiles.delete(old); at = free; }
       this.tiles.set(p, (t = { at, price: -1 }));
     }
     if (t.price !== price) {
@@ -53,8 +60,10 @@ export class Labels {
   }
 
   sync(s: GameState) {
-    let sig = '';
-    for (const f of Object.values(s.furniture)) if (f.s.length) { sig += `${f.t}${f.x},${f.z},${f.r}`; for (const x of f.s) sig += x.p ? `${x.p}${x.n ? 1 : 0}${priceOf(s, x.p)};` : ';'; }
+    const eye = skill(s, 'oeil');
+    const low = (p: string, n: number, t: Parameters<typeof capacity>[1], i: number) => eye > 0 && n < capacity(p, t, i) * eye;
+    let sig = `${eye}`;
+    for (const f of Object.values(s.furniture)) if (f.s.length) { sig += `${f.t}${f.x},${f.z},${f.r}`; f.s.forEach((x, i) => { sig += x.p ? `${x.p}${x.n ? 1 : 0}${low(x.p, x.n, f.t, i) ? '!' : ''}${priceOf(s, x.p)};` : ';'; }); }
     if (sig === this.signature) return;
     this.signature = sig;
     const pos: number[] = [];
@@ -88,6 +97,19 @@ export class Labels {
           (slot.n ? plain : empty).toArray(col, col.length);
         }
         idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        if (!low(slot.p, slot.n, f.t, i)) return;
+        // Un petit rond, au-dessus du coin droit de l'étiquette.
+        const [du, dv] = [((DOT % COLS) * TW + TW / 2) / W, 1 - (Math.floor(DOT / COLS) * TH + TH / 2) / H];
+        const m = pos.length / 3;
+        const [sx, cy, o] = [w * 0.62, g.y + edge.y + h * 0.5, out + 0.006];
+        for (let q = 0; q <= 10; q++) {
+          const [rx, ry] = q ? [Math.sin((q / 10) * Math.PI * 2) * 0.021, Math.cos((q / 10) * Math.PI * 2) * 0.021] : [0, 0];
+          pos.push(bx + (sx + rx) * c + o * n, cy + ry, bz - (sx + rx) * n + o * c);
+          nor.push(n * 0.9, 0.44, c * 0.9);
+          uv.push(du, dv);
+          plain.toArray(col, col.length);
+          if (q) idx.push(m, m + (q % 10) + 1, m + q);
+        }
       });
     }
     const g = new BufferGeometry();

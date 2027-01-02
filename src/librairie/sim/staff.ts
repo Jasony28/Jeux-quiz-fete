@@ -1,18 +1,22 @@
 /** Les employés : le caissier encaisse, le rayonniste remplit les rayons. */
-import { FIRST_NAMES, LOOK_COUNT, STAFF_LOOKS } from '../data/people';
+import { FIRST_NAMES, STAFF_BASE, STAFF_LOOKS } from '../data/people';
 import { STAFF_ROLES, type StaffRole, staffSpeed } from '../data/progression';
-import { walkTo } from './customers';
-import { autoCheckout } from './checkout';
+import { shoo, walkTo } from './customers';
+import { autoCheckout, catchThief } from './checkout';
 import { type Rnd, intBetween, pickOne } from './rng';
-import { BACK, BACK_DOOR, angleOf, capacity, shelfSpot, spotFor, tillSpots, toWorld } from './space';
+import { skill } from './skills';
+import { BACK, BACK_DOOR, DEPTH, DOOR, angleOf, capacity, shelfSpot, spotFor, tillSpots, toWorld } from './space';
 import { addBox, allSlots, arrival, newId, poseAt, rackFree, stackHeight } from './state';
 import type { Box, GameState, Staff } from './types';
 
+const HELLO: Record<StaffRole, string> = {
+  caissier: 'Bonjour ! Je commence par quoi ?', rayonniste: 'Salut ! Ils sont où, les cartons ?', vigile: 'Personne ne sortira sans payer. Personne.', etalagiste: 'Oh là là. Il y a du travail, mais j’adore.',
+};
 export function hireStaff(s: GameState, role: StaffRole, rnd: Rnd): Staff {
   const taken = new Set(Object.values(s.staff).map((x) => x.name));
   const st: Staff = {
-    id: newId(s, 'e'), name: pickOne(FIRST_NAMES.filter((n) => !taken.has(n)), rnd), role, look: LOOK_COUNT + intBetween(0, STAFF_LOOKS - 1, rnd), days: 0,
-    task: null, next: 0, say: { t: 'Bonjour ! Je commence par quoi ?', at: s.env.clock, k: 'content' }, x: BACK_DOOR.x, z: -1.6, a: 0, move: null,
+    id: newId(s, 'e'), name: pickOne(FIRST_NAMES.filter((n) => !taken.has(n)), rnd), role, look: STAFF_BASE + (role === 'vigile' ? 100 : role === 'etalagiste' ? 200 : 0) + intBetween(0, STAFF_LOOKS - 1, rnd), days: 0,
+    task: null, next: 0, say: { t: HELLO[role], at: s.env.clock, k: 'content' }, x: BACK_DOOR.x, z: -1.6, a: 0, move: null,
   };
   s.staff[st.id] = st;
   return st;
@@ -39,6 +43,9 @@ export function putDown(s: GameState, b: Box, x = 4.6, z = -1) {
   b.at = { k: 'sol', x, y: 0, z, r: 0 };
 }
 
+/** Vitesse de travail : l'ancienneté, et la formation. */
+export const speedOf = (s: GameState, st: Staff) => staffSpeed(st.days) * (1 + skill(s, 'formation'));
+
 const busy = (s: GameState, pid: string | null) => !!pid && !!s.players[pid];
 
 function updateCashier(s: GameState, st: Staff) {
@@ -57,7 +64,7 @@ function updateCashier(s: GameState, st: Staff) {
     }
     if (st.move) return;
     till.by = st.id;
-    autoCheckout(s, till, staffSpeed(st.days));
+    autoCheckout(s, till, speedOf(s, st));
     return;
   }
   if (clock < st.next) return;
@@ -92,7 +99,7 @@ function findJob(s: GameState, st: Staff): { box: Box; f: string; i: number } | 
   const jobs = allSlots(s)
     .filter(({ f, i, slot }) => slot.p && !taken.has(`${f.id}:${i}`))
     .map(({ f, i, slot }) => ({ f, i, slot, fill: slot.n / capacity(slot.p!, f.t, i) }))
-    .filter((j) => j.fill < FILL_UNDER)
+    .filter((j) => j.fill < skill(s, 'prevoyance', FILL_UNDER))
     .sort((a, b) => a.fill - b.fill);
   for (const j of jobs) {
     const box = free.filter((b) => b.p === j.slot.p).sort((a, b) => a.n - b.n || dist(a, x, z) - dist(b, x, z))[0];
@@ -105,7 +112,7 @@ const dist = (b: Box, x: number, z: number) => (b.at.k === 'sol' ? Math.hypot(b.
 function updateStocker(s: GameState, st: Staff) {
   const { clock } = s.env;
   if (st.move || clock < st.next) return;
-  const v = 1.7 * staffSpeed(st.days);
+  const v = 1.7 * speedOf(s, st);
   const task = st.task;
   if (!task || task.k !== 'carton') {
     const job = findJob(s, st);
@@ -146,7 +153,7 @@ function updateStocker(s: GameState, st: Staff) {
       slot.p = box.p;
       slot.n++;
       box.n--;
-      st.next = clock + 0.28 / staffSpeed(st.days);
+      st.next = clock + 0.28 / speedOf(s, st);
       return;
     }
     if (!box.n) { delete s.boxes[box.id]; return stop(); }
@@ -172,13 +179,60 @@ export const topped = (s: GameState, b: Box) => {
   return at.k === 'sol' && Object.values(s.boxes).some((o) => o.id !== b.id && o.at.k === 'sol' && o.at.y > at.y && Math.abs(o.at.x - at.x) < 0.4 && Math.abs(o.at.z - at.z) < 0.32);
 };
 
-export function updateStaff(s: GameState, st: Staff) {
-  if (st.move && s.env.clock >= arrival(st.move)) st.move = null;
-  if (st.role === 'caissier') updateCashier(s, st);
-  else updateStocker(s, st);
+/** Le vigile : à la porte, un œil sur ceux qui filent et sur ceux qui lisent. */
+function updateGuard(s: GameState, st: Staff, rnd: Rnd) {
+  const { clock } = s.env;
+  const me = poseAt(st, clock);
+  for (const c of Object.values(s.customers)) {
+    if (c.step !== 'fuit' || !c.bag.length) continue;
+    const at = poseAt(c, clock);
+    if (Math.hypot(at.x - me.x, at.z - me.z) > 2.6) continue;
+    catchThief(s, c, st.id);
+    st.say = { t: pickOne(['On ne bouge plus !', 'Et ça, c’est quoi ?', 'Pas aujourd’hui, l’ami.'], rnd), at: clock, k: 'dit' };
+  }
+  if (st.move || clock < st.next) return;
+  const post: [number, number, number] = [DOOR.x + 1.15, DEPTH - 0.75, Math.PI * 1.15];
+  // Il fait sa ronde jusqu'au lecteur, puis revient à son poste.
+  const reader = s.env.phase === 'ouvert' ? Object.values(s.customers).find((c) => c.step === 'lit' && clock > c.next - 34) : undefined;
+  if (reader) {
+    const at = poseAt(reader, clock);
+    if (Math.hypot(at.x - me.x, at.z - me.z) < 1.25) {
+      shoo(s, reader, rnd);
+      st.say = { t: pickOne(['On lit, ou on achète ?', 'Ce n’est pas une bibliothèque ici.', 'Allez hop, à la caisse.'], rnd), at: clock, k: 'dit' };
+      st.next = clock + 2;
+      return;
+    }
+    return walkTo(s, st, at.x - Math.sin(at.a) * 0.75, at.z - Math.cos(at.a) * 0.75, at.a, 1.5);
+  }
+  if (Math.hypot(me.x - post[0], me.z - post[1]) > 0.2) return walkTo(s, st, ...post, 1.5);
+  st.next = clock + 1;
 }
 
+/** L'étalagiste : d'un rayon à l'autre, à tout redresser. */
+function updateDresser(s: GameState, st: Staff, rnd: Rnd) {
+  const { clock } = s.env;
+  if (st.move || clock < st.next) return;
+  const shelves = Object.values(s.furniture).filter((f) => f.s.length && f.t !== 'armoire');
+  if (!shelves.length) { st.next = clock + 5; return; }
+  const f = pickOne(shelves, rnd);
+  walkTo(s, st, ...spotFor(f, intBetween(0, f.s.length - 1, rnd)), 1.35);
+  st.next = arrival(st.move!) + 6 + rnd() * 9;
+  if (rnd() < 0.3) st.say = { t: pickOne(['Un peu plus à gauche…', 'Le bleu avec le jaune, toujours.', 'Qui a mis ça là ?', 'Voilà. Magnifique.', 'Ça respire, maintenant.'], rnd), at: clock + 2, k: 'content' };
+}
+
+export function updateStaff(s: GameState, st: Staff, rnd: Rnd) {
+  if (st.move && s.env.clock >= arrival(st.move)) st.move = null;
+  if (st.role === 'caissier') updateCashier(s, st);
+  else if (st.role === 'rayonniste') updateStocker(s, st);
+  else if (st.role === 'vigile') updateGuard(s, st, rnd);
+  else updateDresser(s, st, rnd);
+}
+/** Nombre d'employés permis dans ce métier. Il n'y a jamais qu'un vigile et un étalagiste. */
+export const staffMax = (s: GameState, role: StaffRole) => STAFF_ROLES[role].max + (STAFF_ROLES[role].max > 1 ? skill(s, 'grande') : 0);
+export const wageOf = (s: GameState, role: StaffRole) => Math.round((STAFF_ROLES[role].wage * (1 - skill(s, 'contrat'))) / 10) * 10;
+export const hireCost = (s: GameState, role: StaffRole) => Math.round(STAFF_ROLES[role].hire * (1 - skill(s, 'recrutement')));
+
 /** Salaires du jour. */
-export const wagesOf = (s: GameState) => Object.values(s.staff).reduce((n, st) => n + STAFF_ROLES[st.role].wage, 0);
+export const wagesOf = (s: GameState) => Object.values(s.staff).reduce((n, st) => n + wageOf(s, st.role), 0);
 /** Utilisé par les tests et l'arrivée des colis. */
 export const spareBox = (s: GameState, p: string, n: number) => { const b = addBox(s, p, n, { k: 'sol', x: 4, y: 0, z: -1, r: 0 }); putDown(s, b); return b; };

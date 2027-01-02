@@ -6,9 +6,16 @@ import type { Quality } from '../view/ink';
 export interface Prefs {
   /** `auto` : baisse toute seule si l'ordinateur peine. */
   quality: Quality | 'auto';
+  /** Volume général, puis chaque famille de sons : 0 à 1. */
   volume: number;
+  fx: number;
+  voice: number;
   /** Radio du magasin. */
   music: number;
+  /** Rue, pluie, oiseaux. */
+  air: number;
+  /** Tout couper, sans perdre ses réglages (touche M). */
+  mute: boolean;
   /** Sensibilité de la souris (1 = normale). */
   sens: number;
   /** Balancement de la tête en marchant. */
@@ -21,10 +28,16 @@ export interface Prefs {
 /** Version sans réseau : pas de coop. */
 export const SOLO_ONLY = import.meta.env.VITE_LIBRAIRIE_SOLO === '1';
 
-const KEY = 'lib_prefs_v1';
-const DEFAULTS: Prefs = { quality: 'auto', volume: 0.8, music: 0.45, sens: 1, bob: true, name: '', color: PLAYER_COLORS[2] };
+const KEY = 'lib_prefs_v2';
+const DEFAULTS: Prefs = { quality: 'auto', volume: 0.8, fx: 0.8, voice: 0.7, music: 0.5, air: 0.6, mute: false, sens: 1, bob: true, name: '', color: PLAYER_COLORS[2] };
 const read = (): Prefs => {
-  try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<Prefs>) }; } catch { return DEFAULTS; }
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved) return { ...DEFAULTS, ...(JSON.parse(saved) as Partial<Prefs>) };
+    // Réglages d'avant la table de mixage : on garde tout, sauf les anciens volumes.
+    const { volume: _v, music: _m, ...old } = JSON.parse(localStorage.getItem('lib_prefs_v1') || '{}') as Partial<Prefs>;
+    return { ...DEFAULTS, ...old };
+  } catch { return DEFAULTS; }
 };
 
 let prefs = read();

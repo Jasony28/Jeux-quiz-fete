@@ -1,5 +1,5 @@
 /** Objectifs du jour et tutoriel. */
-import { LICENCES, product } from '../data/products';
+import { LICENCES, isPaper, product } from '../data/products';
 import { euros } from './money';
 import { type Rnd, intBetween, pickOne, seeded } from './rng';
 import type { DayStats, GameState, Goal } from './types';
@@ -25,7 +25,13 @@ const KINDS: Record<string, GoalKind> = {
     value: (st, g) => Object.entries(st.sold).reduce((n, [p, k]) => n + (product(p).licence === g.arg ? k : 0), 0),
   },
   parcels: { level: 9, make: (_, l) => ({ n: Math.min(8, 2 + Math.floor(l / 4)) }), text: (g) => `Remettre ${g.n} colis`, value: (st) => st.parcels },
+  basket: { level: 4, make: (_, l) => ({ n: 25 + l * 9 }), text: (g) => `Vendre ${g.n} articles`, value: (st) => st.items },
+  variety: { level: 5, make: (_, l) => ({ n: Math.min(60, 12 + l * 2) }), text: (g) => `Vendre ${g.n} articles différents`, value: (st) => Object.keys(st.sold).length },
+  asked: { level: 3, make: (_, l) => ({ n: l < 12 ? 1 : 2 }), text: (g) => (g.n > 1 ? `Livrer ${g.n} commandes du quartier` : 'Livrer une commande du quartier'), value: (st) => st.requests },
+  coffee: { level: 7, make: (_, l) => ({ n: 6 + Math.floor(l / 2) }), text: (g) => `Servir ${g.n} boissons chaudes`, value: (st) => Object.entries(st.sold).reduce((n, [p, k]) => n + (product(p).licence === 'cafe' ? k : 0), 0) },
 };
+/** Certains objectifs demandent un rayon, ou une commande en attente. */
+const possible = (s: GameState, k: string) => (k === 'parcels' ? s.eco.licences.includes('colis') : k === 'coffee' ? s.eco.licences.includes('cafe') : k === 'asked' ? s.requests.length > 1 : true);
 
 export const goalText = (g: Goal) => KINDS[g.k]?.text(g) ?? '';
 export const goalValue = (st: DayStats, g: Goal) => Math.min(g.n, KINDS[g.k]?.value(st, g) ?? 0);
@@ -35,11 +41,11 @@ export function goalsFor(s: GameState): Goal[] {
   const rnd = seeded(`${s.shop.seed}:objectifs:${s.env.day}`);
   let level = 1;
   for (const l of LICENCES) if (s.eco.licences.includes(l.id)) level = Math.max(level, l.level);
-  const keys = Object.keys(KINDS).filter((k) => KINDS[k].level <= level && (k !== 'parcels' || s.eco.licences.includes('colis')));
+  const keys = Object.keys(KINDS).filter((k) => KINDS[k].level <= level && possible(s, k));
   const out: Goal[] = [];
   while (out.length < 3 && keys.length) {
     const k = keys.splice(intBetween(0, keys.length - 1, rnd), 1)[0];
-    out.push({ k, ...KINDS[k].make(s, level, rnd), xp: 20 + level * 8, cash: (8 + level * 3) * 100, done: false });
+    out.push({ k, ...KINDS[k].make(s, level, rnd), xp: 20 + level * 9, cash: (8 + level * 4) * 100, done: false });
   }
   return out;
 }
@@ -47,7 +53,7 @@ export function goalsFor(s: GameState): Goal[] {
 /* ---- Tutoriel ----------------------------------------------------------- */
 
 export interface TutoStep { text: string; hint: string; done: (s: GameState) => boolean }
-const papersOut = (s: GameState) => Object.values(s.furniture).reduce((n, f) => n + f.s.reduce((k, x) => k + (x.p && product(x.p).daily ? x.n : 0), 0), 0);
+const papersOut = (s: GameState) => Object.values(s.furniture).reduce((n, f) => n + f.s.reduce((k, x) => k + (x.p && isPaper(product(x.p)) ? x.n : 0), 0), 0);
 const sweetsOut = (s: GameState) => Object.values(s.furniture).reduce((n, f) => n + f.s.reduce((k, x) => k + (x.p && product(x.p).licence === 'bonbons' ? x.n : 0), 0), 0);
 
 export const TUTORIAL: TutoStep[] = [

@@ -1,20 +1,27 @@
 /** Actions des joueurs. Sans hasard : l'hôte et les invités obtiennent le même résultat. */
 import { type FurnitureDef, type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
+import { DECORS, decorKey } from '../data/decor';
+import { UNLEARN_PRICE, findSkill } from '../data/skills';
 import { DELIVERY_FEE, DELIVERY_SECONDS, EXTENSIONS, FREE_DELIVERY_FROM, LOAN, STAFF_ROLES } from '../data/progression';
 import { type LicenceId, findProduct, licence, product } from '../data/products';
 import { catchThief, give, handParcel, payCard, payChange, refuse, scan } from './checkout';
 import { shoo } from './customers';
-import { closeShop, endDay, nextDay, openShop, rentOf, shelve } from './day';
+import { closeShop, endDay, nextDay, openShop, orderRate, rentOf, shelve } from './day';
 import { euros, shortEuros } from './money';
 import { blockedBy } from './nav';
 import { seeded } from './rng';
 import { SIDEWALK, backZone, capacity, doorways, footprint, inside, overlaps, rect, shopZone, streetBlocks, wallsOf } from './space';
 import { boxAt, emit, hasLicence, heldBox, level, makeFurniture, newId, playerStats, priceOf, slotRefusal, stackHeight } from './state';
-import { dismiss, hireStaff, topped } from './staff';
-import { type Cents, type Command, type Furniture, type GameState, OK, type Quarter, type Result, no } from './types';
+import { dismiss, hireCost, hireStaff, staffMax, topped } from './staff';
+import { loadBike } from './requests';
+import { learnError, pointsSpent, rankOf, skill } from './skills';
+import { type Box, type Cents, type Command, type Furniture, type GameState, OK, type Quarter, type Result, no } from './types';
 
 export const FRIES_PRICE = 350;
 export const FRIES_SECONDS = 90;
+/** Fernand fait un prix aux amis, et remplit mieux le cornet. */
+export const friesPrice = (s: GameState) => skill(s, 'fernand', FRIES_PRICE);
+export const friesSeconds = (s: GameState) => FRIES_SECONDS + 45 * rankOf(s, 'fernand');
 
 const poor = (s: GameState, cost: Cents) => (s.eco.money < cost ? no(`Il manque ${euros(cost - s.eco.money)} en caisse.`) : null);
 
@@ -49,16 +56,38 @@ export function dropError(s: GameState, x: number, z: number): string | null {
   return null;
 }
 
-export const orderCost = (lines: [p: string, boxes: number][]) => {
-  const goods = lines.reduce((n, [p, k]) => n + product(p).cost * product(p).box * k, 0);
-  return { goods, fee: goods >= FREE_DELIVERY_FROM || !goods ? 0 : DELIVERY_FEE, total: goods + (goods >= FREE_DELIVERY_FROM || !goods ? 0 : DELIVERY_FEE) };
+/** Prix d'une commande. `full` : sans les remises. */
+export const orderCost = (s: GameState, lines: [p: string, boxes: number][]) => {
+  const full = lines.reduce((n, [p, k]) => n + product(p).cost * product(p).box * k, 0);
+  const goods = Math.round(full * orderRate(s));
+  const fee = full >= freeFrom(s) || !full ? 0 : DELIVERY_FEE;
+  return { full, goods, fee, total: goods + fee };
 };
+/** Montant à partir duquel la livraison est offerte. */
+export const freeFrom = (s: GameState) => skill(s, 'port', FREE_DELIVERY_FROM);
+export const deliverySeconds = (s: GameState) => skill(s, 'camionnette', DELIVERY_SECONDS);
+/** Cartons du même article qu'on peut porter à la fois. */
+export const armful = (s: GameState) => skill(s, 'bras', 1);
 
 export const resale = (def: FurnitureDef) => Math.round(def.price / 200) * 100;
 
 function spend(s: GameState, cost: Cents, kind: 'bought' | 'invest') {
   s.eco.money -= cost;
   s.stats[kind] += cost;
+}
+
+/** Un emballage vide part au recyclage. */
+function binned(s: GameState, pid: string, box: Box) {
+  const count = box.c ?? 1;
+  const refund = count * skill(s, 'tri');
+  delete s.boxes[box.id];
+  s.players[pid].hold = null;
+  s.stats.recycled += count;
+  s.eco.xp += count;
+  s.eco.money += refund;
+  s.stats.other += refund;
+  playerStats(s, pid).recycled += count;
+  emit(s, 'recycle', { by: pid, ...(refund ? { v: refund } : {}) });
 }
 
 export function apply(s: GameState, pid: string, cmd: Command): Result {
@@ -112,12 +141,22 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
     case 'trash': {
       if (!box) return no('La bulle à papier, c’est pour les cartons vides.');
       if (box.n) return no(`Il reste ${box.n} article${box.n > 1 ? 's' : ''} dedans !`);
-      delete s.boxes[box.id];
-      me.hold = null;
-      s.stats.recycled++;
-      s.eco.xp += 1;
-      playerStats(s, pid).recycled++;
-      emit(s, 'recycle', { by: pid });
+      binned(s, pid, box);
+      return OK;
+    }
+    case 'merge': {
+      const b = s.boxes[cmd.box];
+      if (!box || !b) return no('Ce carton n’est plus là.');
+      if (armful(s) < 2) return no('Il faut la compétence « Bras costauds ».');
+      if (b.at.k === 'main') return no('Quelqu’un l’a déjà pris.');
+      if (b.p !== box.p) return no('Ce n’est pas le même article.');
+      if (topped(s, b)) return no('Prends d’abord celui du dessus.');
+      const count = (box.c ?? 1) + (b.c ?? 1);
+      if (count > armful(s)) return no(`Pas plus de ${armful(s)} cartons à la fois.`);
+      box.n += b.n;
+      box.c = count;
+      delete s.boxes[b.id];
+      emit(s, 'prend', { by: pid });
       return OK;
     }
 
@@ -134,6 +173,8 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       box.n--;
       playerStats(s, pid).put++;
       emit(s, 'pose', { by: pid, x: f.x, z: f.z });
+      // Carton plume : l'emballage vide part tout seul.
+      if (!box.n && rankOf(s, 'plume')) binned(s, pid, box);
       return OK;
     }
     case 'get': {
@@ -177,15 +218,16 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       if (!lines.length) return no('Ton panier est vide.');
       for (const [p] of lines) {
         if (!hasLicence(s, product(p).licence)) return no(`Il faut la licence « ${licence(product(p).licence).name} ».`);
-        if (product(p).daily) return no('Les journaux se règlent dans « Presse du matin ».');
+        if (product(p).daily) return no('Ça se règle dans l’onglet « Chaque matin ».');
       }
-      const { total } = orderCost(lines);
+      const { total } = orderCost(s, lines);
+      const wait = deliverySeconds(s);
       const broke = poor(s, total);
       if (broke) return broke;
       spend(s, total, 'bought');
       const id = newId(s, 'o');
-      s.orders[id] = { id, lines, at: s.env.clock + DELIVERY_SECONDS, cost: total };
-      emit(s, 'achat', { by: pid, v: total, t: `Commande passée par ${me.name} : livraison dans ${DELIVERY_SECONDS} s.` });
+      s.orders[id] = { id, lines, at: s.env.clock + wait, cost: total };
+      emit(s, 'achat', { by: pid, v: total, t: `Commande passée par ${me.name} : livraison dans ${wait} s.` });
       return OK;
     }
     case 'sub': {
@@ -204,6 +246,7 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       spend(s, l.price, 'invest');
       s.eco.licences.push(l.id);
       if (l.id === 'monde') for (const p of ['sous', 'nieuwtje', 'drizzle']) s.subs[p] = 5;
+      if (l.id === 'pains') for (const p of ['pistoletfromage', 'pistoletamericain', 'couque']) s.subs[p] = product(p).box;
       emit(s, 'bravo', { by: pid, t: `Licence « ${l.name} » débloquée !${l.needs ? ` Il te faudra ${l.needs}.` : ''}` });
       return OK;
     }
@@ -222,10 +265,11 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       const role = STAFF_ROLES[cmd.role];
       if (!role) return no('Ce poste n’existe pas.');
       if (level(s) < role.level) return no(`Il faut être au niveau ${role.level}.`);
-      if (Object.values(s.staff).filter((x) => x.role === cmd.role).length >= role.max) return no('Tu en as déjà assez.');
-      const broke = poor(s, role.hire);
+      if (Object.values(s.staff).filter((x) => x.role === cmd.role).length >= staffMax(s, cmd.role)) return no('Tu en as déjà assez.');
+      const cost = hireCost(s, cmd.role);
+      const broke = poor(s, cost);
       if (broke) return broke;
-      spend(s, role.hire, 'invest');
+      spend(s, cost, 'invest');
       const st = hireStaff(s, cmd.role, seeded(`${s.shop.seed}:embauche:${s.seq.id}`));
       emit(s, 'bravo', { by: pid, t: `${st.name} rejoint l’équipe (${role.name.toLowerCase()}).` });
       return OK;
@@ -352,12 +396,61 @@ export function apply(s: GameState, pid: string, cmd: Command): Result {
       return c ? catchThief(s, c, pid) : no('Trop tard !');
     }
     case 'fries': {
-      const broke = poor(s, FRIES_PRICE);
+      const price = friesPrice(s);
+      const broke = poor(s, price);
       if (broke) return broke;
-      s.eco.money -= FRIES_PRICE;
-      s.stats.other -= FRIES_PRICE;
-      me.fries = s.env.clock + FRIES_SECONDS;
-      emit(s, 'frites', { by: pid, t: `${me.name} a pris un paquet sauce andalouse : ${FRIES_SECONDS} s de super-vitesse !` });
+      if (me.fries > s.env.clock + 20) return no('Finis d’abord ton cornet !');
+      s.eco.money -= price;
+      s.stats.other -= price;
+      s.stats.fries++;
+      me.fries = s.env.clock + friesSeconds(s);
+      emit(s, 'frites', { by: pid, t: `${me.name} a pris un paquet sauce andalouse : ${friesSeconds(s)} s de super-vitesse !` });
+      return OK;
+    }
+    case 'load': return loadBike(s, pid);
+
+    /* ---- Compétences, vitrine et décor ---- */
+    case 'learn': {
+      const why = learnError(s, cmd.id);
+      if (why) return no(why);
+      const x = findSkill(cmd.id)!;
+      s.skills[x.id] = rankOf(s, x.id) + 1;
+      const rank = x.steps.length > 1 ? ` (rang ${s.skills[x.id]} sur ${x.steps.length})` : '';
+      emit(s, 'apprend', { by: pid, t: `${x.name}${rank} : compétence apprise !` });
+      return OK;
+    }
+    case 'unlearn': {
+      if (!pointsSpent(s)) return no('Tu n’as encore rien appris.');
+      const broke = poor(s, UNLEARN_PRICE);
+      if (broke) return broke;
+      spend(s, UNLEARN_PRICE, 'invest');
+      s.skills = {};
+      s.env.promo = null;
+      emit(s, 'info', { by: pid, t: 'Compétences remises à zéro : tous les points sont de nouveau disponibles.' });
+      return OK;
+    }
+    case 'promo':
+      if (!rankOf(s, 'vitrine')) return no('Il faut la compétence « Vitrine du jour ».');
+      if (cmd.id && !hasLicence(s, cmd.id)) return no('Tu n’as pas ce rayon.');
+      s.env.promo = cmd.id;
+      return OK;
+    case 'auto':
+      if (!rankOf(s, 'adjoint')) return no('Il faut la compétence « Adjoint ».');
+      s.eco.auto = cmd.on;
+      return OK;
+    case 'decor': {
+      const style = DECORS[cmd.part]?.styles.find((x) => x.id === cmd.id);
+      if (!style) return no('Décor inconnu.');
+      const key = decorKey(cmd.part, style.id);
+      if (style.price && !s.decor.owned.includes(key)) {
+        if (level(s) < style.level) return no(`Il faut être au niveau ${style.level}.`);
+        const broke = poor(s, style.price);
+        if (broke) return broke;
+        spend(s, style.price, 'invest');
+        s.decor.owned.push(key);
+      }
+      s.decor[cmd.part] = style.id;
+      emit(s, 'meuble', { by: pid });
       return OK;
     }
     case 'rename': {

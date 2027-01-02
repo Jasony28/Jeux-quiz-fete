@@ -2,7 +2,7 @@
 import { BoxGeometry, type BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit } from '../../components/character3d/kit';
-import { SHAPES, product } from '../data/products';
+import { SHAPES, isPaper, product } from '../data/products';
 import { BOX, shelfSpot } from '../sim/space';
 import type { Box, Furniture, GameState, Parcel } from '../sim/types';
 import { coverOnly } from './art';
@@ -87,11 +87,16 @@ const bundleHeight = (n: number) => Math.max(0.02, n * SHAPES.journal[2]);
 /** Un paquet de journaux : la pile est à l'horizontale, la une vers le haut. */
 const pileGeometry = () => geo('pile', () => shapeOf('journal').clone().translate(0, -SHAPES.journal[1] / 2, SHAPES.journal[2] / 2).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).scale(1, 1 / SHAPES.journal[2], 1));
 
-/** Un carton ou un paquet seul, pour les bras d'un joueur. */
-export function boxMesh(p: string, n: number): Group {
+/** Un carton ou un paquet seul, pour les bras d'un joueur. `c` : cartons du même article portés ensemble. */
+export function boxMesh(p: string, n: number, c = 1): Group {
   const g = new Group();
   const it = product(p);
-  if (it.daily) {
+  if (c > 1) {
+    // Le carton entamé reste au-dessus de la pile.
+    for (let i = 0; i < c; i++) { const one = boxMesh(p, i < c - 1 ? it.box : n - it.box * (c - 1)); one.position.y = i * H; one.rotation.y = (i % 2) * 0.07; g.add(one); }
+    return g;
+  }
+  if (isPaper(it)) {
     const h = bundleHeight(n);
     const pile = new Mesh(pileGeometry(), materialOf(p));
     pile.scale.y = h;
@@ -203,7 +208,7 @@ export class Cartons {
       const it = product(b.p);
       q.setFromAxisAngle(UP, at[3]);
       v.set(at[0], at[1], at[2]);
-      if (it.daily) {
+      if (isPaper(it)) {
         m.compose(v, q, s1.set(1, bundleHeight(b.n), 1));
         if (b.n) this.pool(`pile:${b.p}`, pileGeometry, () => materialOf(b.p)).push(m);
         if (b.n >= it.box || !b.n) this.strap.push(m);

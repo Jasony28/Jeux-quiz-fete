@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Headline } from '../data/calendar';
-import { type Product, SHAPES, type Shape, product } from '../data/products';
+import { isPaper, type Product, SHAPES, type Shape, product } from '../data/products';
 import { type SlotGeo, type Spot, layout, slotsOf, toWorld } from '../sim/space';
 import type { Furniture } from '../sim/types';
 import { FRONT, wrapper } from './art';
@@ -101,6 +101,19 @@ const SHAPE_MAKERS: Partial<Record<Shape, (w: number, h: number, d: number) => B
       return part(g, (_x, _y, _z, u, v) => [u * FRONT, v]);
     }),
   ),
+  gobelet: (w, h) => merge(
+    turned([[0.001, 0], [w * 0.36, 0], [w * 0.47, h * 0.88], [w * 0.47, h * 0.9]], h, 9),
+    painted(new CylinderGeometry(w * 0.4, w * 0.5, h * 0.1, 14).translate(0, h * 0.94, 0), '#fffaf0'),
+  ),
+  cornet: (w, h) => turned([[0.003, 0], [w * 0.37, h * 0.58], [w * 0.5, h * 0.61], [w * 0.5, h * 0.7], [w * 0.4, h * 0.85], [w * 0.22, h * 0.96], [0.001, h]], h, 9),
+  // Une miche : l'image est projetée de face.
+  pain: (w, h, d) => part(new SphereGeometry(1, 14, 9).scale(w / 2, h / 2, d / 2).translate(0, h / 2, 0), (x, y) => [(x / w + 0.5) * FRONT, y / h]),
+  bouquet: (w, h) => {
+    const wrap = turned([[w * 0.13, 0], [w * 0.16, h * 0.03], [w * 0.4, h * 0.56], [w * 0.5, h * 0.66], [w * 0.44, h * 0.84], [w * 0.24, h * 0.97], [0.001, h]], h, 9);
+    // Quelques fleurs qui dépassent, peintes avec le haut de l'image.
+    const bloom = (x: number, y: number, z: number, r: number) => part(new SphereGeometry(r, 7, 5).translate(x * w, y * h, z * w), (_x, _y, _z, u, v) => [(0.3 + u * 0.4) * FRONT, 0.74 + v * 0.14]);
+    return merge(wrap, bloom(0.3, 0.82, 0.2, w * 0.14), bloom(-0.32, 0.8, 0.14, w * 0.13), bloom(0.02, 0.93, 0.22, w * 0.13), bloom(0.05, 0.76, 0.4, w * 0.13), bloom(-0.1, 0.85, -0.3, w * 0.14));
+  },
   peluche: (w, h, d) => {
     const ball = (r: number, x: number, y: number, z: number, color: string, s: [number, number, number] = [1, 1, 1]) => painted(new SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z), color);
     const [fur, dark] = ['#c49a6c', '#6b4526'];
@@ -132,7 +145,7 @@ export function printNews(key: string, make: News) {
   if (key === newsKey) return;
   newsKey = key;
   news = make;
-  for (const [id, m] of materials) if (product(id).daily) { m.map?.dispose(); m.map = coverOf(product(id)); }
+  for (const [id, m] of materials) if (isPaper(product(id))) { m.map?.dispose(); m.map = coverOf(product(id)); }
 }
 function coverOf(p: Product) {
   const { width, height, draw } = wrapper(p, news(p));

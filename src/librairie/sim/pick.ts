@@ -1,6 +1,6 @@
 /** Ce que le joueur regarde : un rayon part de l'œil et s'arrête au premier objet utile. */
-import { PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
-import { BIN, BOX, DEPTH, DOOR, FRITKOT, HEIGHT, WALL, slotsOf, wallsOf } from './space';
+import { type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, TOYS, furnitureDef } from '../data/furniture';
+import { BIKE, BIN, BOX, DEPTH, DOOR, FRITKOT, HEIGHT, WALL, slotsOf, wallsOf } from './space';
 import { poseAt } from './state';
 import type { Furniture, GameState } from './types';
 
@@ -13,7 +13,9 @@ export type Target =
   | { k: 'till'; f: string }
   | { k: 'cat'; f: string }
   | { k: 'client'; id: string }
-  | { k: 'bin' } | { k: 'fritkot' } | { k: 'sign' }
+  /** Meuble avec lequel on peut jouer : juke-box, piano, statue… */
+  | { k: 'deco'; f: string }
+  | { k: 'bin' } | { k: 'fritkot' } | { k: 'velo' } | { k: 'sign' }
   | { k: 'floor'; x: number; z: number };
 
 export interface Ray { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number }
@@ -62,6 +64,9 @@ function slotHit(r: Ray, f: Furniture): { i: number; t: number } | null {
   return best;
 }
 
+/** Meubles ajourés ou vitrés : on ne bloque le regard qu'au fond, pas devant ce qui y est rangé. */
+const OPEN = new Set<FurnitureId>(['presentoir', 'frigo', 'rack', 'vitrine', 'etal', 'congelateur']);
+
 export interface Hands { box: boolean; parcel: boolean }
 /** Cible la plus proche sous le regard, selon ce que le joueur a dans les mains. */
 export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target | null {
@@ -75,6 +80,7 @@ export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target 
   see(turned(r, 0, SIGN.x, SIGN.y - SIGN.h / 2 - 0.06, DEPTH + WALL / 2, SIGN.w + 0.14, SIGN.h + 0.12, WALL + 0.08), { k: 'sign' });
   see(turned(r, 0, BIN.x, 0, BIN.z, BIN.w, 1.35, BIN.d), { k: 'bin' }, FAR);
   see(turned(r, 0, FRITKOT.x, 0, FRITKOT.z, FRITKOT.w, 2.7, FRITKOT.d + 0.2), { k: 'fritkot' }, FAR);
+  see(turned(r, 0, BIKE.x, 0, BIKE.z, BIKE.w, 1.25, BIKE.d + 0.1), { k: 'velo' }, FAR);
 
   for (const b of Object.values(s.boxes)) {
     if (b.at.k === 'main') continue;
@@ -104,11 +110,11 @@ export function pick(s: GameState, r: Ray, clock: number, hands: Hands): Target 
       const used = new Set(Object.values(s.boxes).flatMap((b) => (b.at.k === 'rack' && b.at.f === f.id ? [b.at.i] : [])));
       RACK_SPOTS.forEach(([lx, y], i) => { if (!used.has(i)) see(turned(r, a, f.x + lx * Math.cos(a), y - 0.06, f.z - lx * Math.sin(a), 0.6, 0.58, d.d + 0.06), { k: 'rack', f: f.id, i }); });
     }
-    const body: Target | null = f.t === 'comptoir' ? { k: 'till', f: f.id } : f.t === 'chat' ? { k: 'cat', f: f.id } : f.t === 'colis' && hands.parcel ? { k: 'colis', f: f.id } : null;
-    // Meubles ajourés : on ne bloque le regard qu'au fond, pas devant ce qui y est rangé.
-    const open = f.t === 'presentoir' || f.t === 'frigo' || f.t === 'rack' || (f.t === 'colis' && !hands.parcel);
+    const body: Target | null = f.t === 'comptoir' ? { k: 'till', f: f.id } : f.t === 'chat' ? { k: 'cat', f: f.id } : TOYS[f.t] && free ? { k: 'deco', f: f.id } : f.t === 'colis' && hands.parcel ? { k: 'colis', f: f.id } : null;
+    const open = OPEN.has(f.t) || (f.t === 'colis' && !hands.parcel);
     const [w, deep] = f.t === 'tourniquet' ? [d.w / 2, d.d / 2] : [d.w, open ? 0.05 : d.d];
-    const back = open && f.s.length ? deep / 2 - d.d / 2 : 0;
+    // Servi des deux côtés : la cloison est au milieu.
+    const back = open && f.s.length && d.sides?.length !== 2 ? deep / 2 - d.d / 2 : 0;
     see(turned(r, a, f.x + Math.sin(a) * back, 0, f.z + Math.cos(a) * back, w, f.t === 'comptoir' ? d.h + 0.42 : d.h, deep), body);
   }
 

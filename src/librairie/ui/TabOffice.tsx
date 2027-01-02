@@ -14,6 +14,7 @@ import { fr } from '../view/tools';
 import { Btn, Etoiles, Jauge } from './bits';
 import { pluriel, virgule } from './hooks';
 import { Inviter } from './Panels';
+import { Rue } from './TabNeighbours';
 import type { Play } from './play';
 
 export function Accueil({ play }: { play: Play }) {
@@ -32,6 +33,7 @@ export function Accueil({ play }: { play: Play }) {
           <h3>{fr(news.title)}</h3><p>{fr(news.lead)}</p>
           <p className="meteo"><span><i aria-hidden="true">{weather.icon}</i> Aujourd’hui : {weather.name.toLowerCase()}</span><span><i aria-hidden="true">{tomorrow.icon}</i> Demain : {tomorrow.name.toLowerCase()}</span></p>
         </article>
+        <Rue s={s} />
         <h3>À faire</h3>
         {advice.length ? (
           <ul className="lib-conseils">

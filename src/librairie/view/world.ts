@@ -6,12 +6,13 @@ import {
 import { headlineOf } from '../data/calendar';
 import { city } from '../data/cities';
 import { type FurnitureId, PARCEL_SPOTS, furnitureDef } from '../data/furniture';
-import { product } from '../data/products';
+import { isPaper, product } from '../data/products';
 import type { Session } from '../net/session';
 import { SIGN, type Target } from '../sim/pick';
-import { BIN, BOX, DEPTH, DOOR, FRITKOT, WALL, layout, slotsOf, tillSpots, toWorld } from '../sim/space';
+import { BIKE, BIN, BOX, DEPTH, DOOR, FRITKOT, WALL, layout, slotsOf, tillSpots, toWorld } from '../sim/space';
 import { heldBox, poseAt, stackHeight } from '../sim/state';
 import type { Furniture, Quarter } from '../sim/types';
+import { buildBike } from './bike';
 import { Cartons, boxMesh, boxPose, parcelMesh, parcelPose } from './cartons';
 import { furnitureMesh } from './fittings';
 import { Goods, itemMatrix, itemMesh, printNews, shapeOf } from './goods';
@@ -44,6 +45,7 @@ export class World {
   private readonly cartons = new Cartons();
   private readonly labels = new Labels();
   private readonly people = new People();
+  private readonly bike = buildBike();
   private shop: ShopView | null = null;
   private street: StreetView | null = null;
   private shopKey = '';
@@ -79,7 +81,7 @@ export class World {
     this.scene.add(new HemisphereLight('#ffffff', '#e6dccb', 2.1));
     const sun = new DirectionalLight('#fff6e6', 1.55);
     sun.position.set(3, 7, 5);
-    this.scene.add(sun, this.goods.group, this.cartons.group, this.labels.mesh, this.people.group, this.lines, this.veil, this.next, this.ghost, this.counter, this.camera);
+    this.scene.add(sun, this.goods.group, this.cartons.group, this.labels.mesh, this.people.group, this.bike.group, this.lines, this.veil, this.next, this.ghost, this.counter, this.camera);
     this.scene.fog = new Fog('#ffffff', 30, 90);
     this.camera.add(this.hand);
     this.camera.rotation.order = 'YXZ';
@@ -120,7 +122,7 @@ export class World {
     if (!force && this.version === this.session.version) return;
     this.version = this.session.version;
     const place = city(s.shop.city);
-    printNews(`${s.shop.id}:${s.env.day}`, (p) => (p.daily ? headlineOf(s.shop.seed, s.shop.start, s.env.day, s.shop.city, p.id) : null));
+    printNews(`${s.shop.id}:${s.env.day}`, (p) => (isPaper(p) ? headlineOf(s.shop.seed, s.shop.start, s.env.day, s.shop.city, p.id) : null));
     const streetKey = `${s.eco.size}:${place.id}`;
     if (streetKey !== this.streetKey) {
       this.streetKey = streetKey;
@@ -128,11 +130,11 @@ export class World {
       this.street = buildStreet(s.eco.size, place);
       this.scene.add(this.street.group);
     }
-    const shopKey = `${streetKey}:${s.shop.name}`;
+    const shopKey = `${streetKey}:${s.shop.name}:${s.decor.wall},${s.decor.floor},${s.decor.front}`;
     if (shopKey !== this.shopKey) {
       this.shopKey = shopKey;
       if (this.shop) { this.scene.remove(this.shop.group); this.shop.dispose(); }
-      this.shop = buildShop(s.eco.size, s.shop.name, place);
+      this.shop = buildShop(s.eco.size, s.shop.name, place, s.decor);
       this.scene.add(this.shop.group);
     }
     this.shop!.setOpen(s.env.phase === 'ouvert');
@@ -143,6 +145,9 @@ export class World {
       if (!e) { e = { group: furnitureMesh(f.t), key: '', born: force ? -9 : performance.now() / 1000 }; this.furniture.set(f.id, e); this.scene.add(e.group); }
       if (e.key !== key) { e.key = key; e.group.position.set(f.x, 0, f.z); e.group.rotation.y = (f.r * Math.PI) / 2; if (!force) e.born = performance.now() / 1000; }
     }
+    // Le bac du vélo se remplit avec les commandes du quartier.
+    const [got, asked] = s.requests.reduce(([a, b], r) => [a + r.lines.reduce((n, l) => n + l.got, 0), b + r.lines.reduce((n, l) => n + l.n, 0)], [0, 0]);
+    this.bike.load(got ? Math.min(3, 1 + Math.floor((got / asked) * 2.99)) : 0);
     this.goods.sync(s.furniture);
     this.labels.sync(s);
     this.cartons.sync(s);
@@ -154,11 +159,11 @@ export class World {
     const me = s.players[this.session.me];
     const box = heldBox(s, this.session.me);
     const parcel = me?.hold?.k === 'parcel' ? s.parcels[me.hold.id] : null;
-    const key = box ? `${box.p}:${product(box.p).daily ? box.n : box.n >= product(box.p).box ? 2 : box.n ? 1 : 0}` : parcel ? `colis${parcel.n}` : '';
+    const key = box ? `${box.p}:${box.c ?? 1}:${isPaper(product(box.p)) ? box.n : box.n && box.n % product(box.p).box === 0 ? 2 : box.n ? 1 : 0}` : parcel ? `colis${parcel.n}` : '';
     if (key !== this.handKey) {
       this.handKey = key;
       this.hand.clear();
-      if (box) this.hand.add(boxMesh(box.p, box.n));
+      if (box) this.hand.add(boxMesh(box.p, box.n, box.c));
       else if (parcel) this.hand.add(parcelMesh(parcel.n));
       this.sway = 1;
     }
@@ -203,7 +208,7 @@ export class World {
     } else if (t.k === 'box') {
       const b = s.boxes[t.id];
       const at = b && boxPose(b, s.furniture);
-      if (at) { const daily = product(b.p).daily; frame(at[0], at[1], at[2], daily ? 0.4 : BOX.w + 0.01, daily ? Math.max(0.03, b.n * 0.0141) : BOX.h + 0.01, daily ? 0.31 : BOX.d + 0.01, at[3]); }
+      if (at) { const daily = isPaper(product(b.p)); frame(at[0], at[1], at[2], daily ? 0.4 : BOX.w + 0.01, daily ? Math.max(0.03, b.n * 0.0141) : BOX.h + 0.01, daily ? 0.31 : BOX.d + 0.01, at[3]); }
     } else if (t.k === 'parcel') {
       const p = s.parcels[t.id];
       const at = p && parcelPose(p, s.furniture);
@@ -225,8 +230,10 @@ export class World {
     else if (t.k === 'till') { const f = s.furniture[t.f]; if (f) { const d = furnitureDef('comptoir'); frame(f.x, 0.01, f.z, d.w + 0.08, d.h, d.d + 0.08, (f.r * Math.PI) / 2); } } else if (t.k === 'cat') { const f = s.furniture[t.f]; if (f) frame(f.x, 0.01, f.z, 0.64, 0.36, 0.54, (f.r * Math.PI) / 2); } else if (t.k === 'client') {
       const c = s.customers[t.id];
       if (c) { const at = poseAt(c, this.session.clock()); const { x, z } = this.people.at(c.id) ?? at; frame(x, 0.02, z, 0.7, 1.75, 0.7, at.a); this.veil.visible = false; }
-    } else if (t.k === 'fritkot') frame(FRITKOT.x, 0.05, FRITKOT.z, FRITKOT.w + 0.1, 2.6, FRITKOT.d + 0.1);
-    if (t.k === 'fritkot' || t.k === 'bin') this.veil.visible = false;
+    } else if (t.k === 'velo') frame(BIKE.x, 0.02, BIKE.z, BIKE.w, 1.15, BIKE.d);
+    else if (t.k === 'deco') { const f = s.furniture[t.f]; if (f) { const d = furnitureDef(f.t); frame(f.x, 0.01, f.z, d.w + 0.04, d.h, d.d + 0.04, (f.r * Math.PI) / 2); } }
+    else if (t.k === 'fritkot') frame(FRITKOT.x, 0.05, FRITKOT.z, FRITKOT.w + 0.1, 2.6, FRITKOT.d + 0.1);
+    if (t.k === 'fritkot' || t.k === 'bin' || t.k === 'velo' || t.k === 'deco') this.veil.visible = false;
   }
 
   private syncGhost(g: Ghost | null) {
@@ -405,6 +412,7 @@ export class World {
     this.people.dispose();
     this.shop?.dispose();
     this.street?.dispose();
+    this.bike.dispose();
     this.goods.dispose();
     this.cartons.dispose();
     this.labels.dispose();

@@ -2,6 +2,7 @@
 import type { CityId } from '../data/cities';
 import { releasePlayer } from '../sim/day';
 import { level } from '../sim/state';
+import { upgrade } from '../sim/upgrade';
 import type { GameState } from '../sim/types';
 
 export interface SaveInfo { id: string; name: string; city: CityId; day: number; level: number; money: number; /** Date de la sauvegarde (ms). */ at: number; /** Partie jouée chez quelqu'un d'autre. */ guest?: boolean }
@@ -37,7 +38,7 @@ export function saveGame(s: GameState, guest: boolean): boolean {
 export function loadGame(id: string): GameState | null {
   try {
     const s = JSON.parse(localStorage.getItem(key(id)) || 'null') as GameState | null;
-    return s?.v === 1 && s.shop?.id === id ? withoutPlayers(s) : null;
+    return s?.v === 1 && s.shop?.id === id ? withoutPlayers(upgrade(s)) : null;
   } catch {
     return null;
   }

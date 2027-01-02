@@ -2,10 +2,13 @@
 import { CLOSE_AT, MAX_CUSTOMERS, levelOf } from '../data/progression';
 import { LICENCES } from '../data/products';
 import { PROFILES } from '../data/people';
+import { skill } from './skills';
 import { welcome } from './checkout';
 import { giveUp, queueSpots, resetTill, spawnCustomer, updateCustomer } from './customers';
 import { closeShop, receive } from './day';
-import { nextArrival } from './demand';
+import { happening, nextArrival } from './demand';
+import { inspect } from './inspection';
+import { checkTrophies } from './trophies';
 import { TUTORIAL, goalText, goalValue } from './goals';
 import { shortEuros } from './money';
 import type { Rnd } from './rng';
@@ -29,7 +32,18 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
       emit(s, 'camion', { t: 'Livraison ! Les cartons sont devant la vitrine.' });
     }
 
+  // Une fois par seconde : un trophée est peut-être tombé.
+  if (Math.floor(env.clock) !== Math.floor(env.clock - dt)) checkTrophies(s);
+
   if (env.phase === 'ouvert') {
+    const news = happening(s);
+    // Un groupe débarque : ils entrent l'un derrière l'autre.
+    if (news?.rush && env.rush < news.rush.n && env.minute >= news.rush.at + (env.rush * news.rush.during) / news.rush.n && Object.keys(s.customers).length < MAX_CUSTOMERS + 5) {
+      if (!env.rush) emit(s, 'evenement', { t: news.text });
+      env.rush++;
+      spawnCustomer(s, rnd, news.rush.type);
+    }
+    if (news?.check && !env.rush && env.minute >= news.check) { env.rush = 1; inspect(s); }
     if (env.minute >= CLOSE_AT) closeShop(s);
     else if (env.clock >= env.nextCustomer) {
       if (Object.keys(s.customers).length < MAX_CUSTOMERS) spawnCustomer(s, rnd);
@@ -51,10 +65,10 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
     } else {
       const c = s.customers[t.c];
       const waited = env.clock - t.since;
-      if (waited > PROFILES[c.type].patience * (t.by ? 2.4 : 1)) giveUp(s, c, rnd);
+      if (waited > PROFILES[c.type].patience * (1 + skill(s, 'sourire')) * (t.by ? 2.4 : 1)) giveUp(s, c, rnd);
     }
   }
-  for (const st of Object.values(s.staff)) updateStaff(s, st);
+  for (const st of Object.values(s.staff)) updateStaff(s, st, rnd);
 
   for (const g of s.goals)
     if (!g.done && goalValue(s.stats, g) >= g.n) {
@@ -71,6 +85,6 @@ export function tick(s: GameState, dt: number, rnd: Rnd) {
   if (level > s.eco.lvl) {
     s.eco.lvl = level;
     const fresh = LICENCES.filter((l) => l.level === level).map((l) => l.name);
-    emit(s, 'niveau', { v: level, t: fresh.length ? `Niveau ${level} ! Nouveau : ${fresh.join(', ')}.` : `Niveau ${level} !` });
+    emit(s, 'niveau', { v: level, t: `Niveau ${level} ! +1 point de compétence.${fresh.length ? ` Nouveau : ${fresh.join(', ')}.` : ''}` });
   }
 }

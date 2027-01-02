@@ -109,12 +109,15 @@
   > b { z-index: 1; display: grid; place-items: center; width: 2.05em; height: 2.05em; padding-top: .12em; border: var(--trait); border-radius: 50%; background: var(--cobalt); color: #fff; font: 800 1.25em/1 var(--titre); }
   > span { display: grid; gap: .25em; width: 9.6em; margin-left: -.9em; padding: .32em .6em .3em 1.35em; border: var(--trait); border-radius: 0 .4em .4em 0; background: var(--papier); }
 }
+.lib-temps { position: absolute; top: 1em; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; }
 .lib-horloge {
-  position: absolute; top: 1em; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; overflow: hidden; white-space: nowrap;
+  display: flex; align-items: stretch; overflow: hidden; white-space: nowrap;
   border: var(--trait); border-radius: .45em; background: var(--papier);
   > b { padding: .22em .55em .08em; border-inline: var(--trait); font: 800 1.45em/1.2 var(--titre); font-variant-numeric: tabular-nums; background: #fff; }
   .jour { display: flex; align-items: center; gap: .4em; padding: 0 .8em; }
 }
+.lib-evenement { margin-top: -1px; padding: .16em .9em .1em; border: var(--trait); border-radius: 0 0 .45em .45em; background: #ffd9a0; font-weight: 800; white-space: nowrap; }
+.lib-points { display: flex; align-items: center; gap: .4em; padding: .22em .6em .2em; border: var(--trait); border-radius: .4em; background: #fff; font-weight: 700; animation: lib-monte .3s ease-out; b { display: grid; place-items: center; min-width: 1.6em; height: 1.6em; border: 1.5px solid var(--encre); border-radius: 50%; background: var(--jaune); } &.muet { color: var(--encre); } }
 .lib-etat { display: flex; align-items: center; padding: 0 .8em; font-weight: 800; color: #fff; background: var(--tomate); &.ouvert { background: var(--vert); } &.matin { background: var(--cobalt); } }
 .lib-objectifs {
   display: grid; gap: .5em; margin-top: .25em;
@@ -123,6 +126,7 @@
   .lib-jauge { grid-column: 1 / -1; }
   .fait em { color: #1f6b4a; }
 }
+.lib-recitatif .voisins { margin-top: .6em; padding-top: .45em; border-top: 1.5px dashed #b9ab8b; font-size: .92em; line-height: 1.25; }
 .tuto { animation: lib-arrive .35s ease-out; > b { font-size: 1.1em; line-height: 1.25; } p { margin-top: .25em; font-size: .94em; } }
 @keyframes lib-arrive { from { opacity: 0; transform: translateX(1.2em); } }
 .lib-note {
@@ -133,12 +137,14 @@
   &.chat { display: block; overflow-wrap: anywhere; }
 }
 @keyframes lib-monte { from { opacity: 0; transform: translateY(.7em); } }
+.lib-bandeaux { position: absolute; left: 50%; top: 30%; display: grid; justify-items: center; gap: .6em; width: max-content; transform: translateX(-50%); }
 .lib-bandeau {
-  position: absolute; left: 50%; top: 34%; display: flex; align-items: center; gap: .7em; max-width: 80vw; padding: .35em 1.1em .3em .4em;
+  display: flex; align-items: center; gap: .7em; max-width: 80vw; padding: .35em 1.1em .3em .4em;
   border: var(--trait); border-radius: 3em; background: var(--cobalt); color: #fff; font: 800 1.5em/1.2 var(--titre); animation: lib-pop 5.2s both;
   b { display: grid; place-items: center; flex: none; width: 1.9em; height: 1.9em; padding-top: .1em; border: var(--trait); border-radius: 50%; background: var(--jaune); color: var(--encre); font-size: 1.2em; }
 }
-@keyframes lib-pop { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 5% { transform: translateX(-50%) scale(1.07); } 8%, 90% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%) translateY(-1em); } }
+@keyframes lib-pop { 0% { opacity: 0; transform: scale(.6); } 5% { transform: scale(1.07); } 8%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-1em); } }
+.lib-bandeau.trophee { background: var(--nuit); font-size: 1.3em; }
 .porte { display: flex; align-items: center; gap: .7em; small { display: block; } }
 .frites { background: #ffe08a; b { display: inline; } }
 .lib-touches { display: flex; gap: .9em; padding: .28em .7em; border: var(--trait); border-radius: .4em; background: var(--papier); font-size: .88em; }

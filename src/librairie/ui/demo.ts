@@ -1,7 +1,7 @@
 /** La librairie du menu : un magasin bien rempli, qui vit tout seul derrière les boutons. */
 import type { CityId } from '../data/cities';
 import type { FurnitureId } from '../data/furniture';
-import { LOOK_COUNT } from '../data/people';
+import { STAFF_BASE } from '../data/people';
 import { LICENCES, PRODUCTS, inSeason } from '../data/products';
 import { hireStaff } from '../sim/staff';
 import { seeded } from '../sim/rng';
@@ -35,7 +35,7 @@ export function demoShop(name: string, city: CityId, start: string): GameState {
   for (const [t, x, z, r] of PLAN) makeFurniture(s, t, x, z, r);
   stockUp(s);
   const e = hireStaff(s, 'caissier', seeded('vitrine'));
-  e.look = LOOK_COUNT + 1;
+  e.look = STAFF_BASE + 1;
   Object.assign(s.env, { phase: 'ouvert', minute: 9.5 * 60, weather: 'soleil', nextCustomer: 1 });
   return s;
 }

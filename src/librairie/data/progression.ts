@@ -25,10 +25,12 @@ export const EXTENSIONS: { width: number; price: number; level: number; rent: nu
   { width: 18, price: 500000, level: 16, rent: 4000, name: 'Tout le pâté de maisons' },
 ];
 
-export type StaffRole = 'caissier' | 'rayonniste';
+export type StaffRole = 'caissier' | 'rayonniste' | 'vigile' | 'etalagiste';
 export const STAFF_ROLES: Record<StaffRole, { name: string; icon: string; desc: string; wage: number; hire: number; level: number; max: number }> = {
   caissier: { name: 'Aide à la caisse', icon: '🧾', desc: 'Encaisse quand personne n’est à la caisse.', wage: 6500, hire: 8000, level: 6, max: 2 },
   rayonniste: { name: 'Aide en rayon', icon: '📦', desc: 'Remplit les rayons avec les cartons de la réserve et du trottoir.', wage: 6000, hire: 8000, level: 7, max: 2 },
+  vigile: { name: 'Vigile', icon: '🕶️', desc: 'Surveille la porte : il attrape les voleurs et rappelle à l’ordre les lecteurs gratuits.', wage: 7000, hire: 15000, level: 12, max: 1 },
+  etalagiste: { name: 'Étalagiste', icon: '🎀', desc: 'Redresse, époussette et décore : +5 d’ambiance, et des clients qui prennent un article de plus.', wage: 7500, hire: 18000, level: 15, max: 1 },
 };
 /** Vitesse d'un employé selon son ancienneté (jours travaillés). */
 export const staffSpeed = (days: number) => 1 + Math.min(0.5, days * 0.04);
@@ -47,7 +49,7 @@ export const MAX_PLAYERS = 4;
 /** Clients en plus par joueur supplémentaire. */
 export const COOP_CROWD = 0.3;
 /** Nombre de clients présents en même temps, au plus. */
-export const MAX_CUSTOMERS = 16;
+export const MAX_CUSTOMERS = 18;
 
 export const PARCEL_FEE = 70;
 export const MINOR_FINE = 25000;

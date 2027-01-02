@@ -4,6 +4,7 @@ import { dateLabel } from '../data/calendar';
 import { product } from '../data/products';
 import { behindCounter, scannedTotal } from '../sim/checkout';
 import { BILLS, COINS, euros, shortEuros, spokenPrice } from '../sim/money';
+import { skill } from '../sim/skills';
 import { priceOf, today } from '../sim/state';
 import type { Cents, Customer, GameState, Till } from '../sim/types';
 import { Btn, Photo, Touche, Visage } from './bits';
@@ -49,7 +50,9 @@ function useKeys(fn: (code: string) => boolean) {
 const digitOf = (code: string) => /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? null;
 
 function Terminal({ play, due }: { play: Play; due: Cents }) {
-  const [typed, setTyped] = useState('');
+  // Terminal sans fil : le montant s'écrit tout seul.
+  const auto = skill(play.session.state, 'sansfil') > 0;
+  const [typed, setTyped] = useState(auto ? String(due) : '');
   const [wrong, setWrong] = useState(0);
   const press = (k: string) => {
     play.sounds.play('touche');
@@ -67,7 +70,7 @@ function Terminal({ play, due }: { play: Play; due: Cents }) {
   });
   return (
     <div className="lib-etape">
-      <div className="lib-consigne"><b>Paiement par carte</b><p>Tape le montant exact sur le terminal, puis OK.</p><p className="montant">{euros(due)}</p></div>
+      <div className="lib-consigne"><b>Paiement par carte</b><p>{auto ? 'Le montant est déjà affiché : appuie sur OK.' : 'Tape le montant exact sur le terminal, puis OK.'}</p><p className="montant">{euros(due)}</p></div>
       <div className="lib-terminal">
         <output key={wrong} className={wrong && !typed ? 'faux' : ''}>{euros(Number(typed))}</output>
         <div className="touches">
@@ -88,8 +91,18 @@ function Tiroir({ play, due, given }: { play: Play; due: Cents; given: Cents }) 
   const add = (v: Cents) => { play.sounds.play(v >= 500 ? 'touche' : 'piece'); setOut((l) => (l.length < 30 ? [...l, v] : l)); };
   const back = () => { play.sounds.play('choix'); setOut((l) => l.slice(0, -1)); };
   const ok = () => play.send({ k: 'change', v: sum });
+  // Calcul mental : la monnaie exacte, avec le moins de pièces possible.
+  const exact = skill(play.session.state, 'monnaie') > 0 && change > 0;
+  const prepare = () => {
+    const list: Cents[] = [];
+    let rest = change;
+    for (const v of [...BILLS, ...COINS].sort((a, b) => b - a)) while (rest >= v) { list.push(v); rest -= v; }
+    play.sounds.play('piece');
+    setOut(list);
+  };
   useKeys((code) => {
     const d = digitOf(code);
+    if (code === 'Space' && exact) { prepare(); return true; }
     if (d) add(MONEY[d === '0' ? 9 : Number(d) - 1]);
     else if (code === 'Backspace') back();
     else if (code === 'Delete') setOut([]);
@@ -106,6 +119,7 @@ function Tiroir({ play, due, given }: { play: Play; due: Cents; given: Cents }) 
       <div className="lib-tiroir">
         <div className={`rendu ${sum === change ? 'juste' : sum > change ? 'trop' : ''}`}>
           <span>{change ? 'Dans ma main' : 'Rien à rendre'}</span><b>{euros(sum)}</b>
+          {exact && <Btn tone="jaune" disabled={sum === change} onClick={prepare}>Compte juste <Touche code="Space" /></Btn>}
           <Btn tone="nu" disabled={!out.length} onClick={back}>Retirer</Btn>
           <Btn tone="vert" onClick={ok}>Donner <Touche code="Enter" /></Btn>
         </div>
@@ -203,7 +217,7 @@ export function Caisse({ play }: { play: Play }) {
       <div className="lib-guichet" key={`${till.c}${till.step}`}>
         {!c && <div className="lib-etape"><div className="lib-consigne"><b>{s.env.phase === 'matin' ? 'Le magasin n’est pas encore ouvert' : till.queue.length ? 'Au suivant !' : 'Personne à servir'}</b>
           <p>{s.env.phase === 'matin' ? 'Retourne d’abord le panneau, à droite de la porte.' : 'Reste ici, ou profites-en pour remplir les rayons.'}</p></div></div>}
-        {c && till.step === 'scan' && <div className="lib-etape"><div className="lib-consigne"><b>Scanne {left > 1 ? `les ${left} articles` : 'l’article'}</b><p>Clique dessus, ou appuie sur <Touche code="Space" /></p></div></div>}
+        {c && till.step === 'scan' && <div className="lib-etape"><div className="lib-consigne"><b>Scanne {left > 1 ? `les ${left} articles` : 'l’article'}</b><p>Clique dessus, ou appuie sur <Touche code="Space" />{skill(s, 'scan') > 1 && `. ${skill(s, 'scan')} articles à la fois !`}</p></div></div>}
         {c && till.step === 'demande' && <Demande play={play} s={s} till={till} c={c} />}
         {c && till.step === 'paiement' && (till.pay === 'carte' ? <Terminal play={play} due={till.due} /> : <Tiroir play={play} due={till.due} given={till.given} />)}
       </div>

@@ -2,19 +2,23 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { WEATHER, dateLabel } from '../data/calendar';
 import { furnitureDef } from '../data/furniture';
-import { product } from '../data/products';
+import { isPaper, product } from '../data/products';
 import { xpForLevel } from '../data/progression';
+import { findNeighbour } from '../data/neighbours';
 import { resale } from '../sim/commands';
 import { TUTORIAL, goalText, goalValue } from '../sim/goals';
 import { euros, shortEuros } from '../sim/money';
+import { happening } from '../sim/demand';
+import { pointsLeft } from '../sim/skills';
 import { heldBox, level, today } from '../sim/state';
 import type { EventKind, GameEvent } from '../sim/types';
 import { fr } from '../view/tools';
 import { Etoiles, Jauge, Photo, Touche } from './bits';
 import { heure, pluriel, useNews, useTick, useUi } from './hooks';
 import type { Play } from './play';
+import { usePrefs } from './prefs';
 
-const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐' };
+const ICONS: Partial<Record<EventKind, string>> = { camion: '🚚', info: 'ℹ️', bravo: '🎉', alerte: '⚠️', ouvre: '🔔', ferme: '🌙', achat: '🧾', vol: '🚨', attrape: '🦸', frites: '🍟', objectif: '🏅', niveau: '⭐', trophee: '🏆', apprend: '🎓', coursier: '🚲', evenement: '📣' };
 
 /** Sommes qui s'envolent à côté de la caisse. */
 function Gains({ money }: { money: number }) {
@@ -36,6 +40,8 @@ function Argent({ play }: { play: Play }) {
   const s = play.session.state;
   const lvl = level(s);
   const [from, to] = [xpForLevel(lvl), xpForLevel(lvl + 1)];
+  const points = pointsLeft(s);
+  const { mute } = usePrefs();
   return (
     <div className="lib-coin hg">
       <div className={`lib-argent ${s.eco.money < 0 ? 'rouge' : ''}`}><span>{euros(s.eco.money)}</span><Gains money={s.eco.money} /></div>
@@ -43,6 +49,8 @@ function Argent({ play }: { play: Play }) {
         <b title={`Niveau ${lvl}`}>{lvl}</b>
         <span><Jauge value={(s.eco.xp - from) / (to - from)} tone="jaune" label="Expérience" /><Etoiles value={s.eco.rep / 20} label={`Réputation : ${Math.round(s.eco.rep)} sur 100`} /></span>
       </div>
+      {points > 0 && <p className="lib-points" key={points}><b>{points}</b> {points > 1 ? 'points de compétence' : 'point de compétence'} <Touche code="KeyC" /></p>}
+      {mute && <p className="lib-points muet">Son coupé <Touche>M</Touche></p>}
     </div>
   );
 }
@@ -51,11 +59,15 @@ function Horloge({ play }: { play: Play }) {
   const s = play.session.state;
   const { phase, minute, weather } = s.env;
   const left = Object.values(s.customers).filter((c) => c.step !== 'part' && c.step !== 'fuit').length;
+  const news = happening(s);
   return (
+    <div className="lib-temps">
     <div className="lib-horloge">
       <span className={`lib-etat ${phase}`}>{phase === 'matin' ? 'Pas encore ouvert' : phase === 'ouvert' ? 'Ouvert' : left ? `Fermé · encore ${pluriel(left, 'client')}` : 'Fermé'}</span>
       <b>{heure(minute)}</b>
       <span className="jour"><i aria-hidden="true">{WEATHER[weather].icon}</i> {dateLabel(today(s))} · jour {s.env.day}</span>
+    </div>
+    {news && <p className="lib-evenement" title={`${news.text} ${news.tip}`}><i aria-hidden="true">{news.icon}</i> {news.name}</p>}
     </div>
   );
 }
@@ -88,12 +100,13 @@ function Objectifs({ play }: { play: Play }) {
             );
           })}
         </ul>
+        {s.requests.length > 0 && <p className="voisins"><i aria-hidden="true">🚲</i> {s.requests.map((r) => findNeighbour(r.who).name).join(', ')}</p>}
       </div>
     </div>
   );
 }
 
-const keepNews = (e: GameEvent) => (e.k === 'chat' ? 12000 : e.t && e.k !== 'niveau' && ICONS[e.k] ? 6000 : null);
+const keepNews = (e: GameEvent) => (e.k === 'chat' ? 12000 : e.t && e.k !== 'niveau' && e.k !== 'trophee' && ICONS[e.k] ? (e.k === 'evenement' ? 10000 : 6000) : null);
 function Messages({ play }: { play: Play }) {
   const list = useNews(play.session, keepNews, 5);
   return (
@@ -104,10 +117,10 @@ function Messages({ play }: { play: Play }) {
     </div>
   );
 }
-const keepLevel = (e: GameEvent) => (e.k === 'niveau' ? 5200 : null);
+const keepLevel = (e: GameEvent) => (e.k === 'niveau' || e.k === 'trophee' ? 5200 : null);
 function Niveau({ play }: { play: Play }) {
-  const [e] = useNews(play.session, keepLevel, 1);
-  return e ? <div key={e.key} className="lib-bandeau" role="status"><b>{e.v}</b><span>{fr(e.t ?? '')}</span></div> : null;
+  const list = useNews(play.session, keepLevel, 2);
+  return <div className="lib-bandeaux">{list.map((e) => <div key={e.key} className={`lib-bandeau ${e.k}`} role="status"><b>{e.k === 'trophee' ? '🏆' : e.v}</b><span>{fr(e.t ?? '')}</span></div>)}</div>;
 }
 
 /** Ce que je porte, et les touches utiles du moment. */
@@ -124,7 +137,7 @@ function Mains({ play }: { play: Play }) {
       {box && (
         <div className="lib-recitatif porte">
           <Photo p={box.p} day={s.env.day} size={3.6} />
-          <span><b>{product(box.p).name}</b><small>{box.n ? `${box.n} sur ${product(box.p).box} dans le ${product(box.p).daily ? 'paquet' : 'carton'}` : 'Carton vide : bulle à papier !'}</small></span>
+          <span><b>{product(box.p).name}</b><small>{!box.n ? 'Carton vide : bulle à papier !' : (box.c ?? 1) > 1 ? `${box.c} cartons, ${box.n} articles` : `${box.n} sur ${isPaper(product(box.p)) ? 20 : product(box.p).box} dans le ${isPaper(product(box.p)) ? 'paquet' : 'carton'}`}</small></span>
         </div>
       )}
       {parcel && <div className="lib-recitatif porte"><span><b>Colis n° {parcel.n}</b><small>À remettre au comptoir</small></span></div>}

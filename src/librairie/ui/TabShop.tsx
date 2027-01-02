@@ -1,13 +1,14 @@
 /** Onglets du magasin : meubles, nouveaux rayons, équipe et agrandissement. */
 import { useState } from 'react';
 import { FURNITURE, type FurnitureDef } from '../data/furniture';
-import { EXTENSIONS, STAFF_ROLES, type StaffRole, staffSpeed } from '../data/progression';
+import { DECORS, type DecorPart, decorKey } from '../data/decor';
+import { EXTENSIONS, STAFF_ROLES, type StaffRole } from '../data/progression';
 import { LICENCES, productsOf } from '../data/products';
 import { STORE_NAMES } from '../sim/actions';
 import { powerOf, rentOf } from '../sim/day';
 import { euros, shortEuros } from '../sim/money';
-import { wagesOf } from '../sim/staff';
-import { charm, hasLicence, level } from '../sim/state';
+import { hireCost, speedOf, staffMax, wageOf, wagesOf } from '../sim/staff';
+import { charm, charmMax, hasLicence, level } from '../sim/state';
 import { Btn, MeublePhoto, Photo, Saisie, Touche, Visage } from './bits';
 import { pluriel } from './hooks';
 import type { Play } from './play';
@@ -34,7 +35,7 @@ export function Meubles({ play }: { play: Play }) {
                   <div>
                     <b>{f.name}</b>
                     <p>{f.desc}</p>
-                    <small>{[...f.accepts.map((a, i) => (i ? STORE_NAMES[a] : `Pour ${STORE_NAMES[a]}`)), f.charm && f.kind === 'deco' ? `Ambiance +${f.charm}` : '', owned(f.id) ? `Tu en as ${owned(f.id)}` : ''].filter(Boolean).join(' · ')}</small>
+                    <small>{[...f.accepts.map((a, i) => (i ? STORE_NAMES[a] : `Pour ${STORE_NAMES[a]}`)), f.charm ? `Ambiance +${f.charm}` : '', f.earn ? 'Rapporte des pièces' : '', owned(f.id) ? `Tu en as ${owned(f.id)}` : ''].filter(Boolean).join(' · ')}</small>
                   </div>
                   <Btn tone={locked || taken ? 'papier' : 'jaune'} disabled={locked || taken || s.eco.money < f.price} onClick={() => play.place(f.id)}>{locked ? `Niveau ${f.level}` : taken ? 'Déjà là' : shortEuros(f.price)}</Btn>
                 </li>
@@ -83,12 +84,14 @@ export function Equipe({ play }: { play: Play }) {
         {(Object.entries(STAFF_ROLES) as [StaffRole, (typeof STAFF_ROLES)[StaffRole]][]).map(([id, r]) => {
           const n = staff.filter((x) => x.role === id).length;
           const locked = lvl < r.level;
+          const max = staffMax(s, id);
+          const cost = hireCost(s, id);
           return (
             <li key={id} className={locked ? 'verrou' : ''}>
-              <p className="tete"><i aria-hidden="true">{r.icon}</i><b>{r.name}</b><small>{n} sur {r.max}</small></p>
+              <p className="tete"><i aria-hidden="true">{r.icon}</i><b>{r.name}</b><small>{n} sur {max}</small></p>
               <p>{r.desc}</p>
-              <small>{shortEuros(r.wage)} par jour, {shortEuros(r.hire)} de frais d’engagement</small>
-              <Btn tone="jaune" disabled={locked || n >= r.max || s.eco.money < r.hire} onClick={() => play.send({ k: 'hire', role: id })}>{locked ? `Dès le niveau ${r.level}` : n >= r.max ? 'Équipe au complet' : 'Engager'}</Btn>
+              <small>{shortEuros(wageOf(s, id))} par jour, {cost ? `${shortEuros(cost)} de frais d’engagement` : 'sans frais d’engagement'}</small>
+              <Btn tone="jaune" disabled={locked || n >= max || s.eco.money < cost} onClick={() => play.send({ k: 'hire', role: id })}>{locked ? `Dès le niveau ${r.level}` : n >= max ? 'Équipe au complet' : 'Engager'}</Btn>
             </li>
           );
         })}
@@ -99,7 +102,7 @@ export function Equipe({ play }: { play: Play }) {
           {staff.map((e) => (
             <li key={e.id}>
               <Visage look={e.look} size={4.4} />
-              <div><b>{e.name}</b><small>{STAFF_ROLES[e.role].name}, depuis {pluriel(e.days + 1, 'jour')}</small><small>Vitesse : {Math.round(staffSpeed(e.days) * 100)} %{staffSpeed(e.days) < 1.5 ? ', et ça progresse' : ', au maximum'}</small></div>
+              <div><b>{e.name}</b><small>{STAFF_ROLES[e.role].name}, depuis {pluriel(e.days + 1, 'jour')}</small><small>Vitesse : {Math.round(speedOf(s, e) * 100)} %{e.days < 13 ? ', et ça progresse' : ', avec toute son expérience'}</small></div>
               <Btn tone={sure === e.id ? 'tomate' : 'nu'} onClick={() => { if (sure === e.id) { play.send({ k: 'fire', id: e.id }); setSure(null); } else setSure(e.id); }}>{sure === e.id ? 'Vraiment ?' : 'Se séparer'}</Btn>
             </li>
           ))}
@@ -107,6 +110,38 @@ export function Equipe({ play }: { play: Play }) {
       ) : <p className="lib-vide">Pour l’instant, tu fais tout. À deux, on va plus vite : invite un ami ou engage quelqu’un.</p>}
       {staff.length > 0 && <p className="lib-somme">Salaires de ce soir : <b>{euros(wagesOf(s))}</b></p>}
     </>
+  );
+}
+
+/** Papier peint, sol et façade : achetés une fois, changés quand on veut. */
+function Decor({ play }: { play: Play }) {
+  const s = play.session.state;
+  const lvl = level(s);
+  return (
+    <section className="lib-decors">
+      <h3>Décor</h3>
+      {(Object.entries(DECORS) as [DecorPart, (typeof DECORS)[DecorPart]][]).map(([part, d]) => (
+        <div key={part}>
+          <h4><i aria-hidden="true">{d.icon}</i> {d.name}</h4>
+          <ul>
+            {d.styles.map((x) => {
+              const mine = !x.price || s.decor.owned.includes(decorKey(part, x.id));
+              const here = s.decor[part] === x.id;
+              const locked = !mine && lvl < x.level;
+              return (
+                <li key={x.id}>
+                  <button type="button" className={`${here ? 'choisi' : ''} ${locked ? 'verrou' : ''}`} aria-pressed={here} disabled={here || locked || (!mine && s.eco.money < x.price)} onMouseDown={(e) => e.preventDefault()} onClick={() => play.send({ k: 'decor', part, id: x.id })}>
+                    <span className="nuancier" aria-hidden="true">{x.colors.map((c, i) => <i key={`${c}${i}`} style={{ background: c }} />)}</span>
+                    <b>{x.name}</b>
+                    <small>{[here ? 'En place' : mine ? 'À toi' : locked ? `Niveau ${x.level}` : shortEuros(x.price), x.charm ? `ambiance +${x.charm}` : ''].filter(Boolean).join(', ')}</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -136,8 +171,9 @@ export function Magasin({ play }: { play: Play }) {
       <dl className="lib-lignes etroit">
         <div><dt>Loyer</dt><dd>{euros(rentOf(s))} par jour</dd></div>
         <div><dt>Électricité</dt><dd>{euros(powerOf(s))} par jour</dd></div>
-        <div><dt>Ambiance (décoration)</dt><dd>{Math.round(charm(s))} sur 24</dd></div>
+        <div><dt>Ambiance (décoration)</dt><dd>{Math.round(charm(s))} sur {charmMax(s)}</dd></div>
       </dl>
+      <Decor play={play} />
     </>
   );
 }

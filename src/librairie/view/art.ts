@@ -2,54 +2,10 @@
 import type { Headline } from '../data/calendar';
 import { type Product, SHAPES } from '../data/products';
 import { hash, seeded } from '../sim/rng';
+import { MORE_COVERS, service } from './covers2';
+import { type Cover, type G, INK, barcode, burst, fill, frame, lorem, rays } from './brush';
 import { C, type Draw, TEXT_FONT, TITLE_FONT, dots, emoji, fit, mix, rounded } from './tools';
 
-type G = CanvasRenderingContext2D;
-type Cover = (g: G, w: number, h: number, p: Product, news: Headline | null) => void;
-
-const INK = C.encre;
-/** Lignes de faux texte. */
-function lorem(g: G, x: number, y: number, w: number, h: number, step: number, color: string, seed: string) {
-  const rnd = seeded(seed);
-  g.fillStyle = color;
-  for (let k = 0; y + k * step < y + h; k++) g.fillRect(x, y + k * step, w * (rnd() < 0.2 ? 0.55 + rnd() * 0.3 : 0.94 + rnd() * 0.06), step * 0.42);
-}
-const frame = (g: G, w: number, h: number, line: number, color = INK) => { g.strokeStyle = color; g.lineWidth = line; g.strokeRect(line / 2, line / 2, w - line, h - line); };
-const fill = (g: G, w: number, h: number, color: string) => { g.fillStyle = color; g.fillRect(0, 0, w, h); };
-function burst(g: G, x: number, y: number, r: number, color: string, points = 12) {
-  g.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const a = (i / points) * Math.PI;
-    const k = i % 2 ? r * 0.76 : r;
-    g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k);
-  }
-  g.closePath();
-  g.fillStyle = color;
-  g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = Math.max(1.5, r * 0.07);
-  g.stroke();
-}
-/** Rayons qui partent du centre, façon couverture de BD. */
-function rays(g: G, w: number, h: number, x: number, y: number, color: string, n = 14) {
-  g.fillStyle = color;
-  const r = Math.hypot(w, h);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    g.lineTo(x + Math.cos(a + Math.PI / n) * r, y + Math.sin(a + Math.PI / n) * r);
-    g.fill();
-  }
-}
-function barcode(g: G, x: number, y: number, w: number, h: number, seed: string) {
-  const rnd = seeded(seed);
-  g.fillStyle = '#fff';
-  g.fillRect(x, y, w, h);
-  g.fillStyle = '#111';
-  for (let i = w * 0.08; i < w * 0.9; ) { const k = 1 + rnd() * (w * 0.05); g.fillRect(x + i, y + h * 0.1, k, h * 0.78); i += k + 1 + rnd() * w * 0.05; }
-}
 
 const FOREIGN: Record<string, [string, string][]> = {
   nieuwtje: [['FRIET BLIJFT GOUD', 'Mayonaise wint opnieuw van ketchup.'], ['DE TREIN WAS OP TIJD', 'Reizigers in shock.'], ['GRIJS MAAR GEZELLIG', 'Neem toch maar een paraplu mee.'], ['DUIF WINT VERKIEZING', 'Coalitie met de meeuwen mogelijk.']],
@@ -58,6 +14,7 @@ const FOREIGN: Record<string, [string, string][]> = {
 };
 
 const COVERS: Record<Product['shape'], Cover> = {
+  ...MORE_COVERS,
   journal(g, w, h, p, news) {
     const [bg, ink] = p.art;
     fill(g, w, h, bg);
@@ -247,7 +204,7 @@ const COVERS: Record<Product['shape'], Cover> = {
   },
 
   cahier(g, w, h, p) {
-    const [bg, ink, icon] = p.art;
+    const [bg, , icon] = p.art;
     fill(g, w, h, bg);
     g.fillStyle = mix(bg, '#000000', 0.22);
     g.fillRect(0, 0, w * 0.1, h);
@@ -262,7 +219,7 @@ const COVERS: Record<Product['shape'], Cover> = {
     g.fillRect(w * 0.28, h * 0.39, w * 0.52, 2.5);
     g.fillRect(w * 0.28, h * 0.43, w * 0.4, 2.5);
     emoji(g, icon, w * 0.54, h * 0.68, w * 0.34);
-    frame(g, w, h, w * 0.016, mix(bg, ink, 0.2) === bg ? INK : INK);
+    frame(g, w, h, w * 0.016);
   },
 
   latte(g, w, h, p) {
@@ -323,6 +280,7 @@ const COVERS: Record<Product['shape'], Cover> = {
   },
 
   ticket(g, w, h, p) {
+    if (p.licence === 'timbres') return service(g, w, h, p);
     const [bg, ink, icon] = p.art;
     fill(g, w, h, bg);
     rays(g, w, h, w / 2, h * 0.3, mix(bg, '#ffffff', 0.2), 12);
@@ -380,14 +338,14 @@ const sizeOf = (p: Product): [number, number] => {
   const [w, h] = SHAPES[p.shape];
   const px = Math.round(200 + h * 480);
   // Les emballages ronds font le tour : image plus large.
-  const around = ['canette', 'bouteille', 'mug', 'globe'].includes(p.shape) ? Math.PI / 2 : 1;
+  const around = ['canette', 'bouteille', 'mug', 'globe', 'gobelet', 'cornet', 'bouquet'].includes(p.shape) ? Math.PI / 2 : 1;
   return [Math.round((px * w * around) / h), px];
 };
 
 /** Part de l'image réservée à la face avant ; le reste sert aux tranches et aux pièces peintes. */
 export const FRONT = 0.88;
 /** Couleur des tranches. */
-const EDGE: Partial<Record<Product['shape'], string>> = { journal: '#e9e4d6', magazine: '#f2efe8', livre: '#f3ead6', album: '#efe6d3', carte: '#ffffff', cahier: '#f4f4f0', ticket: '#f6f0e0' };
+const EDGE: Partial<Record<Product['shape'], string>> = { journal: '#e9e4d6', magazine: '#f2efe8', livre: '#f3ead6', album: '#efe6d3', carte: '#ffffff', cahier: '#f4f4f0', ticket: '#f6f0e0', bouquet: '#3f8f5c', pain: '#b5793f' };
 
 /** Dessin complet : [face avant | tranche | blanc]. */
 export const wrapper = (p: Product, news: Headline | null): { width: number; height: number; draw: Draw } => {

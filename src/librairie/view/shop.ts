@@ -2,61 +2,14 @@
 import { BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SphereGeometry, type BufferGeometry, type Material, type Texture } from 'three';
 import { Kit } from '../../components/character3d/kit';
 import type { City } from '../data/cities';
+import { decorStyle } from '../data/decor';
 import { BACK, BACK_DOOR, DEPTH, DOOR, HEIGHT, WALL, shopWidth } from '../sim/space';
+import type { Decor } from '../sim/types';
+import { floorMap, wallMap } from './decor';
 import { type HouseSpec, Quads, brick, house } from './masonry';
 import { C, dots, emoji, fit, glass, glow, mix, outdoor, outdoorMap, paint, rounded, solid, street } from './tools';
 
 /* ---- Images du décor ---------------------------------------------------- */
-
-/** Carreaux de ciment à l'ancienne : octogones crème et cabochons bleus. Discrets, pour laisser la vedette aux produits. */
-const tiles = () => paint(512, 512, (g, w) => {
-  const s = w / 2;
-  g.fillStyle = '#c4b597';
-  g.fillRect(0, 0, w, w);
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = [(i % 2) * s, Math.floor(i / 2) * s];
-    const k = s * 0.24;
-    g.beginPath();
-    for (const [px, py] of [[k, 0], [s - k, 0], [s, k], [s, s - k], [s - k, s], [k, s], [0, s - k], [0, k]]) g.lineTo(x + Math.min(s - 2, Math.max(2, px)), y + Math.min(s - 2, Math.max(2, py)));
-    g.closePath();
-    g.fillStyle = i % 3 ? '#efe5d0' : '#e9dec6';
-    g.fill();
-  }
-  for (const [x, y] of [[0, 0], [s, 0], [w, 0], [0, s], [s, s], [w, s], [0, w], [s, w], [w, w]]) {
-    const r = s * 0.2;
-    g.beginPath();
-    g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y);
-    g.closePath();
-    g.fillStyle = (x + y) % w ? '#7f97c4' : '#c98a72';
-    g.fill();
-  }
-}, [1, 1]);
-
-/** Mur : soubassement peint, cimaise et papier rayé. Un mètre de large, toute la hauteur. */
-const wallMap = () => paint(256, 794, (g, w, h) => {
-  const y = (m: number) => h * (1 - m / HEIGHT);
-  g.fillStyle = '#f7edd6';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#efe0c0';
-  for (let i = 0; i < 4; i++) g.fillRect((i * w) / 4 + 8, 0, w / 8, y(1.06));
-  g.fillStyle = '#2f5fb8';
-  g.fillRect(0, y(1.05), w, h);
-  for (let i = 0; i < 2; i++) {
-    const x = (i * w) / 2;
-    g.fillStyle = '#3d6fc9';
-    g.fillRect(x + 14, y(0.93), w / 2 - 28, y(0.24) - y(0.93));
-    g.strokeStyle = '#1f478f';
-    g.lineWidth = 4;
-    g.strokeRect(x + 14, y(0.93), w / 2 - 28, y(0.24) - y(0.93));
-  }
-  g.fillStyle = C.papier;
-  g.fillRect(0, y(1.1), w, y(1.03) - y(1.1));
-  g.fillStyle = '#1a1d33';
-  g.fillRect(0, y(1.1), w, 2);
-  g.fillRect(0, y(1.03), w, 3);
-  g.fillStyle = C.nuit;
-  g.fillRect(0, y(0.12), w, h);
-}, [1, 1]);
 
 const concrete = () => paint(256, 256, (g, w, h) => {
   g.fillStyle = '#c6c2b8';
@@ -85,9 +38,11 @@ export interface ShopView {
   dispose: () => void;
 }
 
-export function buildShop(size: number, name: string, place: City): ShopView {
+export function buildShop(size: number, name: string, place: City, decor: Decor): ShopView {
   const group = new Group();
   const W = shopWidth(size);
+  // Façade : boiseries, store, rayure du store et filets.
+  const [wood, awning, stripe, gilt] = decorStyle('front', decor.front).colors;
   const trash: (BufferGeometry | Material | Texture)[] = [];
   const own = <T extends BufferGeometry | Material | Texture>(x: T): T => { trash.push(x); return x; };
   const add = (g: BufferGeometry, m: Material, parent: Group = group) => { const mesh = new Mesh(own(g), m); parent.add(mesh); return mesh; };
@@ -95,7 +50,7 @@ export function buildShop(size: number, name: string, place: City): ShopView {
   const textured = (map: Texture, extra = {}) => { const m = own(new MeshLambertMaterial({ map: own(map), fog: false, ...extra })); return m; };
 
   /* Sols et plafonds */
-  const floor = textured(tiles());
+  const floor = textured(floorMap(decorStyle('floor', decor.floor)));
   add(new Quads().quad([0, 0, DEPTH], [W, 0, 0], [0, 0, -DEPTH], '#ffffff', [1.25, 1.25]).build(), floor);
   const grey = textured(concrete());
   add(new Quads().quad([BACK.x0, 0, 0], [BACK.x1 - BACK.x0, 0, 0], [0, 0, BACK.z0], '#ffffff').build(), grey);
@@ -106,7 +61,7 @@ export function buildShop(size: number, name: string, place: City): ShopView {
   for (let x = 1.9; x < W - 0.5; x += 2.45) k.add(new BoxGeometry(0.16, 0.18, DEPTH), C.boisClair, { p: [x, HEIGHT - 0.09, DEPTH / 2] });
 
   /* Murs de la salle, côté intérieur */
-  const paper = textured(wallMap());
+  const paper = textured(wallMap(decorStyle('wall', decor.wall)));
   const inner = new Quads();
   const wall = (x: number, z: number, dx: number, dz: number, y0 = 0, y1 = HEIGHT) => {
     const len = Math.hypot(dx, dz);
@@ -176,7 +131,7 @@ export function buildShop(size: number, name: string, place: City): ShopView {
   /* Vitrine et porte */
   const f = new Kit();
   const zf = DEPTH + WALL / 2;
-  const beam = (w: number, h: number, x: number, y: number, d = WALL + 0.04) => f.add(new BoxGeometry(w, h, d), C.cobalt, { p: [x, y, zf] });
+  const beam = (w: number, h: number, x: number, y: number, d = WALL + 0.04) => f.add(new BoxGeometry(w, h, d), wood, { p: [x, y, zf] });
   beam(win1 - win0 + 0.16, 0.1, (win0 + win1) / 2, sill);
   beam(win1 - win0 + 0.16, 0.1, (win0 + win1) / 2, head);
   const panes = Math.max(2, Math.round((win1 - win0) / 1.7));
@@ -199,9 +154,9 @@ export function buildShop(size: number, name: string, place: City): ShopView {
     group.add(leaf);
     const w = DOOR.w / 2 - 0.06;
     const l = new Kit();
-    const bar = (bw: number, bh: number, x: number, y: number) => l.add(new BoxGeometry(bw, bh, 0.05), C.cobalt, { p: [-s * x, y, 0] });
+    const bar = (bw: number, bh: number, x: number, y: number) => l.add(new BoxGeometry(bw, bh, 0.05), wood, { p: [-s * x, y, 0] });
     bar(0.07, DOOR_H - 0.08, 0.035, DOOR_H / 2); bar(0.07, DOOR_H - 0.08, w - 0.035, DOOR_H / 2); bar(w, 0.09, w / 2, DOOR_H - 0.09); bar(w, 0.3, w / 2, 0.19);
-    l.add(new CylinderGeometry(0.013, 0.013, 0.42, 8), C.jaune, { p: [-s * (w - 0.04), 1.1, 0.06] }).add(new CylinderGeometry(0.013, 0.013, 0.42, 8), C.jaune, { p: [-s * (w - 0.04), 1.1, -0.06] });
+    l.add(new CylinderGeometry(0.013, 0.013, 0.42, 8), gilt, { p: [-s * (w - 0.04), 1.1, 0.06] }).add(new CylinderGeometry(0.013, 0.013, 0.42, 8), gilt, { p: [-s * (w - 0.04), 1.1, -0.06] });
     kitInto(l, leaf, outdoor);
     const g = add(new PlaneGeometry(w - 0.12, DOOR_H - 0.5), pane, leaf);
     g.position.set((-s * w) / 2, DOOR_H / 2 + 0.1, 0);
@@ -251,19 +206,19 @@ export function buildShop(size: number, name: string, place: City): ShopView {
   // Enseigne émaillée
   const signW = Math.min(W - 0.4, 6.4);
   const enamel = outdoorMap(own(paint(1536, Math.round((1536 * 0.62) / signW), (g, w, h) => {
-    rounded(g, 6, 6, w - 12, h - 12, h * 0.16, C.cobalt, C.papier, h * 0.05);
-    rounded(g, h * 0.14, h * 0.14, w - h * 0.28, h * 0.72, h * 0.1, undefined, C.jaune, h * 0.025);
-    fit(g, name, h * 0.4, h * 0.16, w - h * 0.8, h * 0.68, { color: C.papier, stroke: C.nuit, strokeWidth: h * 0.07, lines: 1 });
+    rounded(g, 6, 6, w - 12, h - 12, h * 0.16, wood, C.papier, h * 0.05);
+    rounded(g, h * 0.14, h * 0.14, w - h * 0.28, h * 0.72, h * 0.1, undefined, gilt, h * 0.025);
+    fit(g, name, h * 0.4, h * 0.16, w - h * 0.8, h * 0.68, { color: C.papier, stroke: mix(wood, '#05060f', 0.55), strokeWidth: h * 0.07, lines: 1 });
   })), { transparent: true });
   trash.push(enamel);
   const sign = add(new PlaneGeometry(signW, 0.62), enamel);
   sign.position.set(W / 2, 2.9, z1 + 0.13);
-  const back = new Kit().add(new BoxGeometry(signW - 0.02, 0.6, 0.1), C.nuit, { p: [W / 2, 2.9, z1 + 0.07] });
+  const back = new Kit().add(new BoxGeometry(signW - 0.02, 0.6, 0.1), mix(wood, '#05060f', 0.45), { p: [W / 2, 2.9, z1 + 0.07] });
   // Store rayé au-dessus de la vitrine
   const n = Math.round((win1 - win0 + 0.3) / 0.28);
   const sw = (win1 - win0 + 0.3) / n;
   for (let i = 0; i < n; i++) {
-    const c = i % 2 ? C.papier : C.cobalt;
+    const c = i % 2 ? stripe : awning;
     const x = win0 - 0.15 + sw * (i + 0.5);
     back.add(new BoxGeometry(sw, 0.02, 1), c, { p: [x, 2.42, z1 + 0.46], r: [0.34, 0, 0] });
     back.add(new CylinderGeometry(sw / 2, sw / 2, 0.02, 12, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), c, { p: [x, 2.24, z1 + 0.935] });

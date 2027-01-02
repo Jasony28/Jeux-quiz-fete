@@ -165,7 +165,7 @@ describe('conseils', () => {
     const plan = restockPlan(s, 30000);
     expect(plan.length).toBeGreaterThan(0);
     expect(plan.some(([p]) => p === shelf.s[0].p)).toBe(false);
-    expect(orderCost(plan).goods).toBeLessThanOrEqual(30000);
+    expect(orderCost(s, plan).goods).toBeLessThanOrEqual(30000);
     for (const [p, n] of restockPlan(s, 2500)) expect(product(p).cost * product(p).box * n).toBeLessThanOrEqual(2500);
     expect(restockPlan(s, 0)).toEqual([]);
   });

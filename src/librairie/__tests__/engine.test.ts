@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ageOn, dateOf, easter, feastsOn, headlineOf, nextMonday, weatherOf } from '../data/calendar';
 import { CITIES } from '../data/cities';
 import { FURNITURE, RACK_SPOTS, furnitureDef } from '../data/furniture';
-import { LOOK_COUNT, STAFF_LOOKS, outfit } from '../data/people';
-import { LICENCES, PRODUCTS, SHAPES, inSeason, product } from '../data/products';
+import { LOOK_COUNT, STAFF_BASE, STAFF_LOOKS, outfit } from '../data/people';
+import { LICENCES, PRODUCTS, SHAPES, inSeason, isPaper, product } from '../data/products';
 import { levelOf, xpForLevel } from '../data/progression';
 import { ITEMS } from '../../config/shop';
 import { behindCounter } from '../sim/checkout';
@@ -90,7 +90,7 @@ describe('contenu', () => {
     }
   });
   it('un paquet de journaux ou un carton de magazines tient dans un seul emplacement', () => {
-    for (const p of PRODUCTS.filter((x) => x.daily)) expect(layout(p.id, 'presentoir', 0).length, p.id).toBeGreaterThanOrEqual(p.box);
+    for (const p of PRODUCTS.filter(isPaper)) expect(layout(p.id, 'presentoir', 0).length, p.id).toBeGreaterThanOrEqual(p.box);
     for (const p of PRODUCTS.filter((x) => x.shape === 'magazine')) expect(layout(p.id, 'murmag', 0).length, p.id).toBeGreaterThanOrEqual(p.box);
   });
   it('identifiants uniques et prix cohérents', () => {
@@ -100,7 +100,7 @@ describe('contenu', () => {
   });
   it('les clients portent des vêtements qui existent', () => {
     const known = new Set(ITEMS.map((i) => i.id));
-    for (let i = 0; i < LOOK_COUNT + STAFF_LOOKS; i++) for (const id of Object.values(outfit(i).character.gear)) expect(known.has(id as string), `tenue ${i} : ${id}`).toBe(true);
+    for (const i of [...Array(LOOK_COUNT).keys(), ...[0, 1, 2].flatMap((job) => [...Array(STAFF_LOOKS).keys()].map((n) => STAFF_BASE + job * 100 + n))]) for (const id of Object.values(outfit(i).character.gear)) expect(known.has(id as string), `tenue ${i} : ${id}`).toBe(true);
   });
   it('niveaux : le calcul inverse est exact', () => {
     for (let l = 1; l < 40; l++) { expect(levelOf(xpForLevel(l))).toBe(l); expect(levelOf(xpForLevel(l + 1) - 1)).toBe(l); }
@@ -305,9 +305,9 @@ describe('caisse', () => {
 describe('gestion', () => {
   it('commande, livraison et frais de port', () => {
     const s = game();
-    const small = orderCost([['cuberdon', 1]]);
-    expect(small).toEqual({ goods: 1800, fee: 490, total: 2290 });
-    expect(orderCost([['cuberdon', 10]]).fee).toBe(0);
+    const small = orderCost(s, [['cuberdon', 1]]);
+    expect(small).toEqual({ full: 1800, goods: 1800, fee: 490, total: 2290 });
+    expect(orderCost(s, [['cuberdon', 10]]).fee).toBe(0);
     const money = s.eco.money;
     ok(s, { k: 'order', lines: [['cuberdon', 1]] });
     expect(s.eco.money).toBe(money - 2290);

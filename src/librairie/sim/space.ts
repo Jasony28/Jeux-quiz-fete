@@ -21,6 +21,8 @@ export const HOUSES_Z = 21.4;
 export const FRITKOT = { x: -6.4, z: 9.75, w: 3.4, d: 1.9 };
 /** Bulle à papier, où l'on jette les cartons vides. */
 export const BIN = { x: -0.35, z: 9.25, w: 1, d: 0.85 };
+/** Vélo cargo du coursier : on y dépose les commandes du quartier. */
+export const BIKE = { x: -2.75, z: 9.6, w: 2.3, d: 0.8 };
 /** Zone de livraison, devant la vitrine. */
 export const DELIVERY = { x: 3.5, z: 9.45, cols: 6, step: 0.62 };
 /** Ligne de marche des passants. */
@@ -166,6 +168,7 @@ export function streetBlocks(size: number): Rect[] {
     { x0: w + 8, x1: w + 9, z0: DEPTH, z1: 13 },
     rect(FRITKOT.x, FRITKOT.z, FRITKOT.w, FRITKOT.d),
     rect(BIN.x, BIN.z, BIN.w, BIN.d),
+    rect(BIKE.x, BIKE.z, BIKE.w, BIKE.d),
   ];
 }
 export const shopZone = (size: number): Rect => ({ x0: 0, z0: 0, x1: shopWidth(size), z1: DEPTH });

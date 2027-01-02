@@ -8,14 +8,16 @@ import type { GameEvent, GameState } from '../sim/types';
 export type Flat = Record<string, string>;
 
 const LISTS = { furniture: 'f', tills: 't', boxes: 'b', parcels: 'k', customers: 'c', staff: 'e', players: 'p', orders: 'o' } as const;
-const SINGLES = ['shop', 'eco', 'prices', 'subs', 'report', 'history', 'reviews', 'goals', 'tuto', 'seq', 'acks'] as const;
+const SINGLES = ['shop', 'eco', 'prices', 'subs', 'report', 'history', 'reviews', 'goals', 'tuto', 'seq', 'acks', 'skills', 'trophies', 'totals', 'requests', 'decor'] as const;
 /** Parties du bilan qui changent souvent, envoyées à part. */
 const STATS = ['byLicence', 'sold', 'missing', 'players'] as const;
 /** Derniers événements, rangés en boucle. */
 const RING = 16;
+/** Deux pages de versions différentes ne peuvent pas jouer ensemble. */
+export const VERSION = '2';
 
 export function encode(s: GameState): Flat {
-  const out: Flat = {};
+  const out: Flat = { ver: VERSION };
   for (const [key, short] of Object.entries(LISTS)) for (const [id, item] of Object.entries(s[key as keyof typeof LISTS])) out[`${short}/${id}`] = JSON.stringify(item);
   for (const key of SINGLES) out[key] = JSON.stringify(s[key]);
   out.env = JSON.stringify(s.env);
@@ -43,7 +45,7 @@ export function decode(flat: Flat): GameState | null {
   events.sort((a, b) => a.i - b.i);
   return {
     v: 1,
-    ...Object.fromEntries(SINGLES.map((key) => [key, get(key, key === 'report' ? null : ['history', 'reviews', 'goals'].includes(key) ? [] : key === 'tuto' ? -1 : {})])),
+    ...Object.fromEntries(SINGLES.map((key) => [key, get(key, key === 'report' ? null : ['history', 'reviews', 'goals', 'requests'].includes(key) ? [] : key === 'tuto' ? -1 : {})])),
     env: get('env'),
     stats: { ...get('stats'), ...Object.fromEntries(STATS.map((key) => [key, get(`s_${key}`)])) },
     events,

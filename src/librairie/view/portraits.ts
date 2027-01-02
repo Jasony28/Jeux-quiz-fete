@@ -5,7 +5,7 @@ import type { Character } from '../../utils/look';
 import { DEFAULT_LOOK } from '../../utils/look';
 import { FURNITURE, type FurnitureId, furnitureDef } from '../data/furniture';
 import { outfit } from '../data/people';
-import { type Shape, product } from '../data/products';
+import { isPaper, type Shape, product } from '../data/products';
 import { boxMesh } from './cartons';
 import { furnitureMesh } from './fittings';
 import { itemMesh } from './goods';
@@ -77,7 +77,7 @@ const once = (key: string, make: () => string): string => {
 export const productPhoto = (id: string, day = 0): string => {
   const p = product(id);
   const flat = FLAT.includes(p.shape);
-  return once(`p:${id}:${p.daily ? day : ''}`, () => shoot(itemMesh(id), flat ? -0.16 : 0.5, flat ? 0.05 : 0.3));
+  return once(`p:${id}:${isPaper(p) ? day : ''}`, () => shoot(itemMesh(id), flat ? -0.16 : 0.5, flat ? 0.05 : 0.3));
 };
 export const boxPhoto = (id: string): string => once(`c:${id}`, () => shoot(boxMesh(id, product(id).box), Math.PI + 0.55, 0.42));
 export const furniturePhoto = (t: FurnitureId): string => once(`m:${t}`, () => shoot(furnitureMesh(t), furnitureDef(t).flat ? 0.3 : 0.55, furnitureDef(t).flat ? 0.7 : 0.26));

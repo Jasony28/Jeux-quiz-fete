@@ -1,11 +1,12 @@
 /** Catalogue de la librairie. Les marques sont inventées ; les prix sont en centimes. */
 
 /** Où le produit se range. */
-export type Store = 'presse' | 'sec' | 'froid' | 'cartes' | 'livres' | 'comptoir';
+export type Store = 'presse' | 'sec' | 'froid' | 'cartes' | 'livres' | 'comptoir' | 'chaud' | 'gel' | 'frais' | 'fleurs';
 
 export type Shape =
   | 'journal' | 'magazine' | 'album' | 'livre' | 'carte' | 'sachet' | 'tablette' | 'boite' | 'canette' | 'bouteille' | 'brique'
-  | 'cahier' | 'latte' | 'blister' | 'mallette' | 'paquet' | 'ticket' | 'parapluie' | 'peluche' | 'mug' | 'globe' | 'drapeau';
+  | 'cahier' | 'latte' | 'blister' | 'mallette' | 'paquet' | 'ticket' | 'parapluie' | 'peluche' | 'mug' | 'globe' | 'drapeau'
+  | 'gobelet' | 'cornet' | 'pain' | 'bouquet' | 'jeu' | 'pochette';
 
 /** Largeur, hauteur et épaisseur en mètres. */
 export const SHAPES: Record<Shape, [w: number, h: number, d: number]> = {
@@ -31,16 +32,22 @@ export const SHAPES: Record<Shape, [w: number, h: number, d: number]> = {
   mug: [0.1, 0.1, 0.085],
   globe: [0.1, 0.125, 0.1],
   drapeau: [0.15, 0.24, 0.012],
+  gobelet: [0.085, 0.12, 0.085],
+  cornet: [0.075, 0.19, 0.075],
+  pain: [0.17, 0.085, 0.1],
+  bouquet: [0.17, 0.36, 0.17],
+  jeu: [0.26, 0.26, 0.065],
+  pochette: [0.075, 0.125, 0.008],
 };
 
 export type LicenceId =
   | 'quotidiens' | 'bonbons' | 'cartes' | 'magazines' | 'boissons' | 'papeterie' | 'loterie' | 'depannage' | 'colis' | 'monde' | 'bd' | 'tabac'
-  | 'jouets' | 'chocolaterie' | 'romans' | 'souvenirs';
+  | 'jouets' | 'chocolaterie' | 'romans' | 'souvenirs' | 'cafe' | 'timbres' | 'collection' | 'pains' | 'glaces' | 'jeux' | 'fleurs' | 'loisirs' | 'hightech';
 
 /** Ce qui fait varier la demande : météo, saison, fêtes, public. */
 export type Tag =
   | 'matin' | 'chaud' | 'froid' | 'pluie' | 'ecole' | 'enfant' | 'touriste' | 'cadeau' | 'foot' | 'nicolas' | 'noel' | 'valentin' | 'paques'
-  | 'communion' | 'fete' | 'national' | 'neerlandais' | 'allemand' | 'expat' | 'jardin' | 'royal' | 'tele';
+  | 'communion' | 'fete' | 'national' | 'neerlandais' | 'allemand' | 'expat' | 'jardin' | 'royal' | 'tele' | 'peres';
 
 export interface Product {
   id: string;
@@ -60,7 +67,7 @@ export interface Product {
   tags: Tag[];
   /** Prix imposé par l'éditeur, la loterie ou l'État. */
   fixed: boolean;
-  /** Livré chaque matin, invendus repris le soir. */
+  /** Livré chaque matin : les journaux invendus sont repris le soir, le frais est perdu. */
   daily: boolean;
   /** Interdit aux moins de 18 ans. */
   adult: boolean;
@@ -209,6 +216,83 @@ export const PRODUCTS: Product[] = [
     ['globe', 'Boule à neige', 340, 1090, 8, 'globe', '#a2d2ff', '#14213d', '❄️', 0.8, ['touriste', 'noel']],
     ['drapeau', 'Petit drapeau belge', 90, 350, 16, 'drapeau', '#111111', '#fdda24', '🇧🇪', 0.9, ['touriste', 'national', 'foot']],
   ]),
+
+  ...rows('cafe', 'chaud', [
+    ['cafe', 'Café', 55, 180, 20, 'gobelet', '#6b3f22', '#fff3df', '☕', 1.6, ['froid', 'matin', 'pluie']],
+    ['cappuccino', 'Cappuccino', 80, 260, 16, 'gobelet', '#c98f5e', '#3c1f0e', '☕', 1.1, ['froid', 'matin']],
+    ['chocochaud', 'Chocolat chaud', 85, 260, 16, 'gobelet', '#7a2f2a', '#ffe9d6', '🍫', 1.1, ['froid', 'enfant', 'noel']],
+    ['thementhe', 'Thé à la menthe', 60, 200, 16, 'gobelet', '#3f8f5f', '#f2ffe9', '🍵', 0.9, ['froid', 'pluie']],
+    ['soupe', 'Soupe de Bobonne', 110, 290, 12, 'gobelet', '#e07a2f', '#fff6e0', '🍲', 0.8, ['froid', 'pluie']],
+  ]),
+
+  ...rows('timbres', 'comptoir', [
+    ['timbre', 'Carnet de dix timbres', 1210, 1380, 10, 'ticket', '#d8392b', '#fffaf0', '✉️', 1.3, ['royal', 'noel']],
+    ['timbremonde', 'Timbres pour le monde', 1390, 1590, 8, 'ticket', '#2a7fb8', '#fffaf0', '🌐', 0.8, ['touriste', 'expat']],
+    ['recharge', 'Recharge de téléphone', 1380, 1500, 10, 'ticket', '#7b2fd0', '#f7efff', '📱', 1.2, ['expat', 'touriste']],
+    ['bus', 'Carte de dix trajets', 1480, 1650, 10, 'ticket', '#ffcf33', '#23263a', '🚌', 1.1, ['matin', 'ecole']],
+  ], { fixed: true }),
+
+  ...rows('collection', 'sec', [
+    ['dragons', 'Dragons du Terril', 260, 450, 24, 'pochette', '#3c1a5b', '#ffcf33', '🐉', 1.5, ['enfant']],
+    ['diablotins', 'Diablotins 11 Étoiles', 110, 200, 30, 'pochette', '#c8102e', '#ffe27a', '⚽', 1.4, ['foot', 'enfant']],
+    ['sorciers', 'Sorciers de Gistoux', 280, 490, 24, 'pochette', '#14506b', '#d7fbff', '🧙', 1.1, ['enfant']],
+    ['zinnemon', 'Zinnemon', 300, 520, 24, 'pochette', '#f29f05', '#3b1f00', '🐶', 1.6, ['enfant']],
+    ['classeur', 'Classeur de cartes', 480, 990, 6, 'cahier', '#23263a', '#ffcf33', '🗂️', 0.7, ['cadeau']],
+    ['coffretdragons', 'Coffret Dragons du Terril', 1450, 2490, 4, 'jeu', '#3c1a5b', '#ffcf33', '🐲', 0.6, ['cadeau', 'noel', 'nicolas']],
+  ]),
+
+  ...rows('pains', 'frais', [
+    ['pistoletfromage', 'Pistolet au fromage', 110, 290, 8, 'pain', '#e9b665', '#5b3410', '🧀', 1.3, ['matin']],
+    ['pistoletamericain', 'Pistolet américain', 140, 350, 8, 'pain', '#dca257', '#8c1f14', '🥩', 1.3],
+    ['couque', 'Couque au chocolat', 70, 190, 12, 'pain', '#b5723a', '#3c1f0e', '🥐', 1.5, ['matin', 'enfant']],
+    ['cramique', 'Cramique', 190, 420, 6, 'pain', '#d99a4e', '#4a2608', '🍞', 0.8, ['matin', 'nicolas']],
+    ['tartariz', 'Tarte au riz', 130, 320, 8, 'pain', '#f2d489', '#7b4a12', '🥧', 0.9],
+    ['cougnou', 'Cougnou', 210, 480, 8, 'pain', '#cf8d45', '#fff3df', '👶', 1.6, ['noel'], ['12-10', '01-06']],
+  ], { daily: true }),
+
+  ...rows('glaces', 'gel', [
+    ['cornet', 'Cornet vanille', 90, 250, 16, 'cornet', '#f6e6bd', '#8a5a33', '🍦', 1.4, ['chaud', 'enfant']],
+    ['fusee', 'Fusée aux fruits', 50, 160, 24, 'cornet', '#e5383b', '#ffcf33', '🚀', 1.3, ['chaud', 'enfant']],
+    ['brasilienne', 'Coupe brésilienne', 130, 340, 12, 'gobelet', '#f1d6ab', '#7a3e13', '🍨', 1.1, ['chaud']],
+    ['speculooglace', 'Glace au spéculoos', 140, 360, 12, 'gobelet', '#b5651d', '#fff3df', '🍪', 1.1, ['chaud', 'touriste']],
+    ['pralinette', 'Bâtonnet praliné', 120, 300, 16, 'tablette', '#4b2a16', '#f2cf8d', '🍫', 1.2, ['chaud']],
+  ]),
+
+  ...rows('jeux', 'sec', [
+    ['drachopoly', 'Drachopoly', 1900, 3490, 4, 'jeu', '#1746a2', '#ffcf33', '🎲', 1, ['cadeau', 'noel', 'nicolas', 'pluie']],
+    ['jeudeloie', 'Le Jeu de l’Oie de Visé', 1100, 1990, 5, 'jeu', '#2f7d5b', '#fff4d2', '🪿', 0.9, ['cadeau', 'enfant', 'noel']],
+    ['compromis', 'Compromis à la belge', 1600, 2990, 4, 'jeu', '#d8392b', '#ffe27a', '🤝', 0.9, ['cadeau', 'noel']],
+    ['cartesjeu', 'Jeu de 52 cartes', 220, 490, 12, 'paquet', '#c8102e', '#fffaf0', '🃏', 1.1, ['pluie']],
+    ['memofrites', 'Mémo des frites', 750, 1450, 6, 'boite', '#ffcf33', '#8c1f14', '🍟', 0.9, ['cadeau', 'enfant', 'nicolas']],
+    ['puzzlegrandplace', 'Puzzle Grand-Place', 1150, 2190, 5, 'jeu', '#8d6ab8', '#fff4d2', '🧩', 0.8, ['cadeau', 'pluie', 'touriste']],
+  ]),
+
+  ...rows('fleurs', 'fleurs', [
+    ['roses', 'Bouquet de roses', 750, 1590, 6, 'bouquet', '#e63946', '#fff0f3', '🌹', 1.1, ['valentin', 'cadeau']],
+    ['tulipes', 'Tulipes', 420, 950, 8, 'bouquet', '#ffb703', '#7b2d00', '🌷', 1.1, ['cadeau', 'paques']],
+    ['tournesols', 'Tournesols', 480, 1090, 6, 'bouquet', '#f4c20d', '#4a2608', '🌻', 1, ['cadeau', 'jardin']],
+    ['orchidee', 'Orchidée en pot', 900, 1890, 4, 'bouquet', '#c77dff', '#fff4ff', '🪻', 0.7, ['cadeau']],
+    ['muguet', 'Brin de muguet', 110, 350, 20, 'bouquet', '#f1fff0', '#2f7d5b', '🤍', 2.4, ['cadeau'], ['04-26', '05-03']],
+    ['chrysantheme', 'Chrysanthèmes', 620, 1290, 6, 'bouquet', '#e9c46a', '#5f3b20', '🌼', 2, ['jardin'], ['10-22', '11-04']],
+  ]),
+
+  ...rows('loisirs', 'sec', [
+    ['peinture', 'Coffret de gouache', 620, 1290, 6, 'boite', '#3a86ff', '#ffffff', '🎨', 1, ['enfant', 'cadeau', 'ecole']],
+    ['carnetcroquis', 'Carnet de croquis', 390, 850, 8, 'cahier', '#f4e8d0', '#23263a', '✍️', 1, ['cadeau', 'ecole']],
+    ['laine', 'Pelotes de laine', 330, 690, 10, 'sachet', '#ef8fb1', '#5f0f40', '🧶', 1, ['froid', 'cadeau']],
+    ['perles', 'Perles à repasser', 410, 890, 8, 'sachet', '#06d6a0', '#073b4c', '📿', 1, ['enfant', 'cadeau', 'nicolas', 'pluie']],
+    ['argile', 'Pâte à modeler', 260, 590, 10, 'boite', '#ff7b00', '#fff4d2', '🏺', 1.1, ['enfant', 'nicolas', 'pluie']],
+    ['maquette', 'Maquette de l’Atome', 1250, 2390, 4, 'jeu', '#c9d1d9', '#1746a2', '⚛️', 0.8, ['cadeau', 'touriste', 'noel', 'peres']],
+  ]),
+
+  ...rows('hightech', 'sec', [
+    ['ecouteurs', 'Écouteurs', 850, 1690, 6, 'blister', '#23263a', '#7fe7ff', '🎧', 1.1, ['cadeau']],
+    ['batterie', 'Batterie de secours', 1050, 1990, 6, 'blister', '#2f7d5b', '#eafff3', '🔋', 1.2, ['touriste', 'matin']],
+    ['clefusb', 'Clé USB', 520, 1090, 8, 'blister', '#1746a2', '#ffffff', '💾', 1, ['ecole']],
+    ['coque', 'Coque « Brol »', 380, 990, 10, 'blister', '#d8392b', '#fff4d2', '📱', 1],
+    ['enceinte', 'Petite enceinte', 1900, 3490, 4, 'boite', '#8d6ab8', '#fdf1ff', '🔊', 0.7, ['cadeau', 'noel', 'fete', 'peres']],
+    ['reveil', 'Réveil grognon', 900, 1790, 5, 'boite', '#ffcf33', '#23263a', '⏰', 0.8, ['cadeau', 'ecole']],
+  ]),
 ];
 
 const byId = new Map(PRODUCTS.map((p) => [p.id, p]));
@@ -240,15 +324,24 @@ export const LICENCES: Licence[] = [
   { id: 'boissons', name: 'Boissons fraîches', icon: '🥤', level: 4, price: 22000, desc: 'Ça part tout seul quand il fait chaud.', needs: 'un frigo' },
   { id: 'papeterie', name: 'Papeterie', icon: '✏️', level: 5, price: 30000, desc: 'Lattes, fardes et plumiers. Énorme à la rentrée.' },
   { id: 'loterie', name: 'Billets à gratter', icon: '🎟️', level: 6, price: 35000, desc: 'Vendus au comptoir, interdits aux mineurs.' },
+  { id: 'cafe', name: 'Coin café', icon: '☕', level: 6, price: 28000, desc: 'Café, cappuccino et soupe de Bobonne. Le nez fait le reste.', needs: 'une machine à café' },
   { id: 'depannage', name: 'Dépannage', icon: '☂️', level: 7, price: 32000, desc: 'Parapluies, piles et mouchoirs : vive la drache.' },
+  { id: 'timbres', name: 'Timbres et recharges', icon: '✉️', level: 7, price: 18000, desc: 'Petite marge, mais tout le quartier passe chez toi.', needs: 'une armoire de comptoir' },
   { id: 'colis', name: 'Point colis', icon: '📦', level: 8, price: 40000, desc: 'Une commission par colis, et des clients en plus.', needs: 'une étagère à colis' },
   { id: 'monde', name: 'Presse du monde', icon: '🌍', level: 9, price: 30000, desc: 'Journaux économiques, flamands, allemands et anglais.' },
+  { id: 'collection', name: 'Cartes à collectionner', icon: '🐉', level: 9, price: 45000, desc: 'Dragons, sorciers et Zinnemons : la récré est à toi.' },
   { id: 'bd', name: 'BD et mangas', icon: '💥', level: 10, price: 65000, desc: 'On est en Belgique, quand même.', needs: 'une bibliothèque' },
   { id: 'tabac', name: 'Tabac', icon: '🚭', level: 11, price: 50000, desc: 'Armoire fermée, paquets neutres et carte d’identité obligatoire.' },
-  { id: 'jouets', name: 'Jouets et collections', icon: '🧸', level: 12, price: 70000, desc: 'Autocollants et cartes à collectionner : la récré arrive.' },
+  { id: 'pains', name: 'Pistolets et couques', icon: '🥐', level: 11, price: 48000, desc: 'Livrés chaque matin par le boulanger. Le soir, l’invendu est perdu.', needs: 'une vitrine à pains' },
+  { id: 'jouets', name: 'Jouets et peluches', icon: '🧸', level: 12, price: 70000, desc: 'Autocollants, voitures et doudous : la récré arrive.' },
+  { id: 'glaces', name: 'Glaces', icon: '🍦', level: 12, price: 52000, desc: 'De l’or en été. En janvier, c’est pour les courageux.', needs: 'un congélateur' },
   { id: 'chocolaterie', name: 'Chocolaterie', icon: '🍫', level: 13, price: 75000, desc: 'Pralines, Saint-Nicolas et œufs de Pâques.' },
+  { id: 'jeux', name: 'Jeux de société', icon: '🎲', level: 14, price: 80000, desc: 'Drachopoly et compromis à la belge, pour les dimanches mouillés.' },
   { id: 'romans', name: 'Livres', icon: '📚', level: 15, price: 90000, desc: 'Polars, romans et cuisine de Bobonne.', needs: 'une bibliothèque' },
+  { id: 'fleurs', name: 'Fleurs', icon: '💐', level: 16, price: 85000, desc: 'Roses, muguet et chrysanthèmes : chaque fête a son bouquet.', needs: 'un étal à fleurs' },
   { id: 'souvenirs', name: 'Souvenirs belges', icon: '🧲', level: 17, price: 90000, desc: 'De belles marges, surtout avec les touristes.' },
+  { id: 'loisirs', name: 'Loisirs créatifs', icon: '🎨', level: 19, price: 110000, desc: 'Gouache, laine et perles. Il y en aura partout.' },
+  { id: 'hightech', name: 'Petite électronique', icon: '🔋', level: 21, price: 140000, desc: 'Écouteurs, batteries et réveils grognons. Panier bien rempli.' },
 ];
 export const licence = (id: LicenceId) => LICENCES.find((l) => l.id === id)!;
 
@@ -260,3 +353,5 @@ export function inSeason(p: Product, monthDay: string): boolean {
   const [from, to] = p.season;
   return from <= to ? monthDay >= from && monthDay <= to : monthDay >= from || monthDay <= to;
 }
+/** Journal : livré en paquet et repris le soir, contrairement au pain. */
+export const isPaper = (p: Product) => p.shape === 'journal';

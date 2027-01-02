@@ -1,14 +1,16 @@
 /** Les clients : ils entrent, cherchent, râlent, font la file… et parfois oublient de payer. */
 import { ageOn, dateOf } from '../data/calendar';
 import { city } from '../data/cities';
-import { CUSTOMER_TYPES, FIRST_NAMES, LAST_NAMES, LINES, LOCAL_LINES, LOOKS_PER_TYPE, type LineKey, PROFILES, REVIEWS, type ReviewKey } from '../data/people';
+import { CUSTOMER_TYPES, FIRST_NAMES, LAST_NAMES, LINES, LOCAL_LINES, LOOKS_PER_TYPE, type CustomerType, type LineKey, PROFILES, REVIEWS, TYPE_LINES, type ReviewKey } from '../data/people';
+import { happeningOf } from '../data/happenings';
 import { product } from '../data/products';
 import { euros } from './money';
 import { pickType, wishList } from './demand';
 import { findPath, gridOf } from './nav';
 import { type Rnd, between, intBetween, pickOne } from './rng';
 import { DEPTH, DOOR, WALK_Z, angleOf, capacity, shopWidth, spotFor, tillSpots } from './space';
-import { arrival, charm, emit, level, newId, poseAt, priceOf, restock, today } from './state';
+import { rankOf, skill } from './skills';
+import { arrival, charm, emit, hasStaff, level, newId, poseAt, priceOf, restock, today } from './state';
 import type { Bubble, Customer, GameState, Mover, Till, Wish } from './types';
 
 const DOOR_OUT: [number, number] = [DOOR.x, DEPTH + 1];
@@ -33,13 +35,17 @@ function greet(s: GameState, c: Customer, rnd: Rnd) {
     if (w === 'canicule') return speak(s, c, 'hot', rnd);
     if (w === 'neige') return speak(s, c, 'cold', rnd);
   }
-  if (rnd() < 0.14 && LOCAL_LINES[id]) c.say = { t: pickOne(LOCAL_LINES[id], rnd), at: s.env.clock, k: 'dit' };
+  // Le sujet du jour, puis les habitudes du client, puis le parler du coin.
+  const news = happeningOf(s.shop.seed, s.shop.start, s.env.day)?.lines;
+  const own = rnd() < 0.3 && news ? news : rnd() < 0.2 ? TYPE_LINES[c.type] : rnd() < 0.14 ? LOCAL_LINES[id] : undefined;
+  if (own) c.say = { t: pickOne(own, rnd), at: s.env.clock, k: 'dit' };
   else speak(s, c, 'hello', rnd);
 }
 
 /* ---- Déplacements ------------------------------------------------------- */
 
-const speedOf = (c: Customer) => (c.type === 'senior' ? 1.15 : c.type === 'navetteur' ? 1.9 : c.type === 'ecolier' ? 1.75 : 1.5);
+const SPEEDS: Partial<Record<CustomerType, number>> = { senior: 1.15, navetteur: 1.9, ecolier: 1.75, cycliste: 1.7 };
+const speedOf = (c: Customer) => SPEEDS[c.type] ?? 1.5;
 
 /** Fait marcher quelqu'un jusqu'à un point, par l'intérieur du magasin. */
 export function walkTo(s: GameState, m: Mover, x: number, z: number, a: number, v: number, minZ = 0, before: number[] = [], after: number[] = []) {
@@ -109,8 +115,8 @@ export function leave(s: GameState, c: Customer, rnd: Rnd, before: number[] = []
 
 /* ---- Arrivée ------------------------------------------------------------ */
 
-export function spawnCustomer(s: GameState, rnd: Rnd): Customer {
-  const type = pickType(s, rnd);
+export function spawnCustomer(s: GameState, rnd: Rnd, forced?: CustomerType): Customer {
+  const type = forced ?? pickType(s, rnd);
   const profile = PROFILES[type];
   const now = today(s);
   const age = intBetween(profile.ages[0], profile.ages[1], rnd);
@@ -121,8 +127,8 @@ export function spawnCustomer(s: GameState, rnd: Rnd): Customer {
   const side = rnd() < 0.5 ? -13 : shopWidth(s.eco.size) + 11;
   const c: Customer = {
     id: newId(s, 'p'), name: `${pickOne(FIRST_NAMES, rnd)} ${pickOne(LAST_NAMES, rnd)}`, type, birth, look: CUSTOMER_TYPES.indexOf(type) * LOOKS_PER_TYPE + intBetween(0, LOOKS_PER_TYPE - 1, rnd),
-    step: 'cherche', wishes, bag: [], target: null, ask: counter ? { k: 'produit', p: counter } : null, mood: Math.round(72 + charm(s) * 0.5), next: 0, queued: 0,
-    thief: level(s) >= 4 && type !== 'senior' && rnd() < 0.045, shooed: false, say: null, gripe: null, x: side, z: WALK_Z, a: 0, move: null,
+    step: 'cherche', wishes, bag: [], target: null, ask: counter ? { k: 'produit', p: counter } : null, mood: Math.round(72 + charm(s) * 0.5 + skill(s, 'accueil')), next: 0, queued: 0,
+    thief: level(s) >= 4 && type !== 'senior' && rnd() < 0.045 * (1 - skill(s, 'lynx')), shooed: false, say: null, gripe: null, x: side, z: WALK_Z, a: 0, move: null,
   };
   if (!c.thief && !c.ask && s.eco.licences.includes('colis') && rnd() < 0.24) {
     const parcel = Object.values(s.parcels).find((p) => !p.for && p.at.k === 'etagere');
@@ -175,7 +181,7 @@ function serveHimself(s: GameState, c: Customer, rnd: Rnd) {
     return speak(s, c, 'reading', rnd, {}, 'pense');
   }
   const price = priceOf(s, w.p);
-  const limit = p.price * (1 + PROFILES[c.type].tolerance + between(-0.1, 0.12, rnd) + (s.eco.rep - 50) / 500);
+  const limit = p.price * (1 + PROFILES[c.type].tolerance + skill(s, 'marge') + between(-0.1, 0.12, rnd) + (s.eco.rep - 50) / 500);
   if (!p.fixed && price > limit) {
     speak(s, c, 'pricey', rnd, { x: euros(price) }, 'fache');
     c.mood -= 8;
@@ -186,6 +192,10 @@ function serveHimself(s: GameState, c: Customer, rnd: Rnd) {
     for (let i = 0; i < n; i++) c.bag.push(w.p);
     c.mood += 2;
     if (!p.fixed && price < p.price * 0.85 && rnd() < 0.5) speak(s, c, 'bargain', rnd, {}, 'content');
+    // Bel étalage : devant un meuble bien garni, on prend facilement un article de plus.
+    const near = f.s.filter((x) => x.p && x.n > 0 && !c.bag.includes(x.p) && !c.wishes.some((o) => o.p === x.p));
+    const fill = f.s.reduce((k, x, i) => k + (x.p ? x.n / capacity(x.p, f.t, i) : 0), 0) / f.s.length;
+    if (near.length && c.wishes.length === 1 && c.bag.length < 6 && rnd() < skill(s, 'etalage') * fill + (hasStaff(s, 'etalagiste') ? 0.08 : 0)) c.wishes.push({ p: pickOne(near, rnd).p!, n: 1 });
   }
   c.wishes.shift();
   c.next = s.env.clock + 0.9;
@@ -227,7 +237,7 @@ function joinQueue(s: GameState, c: Customer, rnd: Rnd, before: number[] = []) {
   // Achat d'impulsion : une colonne près de la caisse fait craquer dans la file.
   const counter = s.furniture[till.id];
   const column = Object.values(s.furniture).find((f) => f.t === 'colonne' && Math.hypot(f.x - counter.x, f.z - counter.z) < 2.8 && f.s.some((x) => x.n > 0));
-  if (column && !c.thief && rnd() < 0.38) {
+  if (column && !c.thief && rnd() < 0.38 + skill(s, 'impulsion')) {
     const slot = pickOne(column.s.filter((x) => x.p && x.n > 0), rnd);
     const p = product(slot.p!);
     if (p.price <= 800 && priceOf(s, p.id) <= p.price * 1.35) { slot.n--; c.bag.push(p.id); }
@@ -263,6 +273,7 @@ export function releaseParcel(s: GameState, c: Customer) {
 export function review(s: GameState, c: Customer, key: ReviewKey, rnd: Rnd) {
   const mood = Math.max(0, Math.min(100, c.mood));
   s.eco.rep = Math.max(0, Math.min(100, s.eco.rep + (mood - s.eco.rep) * (0.33 / (18 + 5 * level(s)))));
+  if (rankOf(s, 'legende')) s.eco.rep = Math.max(s.eco.rep, skill(s, 'legende'));
   const stars = mood >= 84 ? 5 : mood >= 66 ? 4 : mood >= 48 ? 3 : mood >= 28 ? 2 : 1;
   if (rnd() > (stars === 1 || stars === 5 ? 0.4 : 0.22)) return;
   const text = pickOne(REVIEWS[key] as string[], rnd).replace('{p}', c.gripe?.p ? product(c.gripe.p).name : 'mon journal');
@@ -273,6 +284,7 @@ export function review(s: GameState, c: Customer, key: ReviewKey, rnd: Rnd) {
 /** Rappelé à l'ordre pendant qu'il lisait. */
 export function shoo(s: GameState, c: Customer, rnd: Rnd) {
   c.shooed = true;
+  s.stats.shooed++;
   if (rnd() < 0.62) {
     speak(s, c, 'shooBuy', rnd);
     c.step = 'regarde';
@@ -312,7 +324,7 @@ export function updateCustomer(s: GameState, c: Customer, rnd: Rnd) {
       const till = Object.values(s.tills).find((t) => t.queue.includes(c.id));
       if (!till) return joinQueue(s, c, rnd);
       const waited = clock - c.queued;
-      const patience = PROFILES[c.type].patience * (0.7 + c.mood / 180);
+      const patience = PROFILES[c.type].patience * (0.7 + c.mood / 180) * (1 + skill(s, 'sourire'));
       if (waited > patience) return giveUp(s, c, rnd);
       if (waited > patience * 0.6 && c.gripe?.k !== 'slow') {
         c.gripe = { k: 'slow' };

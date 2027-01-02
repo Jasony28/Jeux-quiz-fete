@@ -1,10 +1,12 @@
 /** La caisse : scanner, demandes au comptoir, carte d'identité, bancontact et rendu de monnaie. */
 import { PROFILES } from '../data/people';
 import { MINOR_FINE, PARCEL_FEE } from '../data/progression';
-import { product } from '../data/products';
+import { isPaper, product } from '../data/products';
+import { happeningOf } from '../data/happenings';
 import { confiscate, customerAge, leave, releaseParcel, resetTill, review, speak } from './customers';
 import { cashGiven, euros, roundCash } from './money';
-import { type Rnd, seeded } from './rng';
+import { type Rnd, between, seeded } from './rng';
+import { rankOf, skill } from './skills';
 import { emit, hasLicence, playerStats, priceOf } from './state';
 import { type Cents, type Customer, type GameState, OK, type Result, type Till, no } from './types';
 
@@ -67,7 +69,8 @@ function advance(s: GameState, t: Till) {
   if (!total) return finish(s, t, c, 0);
   const rnd = luck(s, c, 'paiement');
   t.step = 'paiement';
-  t.pay = rnd() < PROFILES[c.type].cash ? 'liquide' : 'carte';
+  const offline = happeningOf(s.shop.seed, s.shop.start, s.env.day)?.noCards;
+  t.pay = offline || rnd() < PROFILES[c.type].cash ? 'liquide' : 'carte';
   t.due = t.pay === 'liquide' ? roundCash(total) : total;
   t.given = t.pay === 'liquide' ? cashGiven(t.due, rnd) : 0;
   speak(s, c, t.pay === 'liquide' ? 'cash' : 'card', rnd, { x: euros(t.given) });
@@ -84,7 +87,7 @@ function finish(s: GameState, t: Till, c: Customer, extra: Cents) {
     goods += it.cost;
     stats.byLicence[it.licence] = (stats.byLicence[it.licence] ?? 0) + price;
     stats.sold[p] = (stats.sold[p] ?? 0) + 1;
-    if (it.daily && env.minute < 600) stats.earlyPapers++;
+    if (isPaper(it) && env.minute < 600) stats.earlyPapers++;
   }
   stats.sales += t.due;
   stats.goods += goods;
@@ -92,15 +95,24 @@ function finish(s: GameState, t: Till, c: Customer, extra: Cents) {
   stats.served++;
   stats.lossChange += extra;
   eco.money += t.due - extra;
-  if (elapsed <= 15) { stats.fast++; c.mood += 9; } else if (elapsed > 50) c.mood -= 7;
+  const fast = elapsed <= skill(s, 'eclair', 15);
+  if (fast) { stats.fast++; c.mood += 9; } else if (elapsed > 50) c.mood -= 7;
   c.mood = Math.min(100, c.mood + 8);
-  const xp = 4 + t.items.length * 2 + (c.mood >= 84 ? 3 : 0);
+  const xp = 4 + t.items.length * 2 + (c.mood >= 84 ? 3 : 0) + (fast && rankOf(s, 'eclair') ? 4 : 0);
   eco.xp += xp;
   const by = t.by && s.players[t.by] ? t.by : undefined;
   if (by) playerStats(s, by).served++;
   if (t.due) emit(s, 'encaisse', { by, v: t.due, x: c.x, z: c.z });
   const rnd = luck(s, c, 'merci');
   speak(s, c, 'thanks', rnd, {}, 'content');
+  if (t.due >= 200 && !c.gripe && rnd() < skill(s, 'pourboire')) {
+    const tip = Math.max(20, Math.min(500, Math.round((t.due * between(0.04, 0.12, rnd)) / 10) * 10));
+    eco.money += tip;
+    stats.tips += tip;
+    stats.other += tip;
+    speak(s, c, 'tip', rnd, {}, 'content');
+    emit(s, 'pourboire', { by, v: tip, x: c.x, z: c.z });
+  }
   const gripe = c.gripe?.k;
   review(s, c, gripe ?? (c.mood >= 80 ? 'great' : 'good'), rnd);
   releaseParcel(s, c);
@@ -115,6 +127,8 @@ export function scan(s: GameState, t: Till, i: number, by?: string): Result {
   const item = t.items[i] ?? t.items.find((x) => !x.s);
   if (t.step !== 'scan' || !item || item.s) return no('Rien à scanner.');
   item.s = true;
+  // Scan rapide : les suivants passent dans le même geste.
+  for (let more = skill(s, 'scan', 1) - 1; more > 0; more--) { const next = t.items.find((x) => !x.s); if (next) next.s = true; }
   emit(s, 'bip', { by });
   if (t.items.every((x) => x.s)) advance(s, t);
   return OK;
@@ -176,6 +190,8 @@ export function refuse(s: GameState, t: Till): Result {
   return OK;
 }
 
+/** Commission par colis remis. */
+export const parcelFee = (s: GameState) => PARCEL_FEE + skill(s, 'relais');
 /** N'importe quel joueur peut apporter le colis demandé. */
 export function handParcel(s: GameState, t: Till, parcelId: string, by: string): Result {
   const parcel = s.parcels[parcelId];
@@ -185,13 +201,14 @@ export function handParcel(s: GameState, t: Till, parcelId: string, by: string):
   if (parcel.n !== t.ask.n) return no(`Ce n’est pas le bon : il faut le n° ${t.ask.n}.`);
   delete s.parcels[parcelId];
   s.players[by].hold = null;
-  s.eco.money += PARCEL_FEE;
-  s.stats.commission += PARCEL_FEE;
+  const fee = parcelFee(s);
+  s.eco.money += fee;
+  s.stats.commission += fee;
   s.stats.parcels++;
   s.eco.xp += 6;
   c.mood += 8;
   t.ask = null;
-  emit(s, 'encaisse', { by, v: PARCEL_FEE });
+  emit(s, 'encaisse', { by, v: fee });
   if (t.items.length) advance(s, t);
   else finish(s, t, c, 0);
   return OK;
@@ -224,6 +241,7 @@ export function payChange(s: GameState, t: Till, v: Cents): Result {
 
 /** Voleur attrapé avant la sortie. */
 export function catchThief(s: GameState, c: Customer, by: string): Result {
+  const name = s.players[by]?.name ?? s.staff[by]?.name ?? 'un joueur';
   if (c.step !== 'fuit' || !c.bag.length) return no('Ce client n’a rien fait de mal.');
   confiscate(s, c);
   speak(s, c, 'caught', luck(s, c, 'voleur'), {}, 'fache');
@@ -231,8 +249,8 @@ export function catchThief(s: GameState, c: Customer, by: string): Result {
   c.thief = false;
   s.eco.xp += 15;
   s.stats.caught++;
-  playerStats(s, by).caught++;
-  emit(s, 'attrape', { by, t: `Voleur attrapé par ${s.players[by]?.name ?? 'un joueur'} !` });
+  if (s.players[by]) playerStats(s, by).caught++;
+  emit(s, 'attrape', { by, t: `Voleur attrapé par ${name} !` });
   return OK;
 }
 
@@ -250,8 +268,8 @@ export function autoCheckout(s: GameState, t: Till, speed: number) {
       const parcel = Object.values(s.parcels).find((p) => p.n === n && p.at.k === 'etagere');
       if (!parcel || !hasLicence(s, 'colis')) { refuse(s, t); return; }
       delete s.parcels[parcel.id];
-      s.eco.money += PARCEL_FEE;
-      s.stats.commission += PARCEL_FEE;
+      s.eco.money += parcelFee(s);
+      s.stats.commission += parcelFee(s);
       s.stats.parcels++;
       t.ask = null;
       if (t.items.length) advance(s, t);

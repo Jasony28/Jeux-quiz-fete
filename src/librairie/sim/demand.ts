@@ -3,12 +3,18 @@ import { WEATHER, feastStrength, feastsOn } from '../data/calendar';
 import { city } from '../data/cities';
 import { CUSTOMER_TYPES, type CustomerProfile, type CustomerType, PROFILES } from '../data/people';
 import { CLOSE_AT, COOP_CROWD, OPEN_AT } from '../data/progression';
-import type { Product } from '../data/products';
+import { type Product, isPaper } from '../data/products';
+import { happeningOf } from '../data/happenings';
+import { LEGEND_TRAFFIC } from '../data/skills';
 import { type Rnd, intBetween, weighted } from './rng';
+import { rankOf, skill } from './skills';
 import { type Stock, charm, level, onlinePlayers, priceOf, sellable, stockOf, today } from './state';
 import type { GameState, Wish } from './types';
 
-/** Multiplicateurs du jour (météo et fêtes), par thème ou par rayon. */
+/** Évènement du jour, s'il y en a un. */
+export const happening = (s: GameState) => happeningOf(s.shop.seed, s.shop.start, s.env.day);
+
+/** Multiplicateurs du jour (météo, fêtes, évènement et vitrine), par thème ou par rayon. */
 export function boosts(s: GameState): Record<string, number> {
   const out: Record<string, number> = { ...WEATHER[s.env.weather].boost };
   for (const active of feastsOn(today(s).iso, s.shop.city)) {
@@ -18,6 +24,8 @@ export function boosts(s: GameState): Record<string, number> {
   const { wd } = today(s);
   if (wd === 6) out.quotidiens = (out.quotidiens ?? 1) * 1.25;
   if (wd === 3) out.enfant = (out.enfant ?? 1) * 1.3;
+  for (const [tag, v] of Object.entries(happening(s)?.boost ?? {})) out[tag] = (out[tag] ?? 1) * v;
+  if (s.env.promo) out[s.env.promo] = (out[s.env.promo] ?? 1) * skill(s, 'vitrine', 1);
   return out;
 }
 export const boostFor = (p: Product, b: Record<string, number>) => p.tags.reduce((k, t) => k * (b[t] ?? 1), b[p.licence] ?? 1);
@@ -41,7 +49,11 @@ function typeWeight(s: GameState, type: CustomerType, minute: number): number {
   if (type === 'ecolier' && (weekend || summer || (d.wd === 3 && minute > 12 * 60))) w = (city(s.shop.city).crowd[type] ?? 1) * 0.8;
   if (type === 'touriste') w *= (weekend ? 1.4 : 0.8) * (summer ? 1.9 : [12, 1, 2, 11].includes(d.m) ? 0.6 : 1);
   if (type === 'parent' && weekend) w *= 1.5;
-  return w * 0.9;
+  if (type === 'ouvrier' && weekend) w *= 0.3;
+  if (type === 'cycliste') w *= (d.m >= 3 && d.m <= 10 ? 0.7 : 0.2) * (weekend ? 1.8 : 0.7);
+  // Les collectionneurs ne viennent que s'il y a quelque chose à collectionner.
+  if (type === 'collectionneur') w *= s.eco.licences.includes('collection') ? 1.1 : s.eco.licences.includes('bd') ? 0.5 : 0.05;
+  return w * (happening(s)?.crowd?.[type] ?? 1);
 }
 const crowd = (s: GameState, minute: number) => CUSTOMER_TYPES.reduce((n, t) => n + typeWeight(s, t, minute), 0);
 
@@ -51,7 +63,10 @@ export function expectedCustomers(s: GameState): number {
   const feasts = feastsOn(today(s).iso, s.shop.city).reduce((k, f) => k * (1 + ((f.feast.traffic ?? 1) - 1) * feastStrength(f)), 1);
   const base = 19 + 5 * (level(s) - 1);
   const team = 1 + COOP_CROWD * Math.max(0, onlinePlayers(s).length - 1);
-  return base * city(s.shop.city).traffic * WEATHER[s.env.weather].traffic * feasts * (0.55 + s.eco.rep * 0.009) * (1 + charm(s) / 160) * Math.min(1.1, 0.55 + shown / 22) * team;
+  // Le choix attire : vite au début, puis un peu plus à chaque nouveau rayon.
+  const choice = Math.min(1.1, 0.55 + shown / 22) + Math.min(0.4, Math.max(0, shown - 24) / 260);
+  const fame = (1 + skill(s, 'adresse')) * (rankOf(s, 'legende') ? 1 + LEGEND_TRAFFIC : 1) * (happening(s)?.traffic ?? 1);
+  return base * city(s.shop.city).traffic * WEATHER[s.env.weather].traffic * feasts * (0.55 + s.eco.rep * 0.009) * (1 + charm(s) / 160) * choice * fame * team;
 }
 
 /** Secondes avant le prochain client. */
@@ -91,10 +106,10 @@ export function wishList(s: GameState, type: CustomerType, rnd: Rnd): { wishes: 
   const used = new Map<string, number>();
   for (let i = 0; i < count; i++) {
     // On achète rarement trois choses du même rayon, et un seul journal en général.
-    const p = weighted(shelf.filter((x) => !wishes.some((w) => w.p === x.id)), (x) => desire(s, x, profile, b, stock) * (x.daily ? 0.12 : 0.45) ** (used.get(x.licence) ?? 0), rnd);
+    const p = weighted(shelf.filter((x) => !wishes.some((w) => w.p === x.id)), (x) => desire(s, x, profile, b, stock) * (isPaper(x) ? 0.12 : 0.45) ** (used.get(x.licence) ?? 0), rnd);
     if (!p) break;
     used.set(p.licence, (used.get(p.licence) ?? 0) + 1);
-    const cheap = p.price <= 350 && !p.daily;
+    const cheap = p.price <= 350 && !isPaper(p);
     wishes.push({ p: p.id, n: cheap && rnd() < 0.3 ? (rnd() < 0.3 ? 3 : 2) : 1 });
   }
   const behind = all.filter((p) => p.store === 'comptoir' && stock[p.id]?.displayed);

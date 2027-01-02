@@ -1,7 +1,7 @@
 /** Le joueur aux commandes : clavier, souris, marche, actions et boucle d'images. React n'affiche que `ui`. */
 import { PROFILES } from '../data/people';
-import { type FurnitureId, furnitureDef } from '../data/furniture';
-import { product } from '../data/products';
+import { type FurnitureId, TOYS, furnitureDef } from '../data/furniture';
+import { isPaper, product } from '../data/products';
 import { saveGame } from '../net/saves';
 import type { Session } from '../net/session';
 import { startTicker } from '../net/ticker';
@@ -11,17 +11,19 @@ import { dropError, placementError, resale } from '../sim/commands';
 import { shortEuros } from '../sim/money';
 import { type Ray, type Target, floorPoint, pick, pickFurniture, sameTarget } from '../sim/pick';
 import { BOX, DEPTH, type Rect, SIDEWALK, collide, footprint, rect, shopWidth, streetBlocks, tillSpots, wallsOf } from '../sim/space';
-import { heldBox } from '../sim/state';
+import { skill } from '../sim/skills';
+import { heldBox, today } from '../sim/state';
 import type { Command, GameEvent, Quarter, Result } from '../sim/types';
 import type { Quality } from '../view/ink';
 import { type Eye, type Ghost, World } from '../view/world';
 import { Bubbles } from './bubbles';
 import { guideSpot } from './guide';
-import { getPrefs, onPrefs } from './prefs';
+import { getPrefs, onPrefs, setPrefs } from './prefs';
+import type { Toy } from './noises';
 import { Sounds } from './sounds';
 
 export type Panel = 'tablette' | 'prix' | 'pause' | 'chat' | null;
-export type Tab = 'accueil' | 'commander' | 'matin' | 'prix' | 'meubles' | 'licences' | 'equipe' | 'magasin' | 'comptes' | 'avis' | 'coop';
+export type Tab = 'accueil' | 'competences' | 'quartier' | 'trophees' | 'commander' | 'matin' | 'prix' | 'meubles' | 'licences' | 'equipe' | 'magasin' | 'comptes' | 'avis' | 'coop';
 export interface Placing { t: FurnitureId; r: Quarter; /** Meuble déplacé. */ from?: string }
 export interface Ui {
   panel: Panel;
@@ -275,7 +277,7 @@ export class Play {
   }
   private applyPrefs() {
     const p = getPrefs();
-    this.sounds.setVolume(p.volume, p.music);
+    this.sounds.setLevels(p);
     if (p.quality !== 'auto' && p.quality !== this.world.quality) { this.world.setQuality(p.quality); this.settle = 1.5; }
     else if (p.quality === 'auto' && this.wasFixed) { this.world.setQuality('haute'); this.settle = 2; }
     this.wasFixed = p.quality !== 'auto';
@@ -361,6 +363,8 @@ export class Play {
       return;
     }
     if (typing(e)) return;
+    // La lettre, pas la place de la touche : M n'est pas au même endroit sur un clavier belge.
+    if (e.key.toLowerCase() === 'm' && !e.repeat) { const mute = !getPrefs().mute; setPrefs({ mute }); this.say(mute ? 'Son coupé. Appuie sur M pour le remettre.' : 'Son remis.'); return; }
     if (e.code === 'Tab') {
       e.preventDefault();
       if (e.repeat || this.session.state.env.phase === 'bilan') return;
@@ -368,7 +372,7 @@ export class Play {
       else if (!ui.panel || ui.panel === 'prix') { if (this.till) this.leaveTill(); this.open('tablette'); }
       return;
     }
-    if (ui.panel) { if (e.code === 'KeyP' && ui.panel === 'pause' && !e.repeat) this.close(); return; }
+    if (ui.panel) { if (!e.repeat && ((e.code === 'KeyP' && ui.panel === 'pause') || (e.code === 'KeyC' && ui.panel === 'tablette' && ui.tab === 'competences'))) this.close(); return; }
     if (this.session.state.env.phase === 'bilan') return;
     if (e.code === 'Space') e.preventDefault();
     if (this.till) {
@@ -388,6 +392,8 @@ export class Play {
       case 'KeyX': this.sellAimed(); break;
       case 'KeyB': if (ui.build) this.endBuild(); else this.rearrange(); break;
       case 'KeyP': this.open('pause'); break;
+      case 'KeyC': this.open('tablette', { tab: 'competences' }); break;
+      case 'KeyN': this.nextTune(); break;
       case 'KeyT': if (this.session.online) { e.preventDefault(); this.open('chat'); } break;
     }
   };
@@ -415,7 +421,7 @@ export class Play {
     this.heldFor += dt;
     if (this.heldFor < this.nextRepeat) return;
     this.repeats++;
-    this.nextRepeat = this.heldFor + (this.repeats > 7 ? HOLD_FAST : HOLD_EVERY);
+    this.nextRepeat = this.heldFor + (this.repeats > 7 ? HOLD_FAST : HOLD_EVERY) / (1 + skill(this.session.state, 'mains'));
     if (this.ui.choice?.[this.held]?.hold) this.act(this.held, false);
   }
 
@@ -429,6 +435,8 @@ export class Play {
       return;
     }
     if (a.open === 'chat') { this.sounds.play('ronron'); this.say('Ronronronron…'); return; }
+    if (a.open === 'deco') { this.toy(); return; }
+    if (a.open === 'commandes') { this.open('tablette', { tab: 'quartier' }); return; }
     if (!a.cmd) return;
     if (a.sure && !(this.sure?.text === a.sure && this.time < this.sure.until)) {
       this.sure = { text: a.sure, until: this.time + 4 };
@@ -438,6 +446,18 @@ export class Play {
     this.sure = null;
     this.run(a.cmd, first);
   }
+  /** Objet qui ne sert à rien, et c'est très bien comme ça. */
+  private toy() {
+    const t = this.target?.k === 'deco' ? this.session.state.furniture[this.target.f]?.t : undefined;
+    const toy = t && TOYS[t];
+    if (!toy) return;
+    if (t === 'jukebox') { this.nextTune(); return; }
+    this.sounds.play(t as Toy);
+    this.say(toy.replies[this.toyed++ % toy.replies.length]);
+  }
+  private toyed = Math.floor(Math.random() * 3);
+  private nextTune() { this.say(getPrefs().music > 0 ? `🎵 ${this.sounds.skipTune()}` : 'La radio est coupée dans les réglages.'); }
+
   private run(cmd: Command, first: boolean) {
     const s = this.session.state;
     const slot = cmd.k === 'put' || cmd.k === 'get' ? s.furniture[cmd.f]?.s[cmd.i] : null;
@@ -571,7 +591,7 @@ export class Play {
     this.blocks = [
       ...wallsOf(s.eco.size), ...streetBlocks(s.eco.size),
       ...Object.values(s.furniture).filter((f) => !furnitureDef(f.t).flat).map(footprint),
-      ...Object.values(s.boxes).flatMap((b) => (b.at.k === 'sol' && !product(b.p).daily ? [rect(b.at.x, b.at.z, BOX.w * 0.75, BOX.d * 0.75)] : [])),
+      ...Object.values(s.boxes).flatMap((b) => (b.at.k === 'sol' && !isPaper(product(b.p)) ? [rect(b.at.x, b.at.z, BOX.w * 0.75, BOX.d * 0.75)] : [])),
     ];
   }
   private move(dt: number) {
@@ -584,7 +604,7 @@ export class Play {
     }
     const len = Math.hypot(f, r) || 1;
     const fries = (this.session.player?.fries ?? -1) > this.session.clock();
-    const speed = (run ? RUN : WALK) * (fries ? FRIES_BOOST : 1);
+    const speed = (run ? RUN : WALK) * (fries ? FRIES_BOOST : 1) * (1 + skill(this.session.state, 'jambes'));
     const [s, c] = [Math.sin(this.eye.yaw), Math.cos(this.eye.yaw)];
     const k = Math.min(1, dt * 13);
     this.vx += (((f * s - r * c) / len) * speed - this.vx) * k;
@@ -666,7 +686,8 @@ export class Play {
 
     const clock = session.clock();
     this.sounds.mute(session.paused || document.hidden);
-    this.sounds.listen({ x: eye.x, z: eye.z, yaw: eye.yaw, indoor: eye.z < DEPTH }, s.env.weather, s.env.minute);
+    const inside = Object.values(s.customers).filter((c) => c.z < DEPTH).length;
+    this.sounds.listen({ x: eye.x, z: eye.z, yaw: eye.yaw, indoor: eye.z < DEPTH }, { weather: s.env.weather, minute: s.env.minute, month: today(s).m, crowd: Math.min(1, inside / 12) });
     this.voices(clock);
     if (this.time > this.savedAt + SAVE_EVERY) this.save();
     if (this.ui.refusal && this.time > this.hideAt) this.set({ refusal: null });

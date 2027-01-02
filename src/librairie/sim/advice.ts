@@ -2,8 +2,10 @@
 import { nextFeasts } from '../data/calendar';
 import { FURNITURE, furnitureDef } from '../data/furniture';
 import { EXTENSIONS, LOAN } from '../data/progression';
-import { LICENCES, type Product, product } from '../data/products';
+import { LICENCES, type Product, isPaper, product } from '../data/products';
+import { findNeighbour } from '../data/neighbours';
 import { boosts, boostFor } from './demand';
+import { learnable, pointsLeft } from './skills';
 import { capacity } from './space';
 import { allSlots, hasLicence, level, sellable, stockOf, today } from './state';
 import type { Cents, GameState } from './types';
@@ -35,7 +37,7 @@ export function restockPlan(s: GameState, budget: Cents): [p: string, boxes: num
   return out;
 }
 
-export type AdviceTab = 'commander' | 'matin' | 'meubles' | 'licences' | 'magasin' | 'comptes';
+export type AdviceTab = 'competences' | 'quartier' | 'commander' | 'matin' | 'meubles' | 'licences' | 'magasin' | 'comptes';
 export interface Advice { icon: string; text: string; tab?: AdviceTab }
 const names = (list: Product[], max = 3) => list.slice(0, max).map((p) => p.name).join(', ') + (list.length > max ? `… (+${list.length - max})` : '');
 
@@ -45,6 +47,10 @@ export function adviceFor(s: GameState): Advice[] {
   const lvl = level(s);
   const shop = sellable(s);
   const has = (t: string) => Object.values(s.furniture).some((f) => f.t === t);
+
+  const points = pointsLeft(s);
+  if (points > 0 && learnable(s).length) out.push({ icon: '🎓', text: `${points > 1 ? `${points} points de compétence t’attendent` : 'Un point de compétence t’attend'} : choisis ce que tu veux apprendre.`, tab: 'competences' });
+  for (const r of s.requests) if (r.due <= s.env.day) out.push({ icon: '🚲', text: `Dernier jour pour livrer ${findNeighbour(r.who).name}.`, tab: 'quartier' });
 
   // Une licence sans meuble pour exposer les produits ne sert à rien.
   for (const l of LICENCES) {
@@ -61,11 +67,11 @@ export function adviceFor(s: GameState): Advice[] {
   const never = shop.filter((p) => !p.daily && !stock[p.id] && boostFor(p, boosts(s)) >= 1.5);
   if (never.length) out.push({ icon: '🔥', text: `Très demandé en ce moment, et tu n’en as pas : ${names(never)}.`, tab: 'commander' });
 
-  const papers = Object.entries(s.subs).reduce((n, [, k]) => n + k, 0);
-  const sold = Object.entries(s.stats.sold).reduce((n, [p, k]) => n + (product(p).daily ? k : 0), 0);
+  const papers = Object.entries(s.subs).reduce((n, [p, k]) => n + (isPaper(product(p)) ? k : 0), 0);
+  const sold = Object.entries(s.stats.sold).reduce((n, [p, k]) => n + (isPaper(product(p)) ? k : 0), 0);
   if (!papers) out.push({ icon: '📰', text: 'Aucun journal commandé pour demain matin.', tab: 'matin' });
   else if (s.env.minute > 17 * 60 && sold < papers * 0.45) out.push({ icon: '📰', text: `Seulement ${sold} journaux vendus sur ${papers} : réduis la commande du matin.`, tab: 'matin' });
-  else if (s.env.minute < 13 * 60 && s.env.phase === 'ouvert' && sold > 4 && !shop.some((p) => p.daily && (stock[p.id]?.shelf || stock[p.id]?.boxes))) out.push({ icon: '📰', text: 'Plus un seul journal avant midi : commandes-en plus pour demain.', tab: 'matin' });
+  else if (s.env.minute < 13 * 60 && s.env.phase === 'ouvert' && sold > 4 && !shop.some((p) => isPaper(p) && (stock[p.id]?.shelf || stock[p.id]?.boxes))) out.push({ icon: '📰', text: 'Plus un seul journal avant midi : commandes-en plus pour demain.', tab: 'matin' });
 
   const next = LICENCES.find((l) => !hasLicence(s, l.id) && lvl >= l.level);
   if (next) out.push({ icon: next.icon, text: s.eco.money >= next.price ? `Tu peux t’offrir la licence « ${next.name} ».` : `Mets de côté pour la licence « ${next.name} ».`, tab: 'licences' });

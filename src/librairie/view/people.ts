@@ -3,11 +3,11 @@ import { BoxGeometry, Group, Mesh, type Object3D } from 'three';
 import { Kit } from '../../components/character3d/kit';
 import { type Model, buildModel } from '../../components/character3d/model';
 import { type Character, DEFAULT_LOOK, HAIR_COLORS, type Look } from '../../utils/look';
-import { LOOK_COUNT, PROFILES, outfit } from '../data/people';
-import { product } from '../data/products';
+import { PROFILES, STAFF_BASE, outfit } from '../data/people';
+import { isPaper, product } from '../data/products';
 import type { Pose } from '../net/session';
 import { hash } from '../sim/rng';
-import { FRITKOT } from '../sim/space';
+import { BIKE, FRITKOT } from '../sim/space';
 import { poseAt } from '../sim/state';
 import type { Bubble, GameState } from '../sim/types';
 import { boxMesh, parcelMesh } from './cartons';
@@ -21,7 +21,7 @@ const BUBBLE = 3.6;
 const ROOM = 0.9;
 
 /** Ce qu'il faut écrire au-dessus d'une tête. */
-export interface Tag { id: string; x: number; y: number; z: number; name?: string; color?: string; say?: Bubble; /** Signal d'attention. */ mark?: '📖' | '❗' | '⏳' }
+export interface Tag { id: string; x: number; y: number; z: number; name?: string; color?: string; say?: Bubble; /** Signal d'attention. */ mark?: '📖' | '❗' | '⏳' | '📦' }
 
 type Gesture = 'repos' | 'marche' | 'porte' | 'lit' | 'tend' | 'regarde';
 interface Puppet {
@@ -179,7 +179,7 @@ export class People {
 
   /** Figurants : Fernand dans son fritkot et quelques passants sur le trottoir d'en face. */
   private extras(t: number, dt: number, crowd: number) {
-    const f = this.puppet('fernand', `c${LOOK_COUNT + 4}`, () => outfit(LOOK_COUNT + 4), 1.02, FRITKOT.x - 0.5, FRITKOT.z - 0.05, 0);
+    const f = this.puppet('fernand', `c${STAFF_BASE + 4}`, () => outfit(STAFF_BASE + 4), 1.02, FRITKOT.x - 0.5, FRITKOT.z - 0.05, 0);
     this.pose(f, t, dt, FRITKOT.x - 0.5 + Math.sin(t * 0.3) * 0.5, FRITKOT.z - 0.05, Math.sin(t * 0.3) > 0.3 ? 0.5 : 0, 'repos');
     for (let i = 0; i < crowd; i++) {
       const look = [9, 30, 38, 24][i];
@@ -224,6 +224,14 @@ export class People {
       if (say || mark) tags.push({ id: c.id, x: p.holder.position.x, y: 1.86 * size + 0.1, z: p.holder.position.z, ...(say ? { say } : {}), ...(mark ? { mark } : {}) });
     }
 
+    // Le coursier attend près de son vélo tant qu'il reste une commande à livrer.
+    if (s.requests.length) {
+      const [x, z, a] = [BIKE.x - BIKE.w / 2 - 0.4, BIKE.z + 0.35, Math.PI * 0.42];
+      const p = this.puppet('coursier', `c${STAFF_BASE + 301}`, () => outfit(STAFF_BASE + 301), 1, x, z, a);
+      this.pose(p, t, dt, x, z, a + Math.sin(t * 0.23) * 0.35, 'repos');
+      tags.push({ id: 'coursier', x, y: 1.96, z, mark: '📦' });
+    }
+
     for (const e of Object.values(s.staff)) {
       const at = poseAt(e, clock);
       const p = this.puppet(e.id, `c${e.look}`, () => outfit(e.look), 1, at.x, at.z, at.a);
@@ -241,7 +249,7 @@ export class People {
       const p = this.puppet(q.id, `j${q.id}:${q.color}:${JSON.stringify(q.character?.look ?? {})}${JSON.stringify(q.character?.gear ?? {})}`, () => ({ color: q.color, character: q.character ?? plain(q.id) }), 1, at.x, at.z, at.yaw);
       const box = q.hold?.k === 'box' ? s.boxes[q.hold.id] : null;
       const parcel = q.hold?.k === 'parcel' ? s.parcels[q.hold.id] : null;
-      if (box) this.carry(p, `carton:${box.p}:${product(box.p).daily ? box.n : box.n >= product(box.p).box}`, () => inArms(boxMesh(box.p, box.n)));
+      if (box) this.carry(p, `carton:${box.p}:${box.c ?? 1}:${isPaper(product(box.p)) ? box.n : box.n % product(box.p).box === 0}`, () => inArms(boxMesh(box.p, box.n, box.c)));
       else if (parcel) this.carry(p, `colis:${parcel.n}`, () => inArms(parcelMesh(parcel.n)));
       else this.carry(p, '', () => null);
       this.pose(p, t, dt, at.x, at.z, at.yaw, box || parcel ? 'porte' : q.till ? 'repos' : 'marche', at.pitch);

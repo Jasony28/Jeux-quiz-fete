@@ -2,9 +2,11 @@
 import { type GameDate, dateOf, weatherOf } from '../data/calendar';
 import type { CityId } from '../data/cities';
 import { type FurnitureId, PARCEL_SPOTS, RACK_SPOTS, furnitureDef } from '../data/furniture';
-import { MORNING_AT, START_MONEY, levelOf } from '../data/progression';
-import { type LicenceId, PRODUCTS, type Product, inSeason, product } from '../data/products';
+import { DEFAULT_DECOR, decorStyle } from '../data/decor';
+import { MORNING_AT, START_MONEY, type StaffRole, levelOf } from '../data/progression';
+import { type LicenceId, PRODUCTS, type Product, inSeason, isPaper, product } from '../data/products';
 import { goalsFor } from './goals';
+import { skill } from './skills';
 import { BOX, DELIVERY, MAX_STACK, accepts, capacity, overlaps, rect, slotsOf } from './space';
 import type {
   Box, DayStats, EventKind, Furniture, GameEvent, GameState, Move, Mover, PlayerState, Quarter, Slot, Till,
@@ -12,7 +14,7 @@ import type {
 
 export const emptyStats = (rep0: number): DayStats => ({
   sales: 0, goods: 0, bought: 0, invest: 0, refund: 0, commission: 0, lossChange: 0, fines: 0, stolen: 0, other: 0, served: 0, lost: 0, visitors: 0, items: 0, fast: 0, earlyPapers: 0,
-  recycled: 0, caught: 0, parcels: 0, rep0, byLicence: {}, sold: {}, missing: {}, players: {},
+  recycled: 0, caught: 0, parcels: 0, tips: 0, requests: 0, fries: 0, shooed: 0, rep0, byLicence: {}, sold: {}, missing: {}, players: {},
 });
 
 export const newId = (s: GameState, prefix: string) => `${prefix}${(s.seq.id++).toString(36)}`;
@@ -39,11 +41,12 @@ export function newGame(opts: { id: string; name: string; city: CityId; start: s
   const s: GameState = {
     v: 1,
     shop: { id: opts.id, name: opts.name, city: opts.city, start: opts.start, seed },
-    env: { day: 1, phase: 'matin', minute: MORNING_AT, clock: 0, weather: weatherOf(seed, opts.start, 1), van: -999, nextCustomer: 0 },
-    eco: { money: START_MONEY, xp: 0, lvl: 1, rep: 55, licences: ['quotidiens', 'bonbons'], size: 0, loan: 0 },
+    env: { day: 1, phase: 'matin', minute: MORNING_AT, clock: 0, weather: weatherOf(seed, opts.start, 1), van: -999, nextCustomer: 0, promo: null, rush: 0 },
+    eco: { money: START_MONEY, xp: 0, lvl: 1, rep: 55, licences: ['quotidiens', 'bonbons'], size: 0, loan: 0, auto: true },
     prices: {}, subs: { soiree: 10, minute: 10, belette: 10, avenue: 10 },
     furniture: {}, tills: {}, boxes: {}, parcels: {}, customers: {}, staff: {}, players: {}, orders: {},
     stats: emptyStats(55), report: null, history: [], reviews: [], goals: [], tuto: 0, events: [], seq: { id: 1, ev: 1 }, acks: {},
+    skills: {}, trophies: {}, totals: {}, requests: [], decor: { ...DEFAULT_DECOR, owned: [] },
   };
   makeFurniture(s, 'comptoir', 5.75, 5.9, 3);
   makeFurniture(s, 'presentoir', 0.35, 5.3, 1);
@@ -85,9 +88,12 @@ export function deliver(s: GameState, p: string, n: number) {
   return addBox(s, p, n, { k: 'sol', x: DELIVERY.x, y: 0, z: DELIVERY.z, r: 0 });
 }
 
-/** Paquets de journaux du matin. */
+/** Livraisons du matin : journaux en paquets, pains en cartons. */
 export function deliverPapers(s: GameState) {
-  for (const [p, n] of Object.entries(s.subs)) for (let left = n; left > 0; left -= 20) deliver(s, p, Math.min(20, left));
+  for (const [p, n] of Object.entries(s.subs)) {
+    const pack = isPaper(product(p)) ? 20 : product(p).box;
+    if (inSeason(product(p), today(s).md)) for (let left = n; left > 0; left -= pack) deliver(s, p, Math.min(pack, left));
+  }
 }
 
 export const rackFree = (s: GameState, f: Furniture): number => {
@@ -151,6 +157,9 @@ export function restock(s: GameState, p: string) {
 }
 
 /** Ambiance apportée par la décoration, avec des rendements décroissants. */
+export const hasStaff = (s: GameState, role: StaffRole) => Object.values(s.staff).some((st) => st.role === role);
+/** Au-delà, les clients ne voient plus la différence. */
+export const charmMax = (s: GameState) => 24 + skill(s, 'gout');
 export function charm(s: GameState): number {
   const seen: Record<string, number> = {};
   let total = 0;
@@ -160,7 +169,9 @@ export function charm(s: GameState): number {
     const k = (seen[f.t] = (seen[f.t] ?? 0) + 1);
     total += c / k;
   }
-  return Math.min(24, total);
+  for (const part of ['wall', 'floor', 'front'] as const) total += decorStyle(part, s.decor[part]).charm;
+  if (hasStaff(s, 'etalagiste')) total += 5;
+  return Math.min(charmMax(s), total);
 }
 
 /* ---- Déplacements ------------------------------------------------------- */

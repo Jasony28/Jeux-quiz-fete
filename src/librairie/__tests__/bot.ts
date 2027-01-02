@@ -163,7 +163,7 @@ export class Bot {
       const sold = Math.max(s.stats.sold[p.id] ?? 0, 2);
       if (have < Math.max(p.box * 0.6, sold * 1.1) && budget > p.cost * p.box) { lines.push([p.id, 1]); budget -= p.cost * p.box; }
     }
-    if (lines.length && s.eco.money > orderCost(lines).total) this.do({ k: 'order', lines });
+    if (lines.length && s.eco.money > orderCost(s, lines).total) this.do({ k: 'order', lines });
     for (const t of needed) if (level(s) >= furnitureDef(t).level && s.eco.money > furnitureDef(t).price + reserve) { if (!this.place(t)) this.opts.errors?.push(`j${s.env.day} pas de place pour ${t}`); break; }
     const racks = Object.values(s.furniture).filter((f) => f.t === 'rack').length;
     if (Object.keys(s.boxes).length > racks * 9 && racks < 3 && s.eco.money > 20000) this.place('rack');

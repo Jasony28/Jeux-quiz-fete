@@ -16,7 +16,7 @@ import type { Rnd } from '../sim/rng';
 import { newPlayer } from '../sim/state';
 import { tick } from '../sim/tick';
 import type { Command, GameEvent, GameState, Result } from '../sim/types';
-import { type Flat, decode, diff, encode, flatten, nest } from './codec';
+import { VERSION, type Flat, decode, diff, encode, flatten, nest } from './codec';
 
 export interface Profile { name: string; color: string; character: Character | null }
 /** Position d'un joueur ; `anim` : 0 immobile, 1 marche, 2 court. */
@@ -259,7 +259,9 @@ export class Session {
     });
     if (typeof host !== 'string') throw new JoinError(`Aucune librairie avec le code ${code}.`);
     if (Object.keys(readWho(who)).length >= MAX_PLAYERS) throw new JoinError('Cette librairie est déjà complète.');
-    const first = decode(flatten(await withTimeout(backend.get(`${root}/g/${host}`), JOIN_TIMEOUT_MS).catch(() => null)));
+    const flat = flatten(await withTimeout(backend.get(`${root}/g/${host}`), JOIN_TIMEOUT_MS).catch(() => null));
+    const first = decode(flat);
+    if (first && flat.ver !== VERSION) throw new JoinError('Cette librairie tourne sur une autre version du jeu. Rechargez la page tous les deux.');
     if (!first) throw new JoinError('Cette librairie vient de fermer.');
     const session = new Session(first, opts);
     session.code = code;
