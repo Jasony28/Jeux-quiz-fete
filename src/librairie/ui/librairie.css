@@ -137,7 +137,8 @@
   &.chat { display: block; overflow-wrap: anywhere; }
 }
 @keyframes lib-monte { from { opacity: 0; transform: translateY(.7em); } }
-.lib-bandeaux { position: absolute; left: 50%; top: 11.5%; display: grid; justify-items: center; gap: .6em; width: max-content; transform: translateX(-50%); }
+/* Entre les deux colonnes : 20 em d'objectifs à droite, autant à gauche, et un peu d'air. */
+.lib-bandeaux { position: absolute; left: 50%; top: 11.5%; display: grid; justify-items: center; gap: .6em; width: max-content; max-width: max(24em, calc(100% - 44.4em)); transform: translateX(-50%); }
 .lib-bandeau {
   display: flex; align-items: center; gap: .7em; max-width: 56vw; padding: .35em 1.1em .3em .4em;
   border: var(--trait); border-radius: 3em; background: var(--cobalt); color: #fff; font: 800 1.5em/1.2 var(--titre); animation: lib-pop 5.2s both;

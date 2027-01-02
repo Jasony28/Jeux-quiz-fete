@@ -71,7 +71,7 @@ export function Bilan({ play }: { play: Play }) {
         <footer>
           {waiting && <p className="attente">On attend {notReady(s).map((p) => p.name).join(' et ')}…</p>}
           {waiting ? <Btn onClick={() => play.send({ k: 'nextDay', now: true })}>Continuer sans attendre</Btn>
-            : <Btn tone="cobalt" className="grand" onClick={() => play.send({ k: 'nextDay' })}>{several ? `Prêt pour le jour ${r.day + 1}` : `Passer au jour ${r.day + 1}`}</Btn>}
+            : <Btn tone="cobalt" className="grand" autoFocus onClick={() => play.send({ k: 'nextDay' })}>{several ? `Prêt pour le jour ${r.day + 1}` : `Passer au jour ${r.day + 1}`}</Btn>}
         </footer>
       </article>
     </div>
