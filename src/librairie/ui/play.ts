@@ -545,8 +545,8 @@ export class Play {
     if (key === this.ghostKey) return;
     this.ghostKey = key;
     const why = placementError(s, build.t, spot.x, spot.z, build.r, build.from);
-    this.ghost = { t: build.t, ...spot, r: build.r, ok: !why, ...(build.from ? { hide: build.from } : {}) };
     const note = why ? null : reachNote(s, build.t, spot.x, spot.z, build.from);
+    this.ghost = { t: build.t, ...spot, r: build.r, ok: !why, ...(note && !note.ok ? { warn: true } : {}), ...(build.from ? { hide: build.from } : {}) };
     if (why !== this.ui.buildWhy || note?.text !== this.ui.buildNote?.text) this.set({ buildWhy: why, buildNote: note });
   }
 

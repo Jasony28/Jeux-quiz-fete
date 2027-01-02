@@ -103,7 +103,7 @@ export const FURNITURE: FurnitureDef[] = [
   }),
   def({
     id: 'cafetiere', name: 'Machine à café', desc: '6 sortes de boissons chaudes. 2 € d’électricité par jour, et l’odeur est gratuite.', price: 32000, level: 6, w: 1.1, d: 0.6, h: 1.55, kind: 'rayon', accepts: ['chaud'], power: 200, charm: 1,
-    shelves: [{ y: 0.9, z: 0.14, h: 0.2, d: 0.24, cols: 3, w: 1 }, { y: 0.52, z: 0.12, h: 0.28, d: 0.3, cols: 3, w: 1 }],
+    shelves: [{ y: 0.9, z: 0.14, h: 0.245, d: 0.24, cols: 3, w: 1 }, { y: 0.52, z: 0.12, h: 0.28, d: 0.3, cols: 3, w: 1 }],
   }),
   def({
     id: 'tete', name: 'Tête de gondole', desc: '4 emplacements sur un mouchoir de poche. Se glisse partout.', price: 12000, level: 9, w: 0.7, d: 0.42, h: 1.95, kind: 'rayon', accepts: ['sec', 'livres'],

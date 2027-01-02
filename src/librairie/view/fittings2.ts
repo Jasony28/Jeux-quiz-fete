@@ -29,7 +29,7 @@ const makers = {
     box(k, C.boisFonce, d.w - 0.05, 0.36, d.d - 0.06, 0, 0.18, -0.01);
     box(k, C.bois, d.w - 0.16, 0.26, 0.012, 0, 0.19, d.d / 2 - 0.034);
     for (const x of SIDES) k.ball(C.jaune, 0.014, { p: [x * 0.07, 0.24, d.d / 2 - 0.022] });
-    box(k, C.boisFonce, d.w, 0.026, d.d, 0, 0.876, 0);
+    box(k, C.boisFonce, d.w, 0.026, d.d - 0.055, 0, 0.876, -0.0275);
     // La machine, derrière les gobelets.
     box(k, C.metal, 0.84, 0.04, 0.28, 0, 0.91, -0.145);
     box(k, C.tomate, 0.8, 0.36, 0.22, 0, 1.11, -0.17);

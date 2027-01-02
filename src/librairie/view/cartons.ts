@@ -92,8 +92,21 @@ export function boxMesh(p: string, n: number, c = 1): Group {
   const g = new Group();
   const it = product(p);
   if (c > 1) {
-    // Le carton entamé reste au-dessus de la pile.
-    for (let i = 0; i < c; i++) { const one = boxMesh(p, i < c - 1 ? it.box : n - it.box * (c - 1)); one.position.y = i * H; one.rotation.y = (i % 2) * 0.07; g.add(one); }
+    // Les pleins en dessous, l'entamé au-dessus. Un paquet de journaux vide ne laisse rien.
+    let left = n;
+    let y = 0;
+    for (let i = 0; i < c; i++) {
+      const k = Math.min(it.box, left);
+      if (!k && i && isPaper(it)) break;
+      const one = boxMesh(p, k);
+      one.position.y = y;
+      one.rotation.y = (i % 2) * 0.07;
+      g.add(one);
+      y += isPaper(it) ? bundleHeight(k) : H;
+      left -= k;
+    }
+    // Ce qui dépasse d'un carton (ou d'un paquet) seul.
+    g.userData.lift = y - (isPaper(it) ? bundleHeight(it.box) : H);
     return g;
   }
   if (isPaper(it)) {

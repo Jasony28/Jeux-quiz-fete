@@ -55,11 +55,14 @@ const paperBag = (() => {
     .add(new BoxGeometry(0.012, 0.09, 0.012), C.kraft, { p: [-0.05, 0.03, 0] }).add(new BoxGeometry(0.012, 0.09, 0.012), C.kraft, { p: [0.05, 0.03, 0] }).add(new BoxGeometry(0.11, 0.012, 0.012), C.kraft, { p: [0, 0.07, 0] }).build().mat!), solid);
 })();
 
+/** Modèles gardés sous la main : en fabriquer un demande un petit effort, les garder tous prendrait trop de mémoire. */
+const MAX_SPARE = 56;
+
 export class People {
   readonly group = new Group();
   private readonly puppets = new Map<string, Puppet>();
-  /** Modèles libres, rangés par apparence. */
-  private readonly spare = new Map<string, Model[]>();
+  /** Modèles libres, du plus ancien au plus récent. */
+  private spare: { key: string; model: Model }[] = [];
   private readonly building = new Map<string, number>();
   private frame = 0;
   private closed = false;
@@ -83,7 +86,15 @@ export class People {
       return null;
     } finally { this.building.set(key, (this.building.get(key) ?? 1) - 1); }
   }
-  private store(key: string, m: Model) { this.spare.set(key, [...(this.spare.get(key) ?? []), m]); }
+  /** Range un modèle pour le prochain client qui lui ressemble ; les plus anciens laissent la place. */
+  private store(key: string, model: Model) {
+    this.spare.push({ key, model });
+    if (this.spare.length > MAX_SPARE) this.spare.shift()!.model.dispose();
+  }
+  private reuse(key: string): Model | undefined {
+    const i = this.spare.findLastIndex((x) => x.key === key);
+    return i < 0 ? undefined : this.spare.splice(i, 1)[0].model;
+  }
 
   private puppet(id: string, key: string, who: () => { color: string; character: Character | null }, size: number, x: number, z: number, a: number): Puppet {
     let p = this.puppets.get(id);
@@ -93,7 +104,7 @@ export class People {
       p.holder.scale.setScalar(size);
       this.group.add(p.holder);
       this.puppets.set(id, p);
-      const free = this.spare.get(key)?.pop();
+      const free = this.reuse(key);
       if (free) this.dress(p, free);
       else void this.make(key, who).then((m) => { if (!m) return; if (this.puppets.get(id) === p && !p!.model) this.dress(p!, m); else this.store(key, m); });
     }
@@ -263,9 +274,9 @@ export class People {
   dispose() {
     this.closed = true;
     for (const p of this.puppets.values()) p.model?.dispose();
-    for (const list of this.spare.values()) list.forEach((m) => m.dispose());
+    for (const x of this.spare) x.model.dispose();
+    this.spare = [];
     this.puppets.clear();
-    this.spare.clear();
   }
 }
 

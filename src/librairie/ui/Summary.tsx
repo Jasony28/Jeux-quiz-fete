@@ -38,7 +38,7 @@ export function Bilan({ play }: { play: Play }) {
             <p className="chapo">{fr(lead)}</p>
             <dl className="lib-lignes">
               {line('Ventes', r.sales, true)}{line('Commissions colis', r.commission)}{line('Primes et divers', r.other)}
-              {line('Achat des articles vendus', -r.goods)}{line('Journaux invendus', -r.unsold)}{line('Loyer', -r.rent)}{line('Électricité', -r.power)}{line('Salaires', -r.wages)}{line('Crédit', -r.loan)}
+              {line('Achat des articles vendus', -r.goods)}{line('Invendus du jour', -r.unsold)}{line('Loyer', -r.rent)}{line('Électricité', -r.power)}{line('Salaires', -r.wages)}{line('Crédit', -r.loan)}
               {line('Amendes', -r.fines)}{line('Erreurs de caisse', -r.lossChange)}{line('Vols', -r.stolen)}
               <div className="total"><dt>{r.net < 0 ? 'Perte du jour' : 'Bénéfice du jour'}</dt><dd className={r.net < 0 ? 'rouge' : 'vert'}>{euros(r.net, true)}</dd></div>
             </dl>

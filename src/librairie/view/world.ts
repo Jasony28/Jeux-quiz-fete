@@ -24,7 +24,7 @@ import { type StreetView, buildStreet, fogOf } from './street';
 import { C, fontsReady } from './tools';
 
 export interface Eye { x: number; y: number; z: number; /** Direction du regard : 0 = vers la rue (+z). */ yaw: number; pitch: number }
-export interface Ghost { t: FurnitureId; x: number; z: number; r: Quarter; ok: boolean; /** Meuble déplacé, caché pendant ce temps. */ hide?: string }
+export interface Ghost { t: FurnitureId; x: number; z: number; r: Quarter; ok: boolean; /** Permis, mais ce n'est pas une bonne idée. */ warn?: boolean; /** Meuble déplacé, caché pendant ce temps. */ hide?: string }
 export interface View { eye: Eye; target: Target | null; targetOk: boolean; ghost: Ghost | null; /** Comptoir tenu. */ till: string | null; bob: number; dt: number; time: number }
 
 const FOV = 70;
@@ -163,7 +163,12 @@ export class World {
     if (key !== this.handKey) {
       this.handKey = key;
       this.hand.clear();
-      if (box) this.hand.add(boxMesh(box.p, box.n, box.c));
+      if (box) {
+        // Plusieurs cartons : la pile descend hors de l'écran, pour voir où l'on vise.
+        const pile = boxMesh(box.p, box.n, box.c);
+        pile.position.y = -(pile.userData.lift ?? 0) * 0.9;
+        this.hand.add(pile);
+      }
       else if (parcel) this.hand.add(parcelMesh(parcel.n));
       this.sway = 1;
     }
@@ -253,7 +258,7 @@ export class World {
     }
     this.ghost.position.set(g.x, 0.005, g.z);
     this.ghost.rotation.y = (g.r * Math.PI) / 2;
-    this.ghostMat.color.set(g.ok ? '#5fe08f' : '#ff6a55');
+    this.ghostMat.color.set(!g.ok ? '#ff6a55' : g.warn ? '#ffb347' : '#5fe08f');
   }
 
   /* ---- Comptoir ----------------------------------------------------------- */

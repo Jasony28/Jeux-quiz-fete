@@ -137,9 +137,9 @@
   &.chat { display: block; overflow-wrap: anywhere; }
 }
 @keyframes lib-monte { from { opacity: 0; transform: translateY(.7em); } }
-.lib-bandeaux { position: absolute; left: 50%; top: 30%; display: grid; justify-items: center; gap: .6em; width: max-content; transform: translateX(-50%); }
+.lib-bandeaux { position: absolute; left: 50%; top: 11.5%; display: grid; justify-items: center; gap: .6em; width: max-content; transform: translateX(-50%); }
 .lib-bandeau {
-  display: flex; align-items: center; gap: .7em; max-width: 80vw; padding: .35em 1.1em .3em .4em;
+  display: flex; align-items: center; gap: .7em; max-width: 56vw; padding: .35em 1.1em .3em .4em;
   border: var(--trait); border-radius: 3em; background: var(--cobalt); color: #fff; font: 800 1.5em/1.2 var(--titre); animation: lib-pop 5.2s both;
   b { display: grid; place-items: center; flex: none; width: 1.9em; height: 1.9em; padding-top: .1em; border: var(--trait); border-radius: 50%; background: var(--jaune); color: var(--encre); font-size: 1.2em; }
 }
@@ -159,6 +159,8 @@
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .2em 1.1em; margin-top: .2em; }
   .eteint { opacity: .45; }
   .non { color: #b92a1d; }
+  .oui { color: #1f6b4a; }
+  .moyen { color: #8f4a00; font-weight: 700; }
 }
 .comptoir .lib-aide { top: auto; bottom: 17.8em; }
 /* À la caisse, le bas de l'écran est pris : les messages passent sous le nom du client. */
@@ -173,11 +175,11 @@
   em { background: #ffe1da; }
 }
 .lib-clic {
-  position: absolute; left: 50%; top: 38%; transform: translateX(-50%); padding: .35em 1em .25em; border: var(--trait); border-radius: .5em; background: var(--jaune); font: 800 1.7em/1.3 var(--titre);
+  position: absolute; left: 50%; top: 44%; transform: translateX(-50%); padding: .35em 1em .25em; border: var(--trait); border-radius: .5em; background: var(--jaune); font: 800 1.7em/1.3 var(--titre);
   &.bas { top: auto; bottom: 1.5em; padding: .3em .8em; background: var(--papier); font: 700 .92em/1.35 "Nunito Variable", sans-serif; }
 }
 .lib-matin {
-  position: absolute; left: 50%; top: 20%; display: grid; justify-items: center; min-width: 17em; padding: .7em 1.8em .6em; border: var(--trait); border-radius: 3px; background: var(--recit); pointer-events: none; text-align: center; animation: lib-carton 4.6s .5s both;
+  position: absolute; left: 50%; top: 30%; display: grid; justify-items: center; min-width: 17em; padding: .7em 1.8em .6em; border: var(--trait); border-radius: 3px; background: var(--recit); pointer-events: none; text-align: center; animation: lib-carton 4.6s .5s both;
   b { font: 800 2em/1.15 var(--titre); &::first-letter { text-transform: uppercase; } }
 }
 @keyframes lib-carton { 0% { opacity: 0; transform: translateX(-50%) translateY(1.5em); } 10%, 82% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%) translateY(-1em); visibility: hidden; } }

@@ -80,10 +80,10 @@ export function slotsOf(t: FurnitureId): SlotGeo[] {
 }
 
 /** Combien d'exemplaires au plus, même s'il reste de la place. */
-const MOST: Partial<Record<Shape, number>> = { journal: 12, magazine: 8, album: 6, livre: 12, carte: 12, canette: 24, bouteille: 12, brique: 18, ticket: 40, paquet: 30, cahier: 16, latte: 20, blister: 20, tablette: 20, mug: 12 };
+const MOST: Partial<Record<Shape, number>> = { journal: 12, magazine: 8, album: 6, livre: 12, carte: 12, canette: 24, bouteille: 12, brique: 18, ticket: 40, paquet: 30, cahier: 16, latte: 20, blister: 20, tablette: 20, mug: 12, gobelet: 18 };
 /** Écart entre deux exemplaires l'un derrière l'autre. */
 const GAP: Partial<Record<Shape, number>> = { journal: 0.004, magazine: 0.012, album: 0.03, carte: 0.004, cahier: 0.012, latte: 0.016, ticket: 0.014, drapeau: 0.03, livre: 0.012, blister: 0.012 };
-const STACKED: Shape[] = ['boite', 'canette', 'brique', 'mug'];
+const STACKED: Shape[] = ['boite', 'canette', 'brique', 'mug', 'gobelet'];
 
 /** Position de chaque exemplaire dans son emplacement : x à droite, y vers le haut, z vers l'avant. On garnit d'abord le devant. */
 export interface Spot { x: number; y: number; z: number }
